@@ -73,7 +73,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 
 ### Phase 4: Finish
 - [x] Task 11: Open at login, Quit releases everything, remove device type
-- Task 12: Left Joy-Con, README, result to the vault
+- [x] Task 12 (left Joy-Con untested): Left Joy-Con, README, result to the vault
 
 ### Checkpoint: Complete
 - All tasks' criteria met; `kind: result` file in the vault.
