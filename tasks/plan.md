@@ -1,10 +1,10 @@
 # Implementation Plan: Telekin
 
-Built from spec snapshot `apps/telekin/spec/` (vault commit `06369af`, Autoforge `8b651fa`).
+Built from spec snapshot `apps/telekin/spec/` (vault commit `0a34c58`, Autoforge `71d172f`).
 
 ## Overview
 
-A macOS menu bar app that reads the right and left Joy-Con through raw HID and turns button presses and stick movement into key combinations, mouse clicks, mouse movement, scrolling and Mission Control.
+A macOS menu bar app that reads the right and left Joy-Con through raw HID and turns button presses and stick movement into key combinations, left/right/middle clicks, mouse movement, scrolling and Mission Control.
 Bo builds the whole layout himself in a Settings window, starting from no mappings.
 Yardstick: with buttons only, start/stop dictation, send, scroll, switch sessions and delete dictated text, and change any mapping without code.
 
@@ -65,7 +65,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 ### Phase 3: The rest of the yardstick
 - Task 7: Chain detection overlay (Escape, Cancel, timeout, disconnect)
 - Task 8: Stick: directions as triggers, dead zone setting
-- Task 9: Mouse: left/right click with drag, mouse move from the free stick
+- Task 9: Mouse: left/right/middle click with drag, mouse move from the free stick
 - Task 10: Scroll from the free stick, Mission Control
 
 ### Checkpoint C
@@ -96,5 +96,5 @@ Details, acceptance criteria and verification per task in `todo.md`.
 
 ## Open questions
 
-None blocking. All step-0 questions are answered in snapshot `06369af`.
+None blocking. All step-0 questions are answered in snapshot `06369af`; `0a34c58` only adds middle_click.
 Battery cost of full mode: separate experiment, offered to Bo, not part of this build.

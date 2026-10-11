@@ -105,9 +105,9 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 **Scope:** S
 
 ### Task 9: Mouse clicks and movement
-**Description:** left_click/right_click: down on start, up on end (drag works), click on tap. mouse_move: stream at ~60 Hz while the free stick is pressed, speed growing with deflection (curve frei, in README).
+**Description:** left_click/right_click/middle_click: down on start, up on end (drag works), click on tap. mouse_move: stream at ~60 Hz while the free stick is pressed, speed growing with deflection (curve frei, in README).
 **Acceptance criteria:**
-- [ ] Holding a click input while moving the free stick drags a window
+- [ ] Holding a click input while moving the free stick drags a window; middle click opens a link in a new tab
 - [ ] Small deflection moves precisely, full deflection crosses the screen in about a second
 **Verification:** manual; `make test` for the speed curve.
 **Dependencies:** 8
