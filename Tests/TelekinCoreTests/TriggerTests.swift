@@ -1,0 +1,156 @@
+import Foundation
+import Testing
+@testable import TelekinCore
+
+let joyConR = DeviceType(name: "Joy-Con (R)")
+let t0 = Date(timeIntervalSince1970: 1_000)
+
+func key(_ label: String, _ code: Int = 111) -> Action {
+    Action(effect: .keyCombo, keys: KeyCombo(keyCode: code, modifiers: [], label: label))
+}
+
+func mapping(_ modifiers: Set<Input> = [], _ input: Input?, _ action: Action?, enabled: Bool = true) -> Mapping {
+    Mapping(id: UUID(), enabled: enabled, modifiers: modifiers, input: input, action: action)
+}
+
+/// One connected, configured right Joy-Con with the given rows.
+func connected(_ mappings: [Mapping]) -> AppState {
+    var known = KnownDeviceType(deviceType: joyConR, deadZonePercent: 15)
+    known.configured = true
+    known.connectedCount = 1
+    known.mappings = mappings
+    return AppState(devices: [known])
+}
+
+/// The spec's invariants, checked after every step.
+func expectInvariants(_ state: AppState) {
+    for known in state.devices {
+        #expect(known.connectedCount >= 0)
+        #expect(known.configured || known.connectedCount > 0, "known means listed")
+    }
+    for id in state.running {
+        #expect(state.mapping(id)?.isActive == true, "running actions are active")
+    }
+}
+
+/// Runs the events in order and collects every output.
+func run(_ state: AppState, _ steps: [(Event, Date)]) -> (AppState, [Output]) {
+    steps.reduce((state, [Output]())) { acc, step in
+        let (next, outputs) = reduce(acc.0, step.0, now: step.1)
+        expectInvariants(next)
+        return (next, acc.1 + outputs)
+    }
+}
+
+func press(_ name: String) -> Event { .inputPressed(joyConR, .button(name)) }
+func release(_ name: String) -> Event { .inputReleased(joyConR, .button(name)) }
+
+// The spec's example: ZR is a modifier in "ZR + A -> F5" and has its own row "ZR -> F12".
+let zrA = mapping([.button("ZR")], .button("A"), key("F5", 96))
+let zrAlone = mapping([], .button("ZR"), key("F12"))
+
+@Test func holdingTheModifierAndPressingTheInputHoldsTheKey() {
+    let (_, outputs) = run(connected([zrA, zrAlone]), [
+        (press("ZR"), t0), (press("A"), t0 + 0.5), (release("A"), t0 + 0.8), (release("ZR"), t0 + 1),
+    ])
+    #expect(outputs == [.actionStarted(zrA), .actionEnded(zrA)])
+}
+
+@Test func releasingTheModifierFirstEndsTheHeldKey() {
+    let (_, outputs) = run(connected([zrA, zrAlone]), [
+        (press("ZR"), t0), (press("A"), t0 + 0.5), (release("ZR"), t0 + 0.8),
+    ])
+    #expect(outputs == [.actionStarted(zrA), .actionEnded(zrA)])
+}
+
+@Test func tappingTheModifierAloneTapsItsOwnRow() {
+    let (_, outputs) = run(connected([zrA, zrAlone]), [(press("ZR"), t0), (release("ZR"), t0 + 0.2)])
+    #expect(outputs == [.actionTapped(zrAlone)])
+}
+
+@Test func holdingTheModifierAloneSendsNothing() {
+    let (_, outputs) = run(connected([zrA, zrAlone]), [(press("ZR"), t0), (release("ZR"), t0 + 0.5)])
+    #expect(outputs == [])
+}
+
+@Test func aTapInterruptedByAnotherPressSendsNothing() {
+    let (_, outputs) = run(connected([zrA, zrAlone]), [
+        (press("ZR"), t0), (press("B"), t0 + 0.05), (release("B"), t0 + 0.1), (release("ZR"), t0 + 0.15),
+    ])
+    #expect(outputs == [])
+}
+
+@Test func aPlainButtonHoldsItsKeyWhileHeld() {
+    let a = mapping([], .button("A"), key("F12"))
+    let (_, outputs) = run(connected([a]), [(press("A"), t0), (release("A"), t0 + 2)])
+    #expect(outputs == [.actionStarted(a), .actionEnded(a)])
+}
+
+@Test func theModifierSetMustMatchExactly() {
+    // A with ZR held must not fire the plain "A" row.
+    let a = mapping([], .button("A"), key("F12"))
+    let (_, outputs) = run(connected([a, zrA]), [(press("ZR"), t0), (press("A"), t0 + 0.5)])
+    #expect(outputs == [.actionStarted(zrA)])
+}
+
+@Test func twinsFireTogether() {
+    let first = mapping([], .button("A"), key("F12"))
+    let second = mapping([], .button("A"), key("Return", 36))
+    let (_, outputs) = run(connected([first, second]), [(press("A"), t0)])
+    #expect(outputs == [.actionStarted(first), .actionStarted(second)])
+}
+
+@Test func disabledAndIncompleteRowsNeverFire() {
+    let disabled = mapping([], .button("A"), key("F12"), enabled: false)
+    let noKeys = mapping([], .button("A"), Action(effect: .keyCombo, keys: nil))
+    let (_, outputs) = run(connected([disabled, noKeys]), [(press("A"), t0)])
+    #expect(outputs == [])
+}
+
+@Test func aPressOfAnAlreadyHeldInputIsIgnored() {
+    let a = mapping([], .button("A"), key("F12"))
+    let (_, outputs) = run(connected([a]), [(press("A"), t0), (press("A"), t0 + 0.1)])
+    #expect(outputs == [.actionStarted(a)])
+}
+
+@Test func theFreeStickStartsAContinuousAction() {
+    let scroll = mapping([], .freeStick, Action(effect: .scroll, keys: nil))
+    let (state, outputs) = run(connected([scroll]), [(.inputPressed(joyConR, .freeStick), t0)])
+    #expect(outputs == [.actionStarted(scroll)])
+    #expect(state.running == [scroll.id])
+}
+
+@Test func disconnectingTheLastDeviceEndsEverythingAndForgetsHeldInputs() {
+    let a = mapping([], .button("A"), key("F12"))
+    let (state, outputs) = run(connected([a]), [(press("A"), t0), (.deviceDisconnected(joyConR), t0 + 1)])
+    #expect(outputs == [.actionStarted(a), .actionEnded(a)])
+    #expect(state.running.isEmpty)
+    #expect(state.devices.first?.held.isEmpty == true)
+    #expect(state.devices.first?.connected == false)
+}
+
+@Test func anUnconfiguredDeviceIsForgottenOnDisconnect() {
+    let (connectedOnce, _) = reduce(AppState(), .deviceConnected(joyConR), now: t0)
+    #expect(connectedOnce.devices.map(\.detected) == [true])
+    #expect(connectedOnce.devices.first?.deadZonePercent == 15)
+    let (state, _) = reduce(connectedOnce, .deviceDisconnected(joyConR), now: t0)
+    #expect(state.devices.isEmpty)
+}
+
+@Test func twoDevicesOfOneTypeCountUp() {
+    let (state, _) = run(AppState(), [(.deviceConnected(joyConR), t0), (.deviceConnected(joyConR), t0),
+                                      (.deviceDisconnected(joyConR), t0)])
+    #expect(state.devices.first?.connectedCount == 1)
+}
+
+@Test func aDisconnectWithoutConnectChangesNothing() {
+    let (state, outputs) = reduce(AppState(), .deviceDisconnected(joyConR), now: t0)
+    #expect(state == AppState())
+    #expect(outputs == [])
+}
+
+@Test func quittingEndsEveryRunningAction() {
+    let a = mapping([], .button("A"), key("F12"))
+    let (_, outputs) = run(connected([a]), [(press("A"), t0), (.quit, t0 + 1)])
+    #expect(outputs == [.actionStarted(a), .actionEnded(a)])
+}

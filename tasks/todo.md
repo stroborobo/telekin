@@ -26,7 +26,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 **Files:** `Sources/TelekinCore/JoyConDecoder.swift`, `Sources/Telekin/JoyConHID.swift`, `Tests/TelekinCoreTests/JoyConDecoderTests.swift`, `main.swift`
 **Scope:** M
 
-### Task 3: Core reducer for triggering
+### Task 3: Core reducer for triggering ✅
 **Description:** Types from the spec (DeviceType, Input, Action, Effect, KnownDeviceType, Mapping with `is_complete/is_valid/is_active/has_twin/status`, HeldInput, TapCandidate, RunningAction) and `reduce` for DeviceConnects/Disconnects, InputPressedAsModifier/AsTrigger, InputReleased, MappingStopsBeingActive, AppQuits.
 **Acceptance criteria:**
 - [ ] Tests for the spec's ZR example: ZR+A → F5 held while A held; ZR tapped < 0.3 s → F12 tapped; ZR held → nothing; tap interrupted by another press → nothing

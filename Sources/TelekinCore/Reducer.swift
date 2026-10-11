@@ -1,0 +1,97 @@
+import Foundation
+
+/// What happens to Telekin: from the system (devices, inputs) or the user.
+public enum Event: Equatable, Sendable {
+    case deviceConnected(DeviceType)
+    case deviceDisconnected(DeviceType)
+    case inputPressed(DeviceType, Input)
+    case inputReleased(DeviceType, Input)
+    case quit
+}
+
+/// What the app shell has to do after an event.
+public enum Output: Equatable, Sendable {
+    /// Key down, mouse button down, or the start of a mouse/scroll stream.
+    case actionStarted(Mapping)
+    /// Key up, mouse button up, or the end of a stream.
+    case actionEnded(Mapping)
+    /// A short press, down and up at once.
+    case actionTapped(Mapping)
+}
+
+/// The spec's rules as one pure function. A rule whose `requires` fail leaves
+/// the state unchanged and has no outputs.
+public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config = .standard) -> (AppState, [Output]) {
+    var next = state
+    var outputs: [Output] = []
+
+    switch event {
+    case let .deviceConnected(type):
+        if let index = next.devices.firstIndex(where: { $0.deviceType == type }) {
+            next.devices[index].connectedCount += 1
+        } else {
+            var known = KnownDeviceType(deviceType: type, deadZonePercent: config.defaultDeadZonePercent)
+            known.connectedCount = 1
+            next.devices.append(known)
+        }
+
+    case let .deviceDisconnected(type):
+        guard let index = next.devices.firstIndex(where: { $0.deviceType == type }),
+              next.devices[index].connectedCount > 0 else { break }
+        next.devices[index].connectedCount -= 1
+        if next.devices[index].connectedCount == 0 {
+            outputs += endRunning(&next) { owner, _ in owner == type }
+            next.devices[index].held = []
+            next.devices[index].taps = [:]
+            if !next.devices[index].configured { next.devices.remove(at: index) }
+        }
+
+    case let .inputPressed(type, input):
+        guard let index = next.devices.firstIndex(where: { $0.deviceType == type }) else { break }
+        var known = next.devices[index]
+        guard known.connected, !known.held.contains(input) else { break }
+        let modsBefore = known.heldModifiers
+        known.held.insert(input)
+        for key in known.taps.keys { known.taps[key]?.interrupted = true }
+        if known.modifierInputs.contains(input) {
+            known.taps[input] = TapCandidate(modifiersAtPress: modsBefore, pressedAt: now, interrupted: false)
+        } else {
+            for row in known.activeMappings where row.input == input && row.modifiers == modsBefore {
+                next.running.insert(row.id)
+                outputs.append(.actionStarted(row))
+            }
+        }
+        next.devices[index] = known
+
+    case let .inputReleased(type, input):
+        guard let index = next.devices.firstIndex(where: { $0.deviceType == type }),
+              next.devices[index].held.contains(input) else { break }
+        next.devices[index].held.remove(input)
+        outputs += endRunning(&next) { owner, row in owner == type && row.chain.contains(input) }
+        if let tap = next.devices[index].taps.removeValue(forKey: input),
+           !tap.interrupted, now.timeIntervalSince(tap.pressedAt) < config.tapDuration {
+            // A tap can't stream, so continuous rows ignore it.
+            for row in next.devices[index].activeMappings
+            where row.input == input && row.modifiers == tap.modifiersAtPress && row.action?.kind == .trigger {
+                outputs.append(.actionTapped(row))
+            }
+        }
+
+    case .quit:
+        outputs += endRunning(&next) { _, _ in true }
+    }
+
+    return (next, outputs)
+}
+
+/// Ends every running action whose mapping matches, in Settings order.
+private func endRunning(_ state: inout AppState, where matches: (DeviceType, Mapping) -> Bool) -> [Output] {
+    var outputs: [Output] = []
+    for known in state.devices {
+        for row in known.mappings where state.running.contains(row.id) && matches(known.deviceType, row) {
+            state.running.remove(row.id)
+            outputs.append(.actionEnded(row))
+        }
+    }
+    return outputs
+}
