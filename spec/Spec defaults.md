@@ -6,7 +6,7 @@ tags:
   - meta
 generated:
   by: claude/claude-opus-5-5
-  at: 2026-10-11T16:59:08+02:00
+  at: 2026-10-11T19:53:39+02:00
 ---
 
 # Spec defaults
@@ -19,12 +19,12 @@ questions could have been answered with these rules.
 
 ## Binding levels
 
-- **fest:** everything observable (input, output, errors, acceptance).
+- **required:** everything observable (input, output, errors, acceptance).
   Don't deviate; ask back if unclear.
-- **frei:** the how (technique, structure, libraries, values the spec
+- **open:** the how (technique, structure, libraries, values the spec
   doesn't give). Decide and record it in the README under
   *Entscheidungen*.
-- **Rat:** marked suggestions. Deviate with a short reason in the README.
+- **suggested:** marked suggestions. Deviate with a short reason in the README.
 
 ## When rules and results conflict
 

@@ -155,6 +155,12 @@ entity Mapping {
         else if enabled and has_twin: duplicate
         else: ok
     chain: modifiers + {input}
+
+    -- The free stick is for moving; holding it while pressing a button
+    -- can't be done reliably. Stick directions may be modifiers.
+    invariant FreeStickNeverModifier {
+        not modifiers.any(i => i.stick = free)
+    }
 }
 
 -- Filling one mapping from the device: inputs pressed in order, the last
@@ -228,6 +234,9 @@ rule DeviceConnects {
         -- disconnect (battery, sleep, switched off) does not matter.
         -- Configured device types, their mappings and dead zones survive a
         -- restart; device types that are only detected are not stored.
+        -- After every connect Telekin switches the right Joy-Con's Home
+        -- LED off (macOS switches it on around connecting; the left
+        -- Joy-Con has none).
 }
 
 rule DeviceDisconnects {
@@ -270,6 +279,7 @@ rule AddMapping {
 rule SetChain {
     when: SetChain(user, mapping, modifiers, input?)
     requires: app.running_detection.count = 0
+    requires: not modifiers.any(i => i.stick = free)
     ensures:
         mapping.modifiers = modifiers
         mapping.input = input
@@ -363,7 +373,9 @@ rule DetectionCompletes {
         -- released.
         -- Earlier ones become modifiers, the last one the input. A stick
         -- moved in one direction gives that direction; moved in several,
-        -- the free stick.
+        -- the free stick. A free stick before the last input is left out
+        -- of the chain, the rest is kept, and the detection overlay shows
+        -- a warning that the free stick can't be a modifier.
 }
 
 rule CancelDetection {
@@ -635,7 +647,8 @@ surface DeviceSettings {
         -- matching rows fire. Detection runs as an overlay that
         -- blocks everything else, with a Cancel button (reason button).
         -- A chain is set both ways: from dropdowns (also while the device
-        -- is off) and by detection (only while it is connected).
+        -- is off) and by detection (only while it is connected). The free
+        -- stick is offered as the input only, never as a modifier.
         -- Keys are set in a recorder field: click it, press the
         -- combination, it shows e.g. ⌘⇧F12.
 }
