@@ -120,7 +120,14 @@ struct MappingRow: View {
                 .accessibilityLabel("Enabled")
             // Fixed column widths, so rows line up and nothing shifts when a
             // dropdown changes.
-            chainMenu.frame(width: 150, alignment: .leading)
+            // A menu label shows only its first line, so the stacked chain
+            // sits beside the menu instead of inside it.
+            HStack(spacing: 4) {
+                ChainLabel(row: row)
+                Spacer(minLength: 0)
+                chainMenu
+            }
+            .frame(width: 150, alignment: .leading)
             Button {
                 store.send(.startDetection(row.id))
             } label: {
@@ -178,11 +185,13 @@ struct MappingRow: View {
                 }
             }
         } label: {
-            ChainLabel(row: row)
+            Image(systemName: "chevron.up.chevron.down")
         }
         .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel("Chain")
+        .help("Choose the input and modifiers")
+        .accessibilityLabel("Edit chain")
     }
 
     private var actionMenu: some View {
@@ -228,6 +237,8 @@ struct ChainLabel: View {
             Text(row.input?.name ?? "Choose input").foregroundStyle(row.input == nil ? .secondary : .primary)
         }
         .frame(minWidth: 80, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Chain")
     }
 }
 
