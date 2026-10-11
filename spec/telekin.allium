@@ -1,0 +1,596 @@
+-- allium: 3
+-- telekin.allium
+
+-- Scope: Telekin, a macOS menu bar app that turns input from game
+--   controllers (first: the right Joy-Con) into actions on the Mac.
+-- Includes: device types and their connections, mappings (modifier set,
+--   input, action), input detection, triggering actions, the permission
+--   to send events.
+-- Excludes:
+--   - Individual devices and profiles (later; mappings belong to a type)
+--   - Per-app mappings (not wanted for now)
+--   - How raw controller data and macOS events are produced (translation
+--     layers; see @guidance on the rules)
+-- Source: event model in "Telekin/Event Model" (Braindump vault).
+-- Purpose: I trigger keys from a Joy-Con, first F12 for dictation in
+--   Claude Code, so I can work without reaching for keyboard or mouse.
+--   I don't know the best layout yet, so I shape it myself while using it.
+-- Yardstick: good enough when
+--   - with buttons only, I can start and stop dictation, send, scroll,
+--     switch sessions and delete dictated text
+--   - I set up all of that myself in Settings, starting from no mappings
+--   - I can change a mapping (other button, other keys, add a modifier)
+--     and use it right away, without code or a rebuild
+-- Failure: an everyday task still needs keyboard or mouse, or changing
+--   the layout needs code.
+
+------------------------------------------------------------
+-- Given
+------------------------------------------------------------
+
+given {
+    app: Telekin
+}
+
+------------------------------------------------------------
+-- External Entities
+------------------------------------------------------------
+
+-- A kind of controller as macOS reports it, e.g. "Joy-Con (R)".
+external entity DeviceType {
+    name: String
+}
+
+-- One input a device type offers: a button, a stick direction, or the
+-- free stick. Stick directions are triggers, the free stick is continuous.
+external entity Input {
+    device_type: DeviceType
+    name: String
+    kind: Kind
+    stick: StickPart
+}
+
+-- The person using Telekin; there is only one.
+external entity User {}
+
+-- macOS and the controller hardware, seen through Telekin's translation
+-- layers.
+external entity System {}
+
+------------------------------------------------------------
+-- Value Types
+------------------------------------------------------------
+
+value Action {
+    effect: Effect
+    keys: String?          -- the key combination, for effect = key_combo
+
+    kind: if effect in {mouse_move, scroll}: continuous else: trigger
+}
+
+------------------------------------------------------------
+-- Enumerations
+------------------------------------------------------------
+
+enum Kind { trigger | continuous }
+
+enum Effect { key_combo | mission_control | mouse_click | mouse_move | scroll }
+
+enum StickPart { none | direction | free }
+
+enum CancelReason { escape | button | timeout | device_disconnected }
+
+------------------------------------------------------------
+-- Entities and Variants
+------------------------------------------------------------
+
+entity Telekin {
+    permission_granted: Boolean
+    detections: Detection with app = this
+    running_detection: detections where status = running
+}
+
+-- A device type Telekin knows: connected now, configured, or both.
+entity KnownDeviceType {
+    device_type: DeviceType
+    configured: Boolean
+    connected_count: Integer
+    dead_zone_percent: Integer
+
+    mappings: Mapping with owner = this
+    held: HeldInput with owner = this
+    tap: TapCandidate with owner = this
+
+    connected: connected_count > 0
+    detected: connected and not configured
+    active_mappings: mappings where is_active
+    modifier_inputs: union_of(active_mappings, m => m.modifiers)
+    held_inputs: held -> input
+    held_modifiers: held where input in modifier_inputs -> input
+
+    invariant ConnectedCountNotNegative {
+        connected_count >= 0
+    }
+
+    invariant KnownMeansListed {
+        configured or connected_count > 0
+    }
+}
+
+-- One row in the settings: modifiers (a set, order irrelevant), the input
+-- below them, and an action.
+entity Mapping {
+    owner: KnownDeviceType
+    enabled: Boolean
+    modifiers: Set<Input>
+    input: Input?
+    action: Action?
+
+    is_complete: input != null and action != null
+    is_valid: is_complete and input?.kind = action?.kind
+    is_active: enabled and is_valid
+    -- Twins fire together: same modifier set and the same input, or the
+    -- free stick against any stick direction.
+    has_twin: owner.mappings.any(m =>
+        m != this and m.is_active and m.modifiers = modifiers
+        and (m.input = input
+            or (m.input?.stick = free and input?.stick = direction)
+            or (m.input?.stick = direction and input?.stick = free)))
+    status:
+        if not is_complete: incomplete
+        else if not is_valid: invalid
+        else if enabled and has_twin: duplicate
+        else: ok
+    chain: modifiers + {input}
+}
+
+-- Filling one mapping from the device: inputs pressed in order, the last
+-- one becomes the input, the earlier ones the modifiers.
+entity Detection {
+    app: Telekin
+    mapping: Mapping
+    started_at: Timestamp
+    status: running | completed | cancelled
+    cancel_reason: CancelReason when status = cancelled
+
+    transitions status {
+        running -> completed
+        running -> cancelled
+        terminal: completed, cancelled
+    }
+}
+
+entity HeldInput {
+    owner: KnownDeviceType
+    input: Input
+}
+
+-- An input that is a modifier somewhere and was just pressed: it may still
+-- turn out to be a tap.
+entity TapCandidate {
+    owner: KnownDeviceType
+    input: Input
+    modifiers_at_press: Set<Input>
+    pressed_at: Timestamp
+    interrupted: Boolean
+}
+
+-- An action that is held down (trigger) or streaming (continuous).
+entity RunningAction {
+    mapping: Mapping
+}
+
+------------------------------------------------------------
+-- Config
+------------------------------------------------------------
+
+config {
+    default_dead_zone_percent: Integer = 15
+    tap_duration: Duration = 0.3.seconds
+    detection_timeout: Duration = 10.seconds
+}
+
+------------------------------------------------------------
+-- Rules
+------------------------------------------------------------
+
+-- Device connections ---------------------------------------
+
+rule DeviceConnects {
+    when: DeviceConnected(device_type)
+    let known = KnownDeviceType{device_type}
+    ensures:
+        if exists known:
+            known.connected_count = known.connected_count + 1
+        else:
+            KnownDeviceType.created(
+                device_type: device_type,
+                configured: false,
+                connected_count: 1,
+                dead_zone_percent: config.default_dead_zone_percent
+            )
+
+    @guidance
+        -- Translation from macOS device notifications; the reason for a
+        -- disconnect (battery, sleep, switched off) does not matter.
+}
+
+rule DeviceDisconnects {
+    when: DeviceDisconnected(device_type)
+    let known = KnownDeviceType{device_type}
+    requires: exists known
+    requires: known.connected_count > 0
+    ensures:
+        known.connected_count = known.connected_count - 1
+        if known.connected_count = 0:
+            for d in app.running_detection where mapping.owner = known:
+                d.status = cancelled
+                d.cancel_reason = device_disconnected
+            for r in RunningActions where mapping.owner = known:
+                not exists r
+                ActionEnded(mapping: r.mapping)
+            for h in known.held:
+                not exists h
+            for t in known.tap:
+                not exists t
+            if not known.configured:
+                not exists known
+}
+
+-- Setting up mappings --------------------------------------
+
+rule AddMapping {
+    when: AddMapping(user, known)
+    ensures:
+        known.configured = true
+        Mapping.created(
+            owner: known,
+            enabled: true,
+            modifiers: {},
+            input: null,
+            action: null
+        )
+}
+
+rule SetChain {
+    when: SetChain(user, mapping, modifiers, input?)
+    requires: app.running_detection.count = 0
+    ensures:
+        mapping.modifiers = modifiers
+        mapping.input = input
+        for r in RunningActions where mapping = mapping:
+            not exists r
+            ActionEnded(mapping: mapping)
+}
+
+rule AssignAction {
+    when: AssignAction(user, mapping, action)
+    requires: app.running_detection.count = 0
+    ensures:
+        mapping.action = action
+        for r in RunningActions where mapping = mapping:
+            not exists r
+            ActionEnded(mapping: mapping)
+}
+
+rule SetMappingEnabled {
+    when: SetMappingEnabled(user, mapping, enabled)
+    requires: app.running_detection.count = 0
+    ensures: mapping.enabled = enabled
+}
+
+rule RemoveMapping {
+    when: RemoveMapping(user, mapping)
+    requires: app.running_detection.count = 0
+    ensures: not exists mapping
+}
+
+rule RemoveDeviceType {
+    when: RemoveDeviceType(user, known)
+    requires: known.configured
+    requires: app.running_detection.count = 0
+    ensures:
+        for m in known.mappings:
+            not exists m
+        known.configured = false
+        if not known.connected:
+            not exists known
+
+    @guidance
+        -- Asked for confirmation first; deleting the mappings is part of
+        -- this explicit command, never a side effect of another one.
+}
+
+rule SetDeadZone {
+    when: SetDeadZone(user, known, percent)
+    requires: known.configured
+    requires: percent >= 0 and percent <= 100
+    ensures: known.dead_zone_percent = percent
+}
+
+-- Detecting a chain ----------------------------------------
+
+rule StartDetection {
+    when: StartDetection(user, mapping)
+    requires: mapping.owner.connected
+    requires: app.running_detection.count = 0
+    ensures:
+        Detection.created(
+            app: app,
+            mapping: mapping,
+            started_at: now,
+            status: running
+        )
+        for r in RunningActions where mapping.owner = mapping.owner:
+            not exists r
+            ActionEnded(mapping: r.mapping)
+}
+
+rule DetectionCompletes {
+    when: ChainDetected(detection, modifiers, input)
+    requires: detection.status = running
+    ensures:
+        detection.status = completed
+        detection.mapping.modifiers = modifiers
+        detection.mapping.input = input
+
+    @guidance
+        -- Translation: inputs pressed in order until all are released.
+        -- Earlier ones become modifiers, the last one the input. A stick
+        -- moved in one direction gives that direction; moved in several,
+        -- the free stick.
+}
+
+rule CancelDetection {
+    when: CancelDetection(user, detection, reason)
+    requires: detection.status = running
+    requires: reason in {escape, button}
+    ensures:
+        detection.status = cancelled
+        detection.cancel_reason = reason
+}
+
+rule DetectionTimesOut {
+    when: detection: Detection.started_at + config.detection_timeout <= now
+    requires: detection.status = running
+    ensures:
+        detection.status = cancelled
+        detection.cancel_reason = timeout
+
+    @guidance
+        -- If the last input is released at the very moment the timeout
+        -- expires, DetectionCompletes wins.
+}
+
+-- Triggering actions ---------------------------------------
+
+rule InputPressedAsModifier {
+    when: InputPressed(known, input)
+    requires: known.connected
+    requires: not known.held_inputs.any(i => i = input)
+    requires: not app.running_detection.any(d => d.mapping.owner = known)
+    requires: input in known.modifier_inputs
+    let mods_before = known.held_modifiers
+    ensures:
+        HeldInput.created(owner: known, input: input)
+        for t in known.tap:
+            t.interrupted = true
+        TapCandidate.created(
+            owner: known,
+            input: input,
+            modifiers_at_press: mods_before,
+            pressed_at: now,
+            interrupted: false
+        )
+}
+
+rule InputPressedAsTrigger {
+    when: InputPressed(known, input)
+    requires: known.connected
+    requires: not known.held_inputs.any(i => i = input)
+    requires: not app.running_detection.any(d => d.mapping.owner = known)
+    requires: input not in known.modifier_inputs
+    let mods_before = known.held_modifiers
+    ensures:
+        HeldInput.created(owner: known, input: input)
+        for t in known.tap:
+            t.interrupted = true
+        for m in known.active_mappings
+                where input = input and modifiers = mods_before:
+            RunningAction.created(mapping: m)
+            ActionStarted(mapping: m)
+
+    @guidance
+        -- Translation in: a stick direction counts as pressed once the
+        -- stick leaves the dead zone in that direction; pushed diagonally,
+        -- only the stronger axis counts, so at most one direction is
+        -- pressed. The free stick counts as pressed outside the dead zone
+        -- in any direction. Continuous actions then stream the
+        -- stick position, faster the further it is pushed.
+        -- Translation out: ActionStarted is key down (or the start of a
+        -- mouse or scroll stream), ActionEnded is key up.
+}
+
+rule InputReleased {
+    when: InputReleased(known, input)
+    let held = HeldInput{owner: known, input: input}
+    requires: exists held
+    let tap = TapCandidate{owner: known, input: input}
+    ensures:
+        not exists held
+        for r in RunningActions
+                where mapping.owner = known and input in mapping.chain:
+            not exists r
+            ActionEnded(mapping: r.mapping)
+        if exists tap:
+            not exists tap
+            if not tap.interrupted
+                    and now - tap.pressed_at < config.tap_duration:
+                for m in known.active_mappings
+                        where input = input
+                        and modifiers = tap.modifiers_at_press:
+                    ActionTapped(mapping: m)
+
+    @guidance
+        -- ActionTapped is a short key press (down and up at once): a
+        -- modifier released cannot hold a key.
+}
+
+rule MappingStopsBeingActive {
+    when: mapping: Mapping.is_active transitions_to false
+    ensures:
+        for r in RunningActions where mapping = mapping:
+            not exists r
+            ActionEnded(mapping: mapping)
+}
+
+rule AppQuits {
+    when: Quit(user)
+    ensures:
+        for r in RunningActions:
+            not exists r
+            ActionEnded(mapping: r.mapping)
+
+    @guidance
+        -- Release every held key before the app exits, so nothing stays
+        -- pressed in macOS.
+}
+
+-- Permission and start -------------------------------------
+
+rule AppStarts {
+    when: AppStarted(first_start, granted)
+    ensures:
+        app.permission_granted = granted
+        if first_start or not granted:
+            SettingsOpened(with_permission_prompt: not granted)
+
+    @guidance
+        -- The prompt explains how to grant "send events" (System
+        -- Settings > Privacy & Security > Accessibility) and offers a
+        -- button to that pane; it can be dismissed and the settings stay
+        -- usable.
+}
+
+rule PermissionChanges {
+    when: PermissionChecked(granted)
+    requires: granted != app.permission_granted
+    ensures:
+        app.permission_granted = granted
+        if granted:
+            PermissionGranted()
+        else:
+            PermissionMissing()
+
+    @guidance
+        -- Checked at short intervals while the app runs. The preflight
+        -- API can answer stale; probing the real capability is safer.
+        -- Input Monitoring is not needed: reading the Joy-Con via raw HID
+        -- works without it.
+}
+
+------------------------------------------------------------
+-- Invariants
+------------------------------------------------------------
+
+invariant AtMostOneDetection {
+    for a in Detections:
+        for b in Detections:
+            a != b and a.status = running implies b.status != running
+}
+
+invariant RunningActionsAreActive {
+    for r in RunningActions:
+        r.mapping.is_active
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+surface MenuBar {
+    facing user: User
+
+    exposes:
+        app.permission_granted
+
+    provides:
+        Quit(user)
+
+    @guidance
+        -- Dropdown: Settings, About, Quit. Without permission a warning
+        -- entry sits on top and the icon shows a warning; otherwise the
+        -- icon is static.
+}
+
+surface SystemEvents {
+    facing system: System
+
+    provides:
+        AppStarted(first_start, granted)
+        PermissionChecked(granted)
+        DeviceConnected(device_type)
+        DeviceDisconnected(device_type)
+        InputPressed(known, input)
+        InputReleased(known, input)
+        for d in app.running_detection:
+            ChainDetected(d, modifiers, input)
+}
+
+surface DeviceList {
+    facing user: User
+    let devices = KnownDeviceTypes
+
+    exposes:
+        for k in devices:
+            k.device_type.name
+            k.configured
+            k.connected
+            k.detected
+}
+
+surface DeviceSettings {
+    facing user: User
+    context known: KnownDeviceType
+
+    exposes:
+        known.device_type.name
+        known.configured
+        known.connected
+        known.dead_zone_percent
+        app.permission_granted
+        for m in known.mappings:
+            m.enabled
+            m.modifiers
+            m.input
+            m.action
+            m.status
+
+    provides:
+        AddMapping(user, known)
+        RemoveDeviceType(user, known) when known.configured
+        SetDeadZone(user, known, percent) when known.configured
+        for m in known.mappings:
+            SetChain(user, m, modifiers, input?)
+            AssignAction(user, m, action)
+            SetMappingEnabled(user, m, enabled)
+            RemoveMapping(user, m)
+            StartDetection(user, m) when known.connected
+        for d in app.running_detection:
+            CancelDetection(user, d, reason)
+
+    @guidance
+        -- Sidebar: configured types first, detected ones below, each with
+        -- a connected marker. Rows: modifiers stacked above the input,
+        -- the action next to them; incomplete rows show nothing, invalid
+        -- ones red, duplicates yellow. Detection runs as an overlay that
+        -- blocks everything else.
+}
+
+------------------------------------------------------------
+-- Open Questions
+------------------------------------------------------------
+
+open question "Individual devices: can two Joy-Cons of the same type be told apart (Bluetooth address, serial)? Then named devices and profiles."
+open question "Which actions exist beyond key combo, Mission Control, mouse click, mouse move and scroll?"
+open question "Does the System Settings deep link to the Accessibility pane work on macOS 26?"
