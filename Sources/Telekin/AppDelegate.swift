@@ -14,8 +14,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu = StatusMenu(onSettings: { [weak self] in self?.showSettings() },
                           onQuit: { NSApp.terminate(nil) })
         let output = ActionOutput()
-        store.perform = { action in
+        store.perform = { [weak self] action in
             log("output: \(action)")
+            if case let .openSettings(prompt) = action {
+                self?.store.permissionPromptVisible = prompt
+                self?.showSettings()
+            }
             output.perform(action)
         }
         hid = JoyConHID(deadZone: { [store] type in
@@ -24,6 +28,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.handle(event)
         }
         hid?.start()
+
+        let firstStart = !UserDefaults.standard.bool(forKey: "launchedBefore")
+        UserDefaults.standard.set(true, forKey: "launchedBefore")
+        store.send(.appStarted(firstStart: firstStart, granted: Permission.granted()))
+        menu?.show(permissionGranted: store.state.permissionGranted)
+        // Checked at short intervals: the grant can change any time in System Settings.
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let granted = Permission.granted()
+            guard granted != store.state.permissionGranted else { return }
+            log("permission \(granted ? "granted" : "missing")")
+            store.send(.permissionChecked(granted: granted))
+            menu?.show(permissionGranted: granted)
+        }
     }
 
     private func handle(_ event: JoyConHID.Event) {

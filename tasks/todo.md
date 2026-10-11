@@ -66,7 +66,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 **Files:** `Sources/Telekin/MappingRowView.swift`, `Sources/Telekin/KeyRecorder.swift`, `Sources/Telekin/ActionOutput.swift`, `Sources/TelekinCore/KeyCombo.swift`, `Sources/TelekinCore/Reducer.swift`
 **Scope:** M
 
-### Task 6: Permission
+### Task 6: Permission ✅ (manual check at Checkpoint B)
 **Description:** Reducer: AppStarts, PermissionChanges. Shell: first-start flag, probe every 2 s (no-op event tap), prompt in Settings with button to the deep link, dismissable; menu warning entry on top and warning icon while missing.
 **Acceptance criteria:**
 - [ ] First start opens Settings; without permission the prompt shows and can be dismissed, Settings stay usable

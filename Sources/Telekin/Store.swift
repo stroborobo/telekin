@@ -7,6 +7,8 @@ final class Store: ObservableObject {
     @Published private(set) var state: AppState
     /// Shown on top of Settings: the settings file could not be read or saved.
     @Published private(set) var storageError: String?
+    /// The explanation how to grant "send events"; Settings can dismiss it.
+    @Published var permissionPromptVisible = false
 
     private let file: SettingsFile
     var perform: (Output) -> Void = { _ in }

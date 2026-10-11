@@ -14,6 +14,9 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.red)
             }
+            if store.permissionPromptVisible && !store.state.permissionGranted {
+                PermissionPrompt(dismiss: { store.permissionPromptVisible = false })
+            }
             NavigationSplitView {
                 List(selection: $selection) {
                     section("Configured", store.state.devices.filter(\.configured))
@@ -200,5 +203,29 @@ func effectLabel(_ effect: Effect) -> String {
     case .middleClick: "Middle click"
     case .mouseMove: "Move mouse"
     case .scroll: "Scroll"
+    }
+}
+
+struct PermissionPrompt: View {
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow).font(.title2)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Telekin needs permission to send keys and mouse events").font(.headline)
+                Text("Open System Settings > Privacy & Security > Accessibility and switch Telekin on. "
+                     + "Until then you can set everything up, but nothing reaches your Mac.")
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("Open Accessibility Settings") { Permission.openSystemSettings() }
+                        .keyboardShortcut(.defaultAction)
+                    Button("Not Now", action: dismiss)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.yellow.opacity(0.15))
     }
 }

@@ -57,7 +57,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 ### Phase 2: First end-to-end path (dictation)
 - [x] Task 4: Settings window: device sidebar, mapping rows, storage
 - [x] Task 5: Chain by dropdowns, key action by recorder, keys reach macOS
-- Task 6: Permission: first start, prompt, deep link, menu warning, live check
+- [x] Task 6: Permission: first start, prompt, deep link, menu warning, live check
 
 ### Checkpoint B
 - From an empty `settings.json`: Bo adds "A → F12" and "X → Return" in Settings; dictation in Claude Code starts and sends. Change A to B: works right away.

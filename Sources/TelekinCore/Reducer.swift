@@ -12,6 +12,8 @@ public enum Event: Equatable, Sendable {
     case setChain(UUID, modifiers: Set<Input>, input: Input?)
     case assignAction(UUID, Action?)
     case quit
+    case appStarted(firstStart: Bool, granted: Bool)
+    case permissionChecked(granted: Bool)
 }
 
 /// What the app shell has to do after an event.
@@ -22,6 +24,8 @@ public enum Output: Equatable, Sendable {
     case actionEnded(Mapping)
     /// A short press, down and up at once.
     case actionTapped(Mapping)
+    /// Show Settings, with the explanation how to grant "send events".
+    case openSettings(permissionPrompt: Bool)
 }
 
 /// The spec's rules as one pure function. A rule whose `requires` fail leaves
@@ -106,6 +110,13 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case .quit:
         outputs += endRunning(&next) { _, _ in true }
+
+    case let .appStarted(firstStart, granted):
+        next.permissionGranted = granted
+        if firstStart || !granted { outputs.append(.openSettings(permissionPrompt: !granted)) }
+
+    case let .permissionChecked(granted):
+        next.permissionGranted = granted
     }
 
     // MappingStopsBeingActive: whatever made a mapping inactive (or removed
