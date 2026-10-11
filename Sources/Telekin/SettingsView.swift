@@ -91,9 +91,15 @@ struct MappingRow: View {
                                      set: { store.send(.setMappingEnabled(row.id, $0)) }))
                 .labelsHidden()
                 .accessibilityLabel("Enabled")
-            ChainLabel(row: row)
+            chainMenu
             Image(systemName: "arrow.right").foregroundStyle(.secondary)
-            Text(row.action.map(actionLabel) ?? "")
+            actionMenu
+            if row.action?.effect == .keyCombo {
+                KeyRecorder(combo: row.action?.keys) { combo in
+                    store.send(.assignAction(row.id, Action(effect: .keyCombo, keys: combo)))
+                }
+                .fixedSize()
+            }
             Spacer()
             Button {
                 store.send(.removeMapping(row.id))
@@ -106,6 +112,51 @@ struct MappingRow: View {
         .padding(4)
         .background(statusColor.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
         .help(statusHelp)
+    }
+
+    private var inputs: [Input] { JoyConLayout.forDeviceType(known.deviceType)?.inputs ?? [] }
+
+    /// The chain as a menu: the input, and the modifiers as toggles.
+    private var chainMenu: some View {
+        Menu {
+            Picker("Input", selection: Binding(
+                get: { row.input },
+                set: { store.send(.setChain(row.id, modifiers: row.modifiers.subtracting($0.map { [$0] } ?? []), input: $0)) }
+            )) {
+                Text("None").tag(Input?.none)
+                ForEach(inputs, id: \.self) { Text($0.name).tag(Optional($0)) }
+            }
+            Menu("Modifiers") {
+                ForEach(inputs.filter { $0 != row.input }, id: \.self) { input in
+                    Toggle(input.name, isOn: Binding(
+                        get: { row.modifiers.contains(input) },
+                        set: { on in
+                            let modifiers = on ? row.modifiers.union([input]) : row.modifiers.subtracting([input])
+                            store.send(.setChain(row.id, modifiers: modifiers, input: row.input))
+                        }
+                    ))
+                }
+            }
+        } label: {
+            ChainLabel(row: row)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .accessibilityLabel("Chain")
+    }
+
+    private var actionMenu: some View {
+        Picker("Action", selection: Binding(
+            get: { row.action?.effect },
+            set: { effect in
+                store.send(.assignAction(row.id, effect.map { Action(effect: $0, keys: $0 == .keyCombo ? row.action?.keys : nil) }))
+            }
+        )) {
+            Text("None").tag(Effect?.none)
+            ForEach(Effect.allCases, id: \.self) { Text(effectLabel($0)).tag(Optional($0)) }
+        }
+        .labelsHidden()
+        .fixedSize()
     }
 
     private var statusColor: Color {
@@ -134,15 +185,15 @@ struct ChainLabel: View {
             ForEach(row.modifiers.sorted { $0.name < $1.name }, id: \.self) { modifier in
                 Text(modifier.name + " +").font(.caption).foregroundStyle(.secondary)
             }
-            Text(row.input?.name ?? "")
+            Text(row.input?.name ?? "Choose input").foregroundStyle(row.input == nil ? .secondary : .primary)
         }
         .frame(minWidth: 80, alignment: .leading)
     }
 }
 
-func actionLabel(_ action: Action) -> String {
-    switch action.effect {
-    case .keyCombo: action.keys?.label ?? ""
+func effectLabel(_ effect: Effect) -> String {
+    switch effect {
+    case .keyCombo: "Keys"
     case .missionControl: "Mission Control"
     case .leftClick: "Left click"
     case .rightClick: "Right click"

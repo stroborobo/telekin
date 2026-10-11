@@ -9,6 +9,8 @@ public enum Event: Equatable, Sendable {
     case addMapping(DeviceType, id: UUID)
     case setMappingEnabled(UUID, Bool)
     case removeMapping(UUID)
+    case setChain(UUID, modifiers: Set<Input>, input: Input?)
+    case assignAction(UUID, Action?)
     case quit
 }
 
@@ -90,6 +92,17 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case let .removeMapping(id):
         for index in next.devices.indices { next.devices[index].mappings.removeAll { $0.id == id } }
+
+    case let .setChain(id, modifiers, input):
+        outputs += endRunning(&next) { _, row in row.id == id }
+        next.updateMapping(id) {
+            $0.modifiers = modifiers
+            $0.input = input
+        }
+
+    case let .assignAction(id, action):
+        outputs += endRunning(&next) { _, row in row.id == id }
+        next.updateMapping(id) { $0.action = action }
 
     case .quit:
         outputs += endRunning(&next) { _, _ in true }

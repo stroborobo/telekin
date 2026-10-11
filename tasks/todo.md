@@ -55,7 +55,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 **Files:** `Sources/Telekin/SettingsWindow.swift`, `Sources/Telekin/SettingsView.swift`, `Sources/TelekinCore/Storage.swift`, `Sources/TelekinCore/Reducer.swift`, `Tests/TelekinCoreTests/StorageTests.swift`
 **Scope:** M
 
-### Task 5: Chain by dropdowns, key recorder, keys reach macOS
+### Task 5: Chain by dropdowns, key recorder, keys reach macOS ✅ (manual check at Checkpoint B)
 **Description:** Row editor: modifier multi-select and input dropdown from the device type's input list (also while disconnected); effect picker; recorder field for key_combo (shows `⌘⇧F12`). Reducer: SetChain, AssignAction (block while detection runs). Output shell: CGEvent key down/up/tap to `.cghidEventTap`. Wire HID → reducer → output.
 **Acceptance criteria:**
 - [ ] Modifiers shown stacked above the input; invalid row red, duplicate yellow, incomplete shows nothing

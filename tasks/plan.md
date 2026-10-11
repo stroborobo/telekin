@@ -56,7 +56,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 
 ### Phase 2: First end-to-end path (dictation)
 - [x] Task 4: Settings window: device sidebar, mapping rows, storage
-- Task 5: Chain by dropdowns, key action by recorder, keys reach macOS
+- [x] Task 5: Chain by dropdowns, key action by recorder, keys reach macOS
 - Task 6: Permission: first start, prompt, deep link, menu warning, live check
 
 ### Checkpoint B

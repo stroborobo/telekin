@@ -1,0 +1,32 @@
+extension KeyCombo {
+    /// A recorded key press: the key code, the modifier keys held, and the
+    /// characters the key types without modifiers (for the label).
+    public static func make(keyCode: Int, modifiers: Set<KeyModifier>, characters: String) -> KeyCombo {
+        let prefix = KeyModifier.allCases.filter(modifiers.contains).map(\.symbol).joined()
+        let name = keyNames[keyCode] ?? (characters.isEmpty ? "Key \(keyCode)" : characters.uppercased())
+        return KeyCombo(keyCode: keyCode, modifiers: modifiers, label: prefix + name)
+    }
+
+    /// Keys whose characters don't name them, by virtual key code (HIToolbox
+    /// Events.h).
+    static let keyNames: [Int: String] = [
+        36: "↩", 48: "⇥", 49: "Space", 51: "⌫", 53: "⎋", 76: "⌤", 117: "⌦",
+        115: "↖", 119: "↘", 116: "⇞", 121: "⇟",
+        123: "←", 124: "→", 125: "↓", 126: "↑",
+        122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8",
+        101: "F9", 109: "F10", 103: "F11", 111: "F12", 105: "F13", 107: "F14", 113: "F15",
+        106: "F16", 64: "F17", 79: "F18", 80: "F19", 90: "F20",
+    ]
+}
+
+extension KeyModifier {
+    /// In macOS menu order: ⌃⌥⇧⌘ (the order of `allCases`).
+    var symbol: String {
+        switch self {
+        case .control: "⌃"
+        case .option: "⌥"
+        case .shift: "⇧"
+        case .command: "⌘"
+        }
+    }
+}

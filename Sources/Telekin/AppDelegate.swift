@@ -13,7 +13,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         menu = StatusMenu(onSettings: { [weak self] in self?.showSettings() },
                           onQuit: { NSApp.terminate(nil) })
-        store.perform = { output in log("output: \(output)") }
+        let output = ActionOutput()
+        store.perform = { action in
+            log("output: \(action)")
+            output.perform(action)
+        }
         hid = JoyConHID(deadZone: { [store] type in
             store.known(type)?.deadZonePercent ?? Config.standard.defaultDeadZonePercent
         }) { [weak self] event in
