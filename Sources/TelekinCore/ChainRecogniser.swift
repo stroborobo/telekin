@@ -34,6 +34,13 @@ struct ChainRecogniser: Equatable, Sendable {
         guard held.remove(input) != nil, held.isEmpty, let last = order.last else { return nil }
         let stick: Input = directions.count == 1 ? .stick(directions.first!) : .freeStick
         let chain = order.map { $0 == .freeStick ? stick : $0 }
-        return (Set(chain.dropLast()), chain.last!)
+        // The free stick is never a modifier: left out when it isn't last.
+        return (Set(chain.dropLast()).subtracting([.freeStick]), chain.last!)
+    }
+
+    /// The stick moved in several directions and something was pressed after
+    /// it: it will be left out of the chain, and the overlay warns.
+    var dropsFreeStick: Bool {
+        directions.count > 1 && order.contains(.freeStick) && order.last != .freeStick
     }
 }

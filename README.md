@@ -4,7 +4,7 @@ A macOS menu bar app that turns input from Joy-Cons into actions on the Mac: key
 First use: F12 for dictation in Claude Code from a button, so work doesn't need keyboard or mouse.
 Bo sets up every mapping himself in Settings.
 
-Built from the spec in `spec/` (vault note `200 Activities/Developer/Telekin/telekin.allium`, vault commit `0a34c58`).
+Built from the spec in `spec/` (vault note `200 Activities/Developer/Telekin/telekin.allium`, vault commit `58e89fb`).
 Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
@@ -13,7 +13,7 @@ Works with the right Joy-Con, tested by Bo on 2026-10-11: key combinations (dict
 
 Open:
 - Left Joy-Con: built from the reverse engineering notes, not yet tested with a real one.
-- The free stick may still be chosen as a modifier; Bo decided it shouldn't (asked back through the vault, waiting for the new spec snapshot).
+
 
 ## Commands
 
@@ -41,5 +41,6 @@ Signing needs Bo's Apple Development certificate (Personal Team in Xcode) and Ap
 - Mission Control opens `/System/Applications/Mission Control.app` through `NSWorkspace`, so it works whatever its keyboard shortcut is.
 - While a chain is detected, the stick counts only beyond 50 % (or the dead zone, if higher): clicking the stick wobbles it past the normal 15 %, which would put a direction into the chain.
 - Inputs are listed in Bo's order: shoulder buttons (ZR, R, SL, SR), face buttons by position (top, left, right, bottom: X, Y, A, B; on the left Up, Left, Right, Down), + and Home, stick press, stick directions (same positional order), free stick.
-- The Home LED of the right Joy-Con is switched off (subcommand `0x38`) 0.3, 1 and 5 s after every connect: macOS switches it on, at least around connecting (see `experiments/joycon-f12`). Bo asked for this while testing; not in the spec yet.
+- The Home LED of the right Joy-Con is switched off (subcommand `0x38`) 0.3, 1 and 5 s after every connect, since a single send can get lost and macOS switches it on around connecting (see `experiments/joycon-f12`).
 - Icons from Bo in `Resources/`. The app icon is rendered from `telekin-icon-fullbleed.svg` by `tools/makeicon.swift` (NSImage, `iconutil`, no extra tool), which adds the margin and rounded corners of `telekin-icon.svg` itself: NSImage draws that file's clip path wrongly. The menu bar icon is `telekin-menubar.svg` as a template image.
+- Detection warns about a dropped free stick live, while the chain is still held: the overlay closes as soon as everything is released, so a warning shown only at the end would never be seen.

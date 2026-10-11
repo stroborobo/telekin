@@ -86,3 +86,15 @@ import Testing
     let (state, _) = reduce(AppState(), .setOpenAtLogin(true), now: t0)
     #expect(state.openAtLogin)
 }
+
+@Test func theFreeStickCantBeSetAsAModifier() {
+    let a = mapping([], .button("A"), key("F12"))
+    let (state, _) = run(connected([a]), [(.setChain(a.id, modifiers: [.freeStick], input: .button("A")), t0)])
+    #expect(state.mapping(a.id) == a)
+}
+
+@Test func aStickDirectionCanBeSetAsAModifier() {
+    let a = mapping([], .button("A"), key("F12"))
+    let (state, _) = run(connected([a]), [(.setChain(a.id, modifiers: [.stick(.up)], input: .button("A")), t0)])
+    #expect(state.mapping(a.id)?.modifiers == [.stick(.up)])
+}

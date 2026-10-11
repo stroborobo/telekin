@@ -136,6 +136,9 @@ public struct AppState: Equatable, Sendable {
         }
     }
 
+    /// Shown in the detection overlay: the free stick will be left out.
+    public var detectionDropsFreeStick: Bool { detection != nil && recogniser.dropsFreeStick }
+
     public func mapping(_ id: UUID) -> Mapping? {
         devices.lazy.flatMap(\.mappings).first { $0.id == id }
     }

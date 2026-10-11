@@ -1,6 +1,6 @@
 # Implementation Plan: Telekin
 
-Built from spec snapshot `apps/telekin/spec/` (vault commit `0a34c58`, Autoforge `71d172f`).
+Built from spec snapshot `apps/telekin/spec/` (vault commit `58e89fb`, Autoforge `947b35c`).
 
 ## Overview
 

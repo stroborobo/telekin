@@ -27,6 +27,9 @@ func expectInvariants(_ state: AppState) {
     for known in state.devices {
         #expect(known.connectedCount >= 0)
         #expect(known.configured || known.connectedCount > 0, "known means listed")
+        for row in known.mappings {
+            #expect(!row.modifiers.contains(.freeStick), "free stick never a modifier")
+        }
     }
     for id in state.running {
         #expect(state.mapping(id)?.isActive == true, "running actions are active")

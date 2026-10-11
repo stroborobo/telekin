@@ -44,6 +44,7 @@ struct SettingsView: View {
         .overlay {
             if let detection = store.state.detection {
                 DetectionOverlay(deviceName: detection.deviceType.name, startedAt: detection.startedAt,
+                                 dropsFreeStick: store.state.detectionDropsFreeStick,
                                  cancel: { store.send(.cancelDetection($0)) })
             }
         }
@@ -186,6 +187,8 @@ struct MappingRow: View {
     }
 
     private var inputs: [Input] { JoyConLayout.forDeviceType(known.deviceType)?.inputs ?? [] }
+    /// The free stick is offered as the input only, never as a modifier.
+    private var modifierChoices: [Input] { inputs.filter { $0 != .freeStick } }
 
     /// The chain as stacked dropdowns: one per modifier, the input last.
     private var chainEditor: some View {
@@ -200,7 +203,7 @@ struct MappingRow: View {
                             store.send(.setChain(row.id, modifiers: modifiers, input: row.input))
                         }
                     )) {
-                        ForEach(inputs.filter { $0 == modifier || !row.chain.contains($0) }, id: \.self) {
+                        ForEach(modifierChoices.filter { $0 == modifier || !row.chain.contains($0) }, id: \.self) {
                             Text($0.name).tag(Optional($0))
                         }
                         Divider()
@@ -224,7 +227,7 @@ struct MappingRow: View {
                 .labelsHidden()
                 .frame(width: 150)
                 Menu {
-                    ForEach(inputs.filter { !row.chain.contains($0) }, id: \.self) { input in
+                    ForEach(modifierChoices.filter { !row.chain.contains($0) }, id: \.self) { input in
                         Button(input.name) {
                             store.send(.setChain(row.id, modifiers: row.modifiers.union([input]), input: row.input))
                         }
@@ -312,6 +315,7 @@ struct PermissionPrompt: View {
 struct DetectionOverlay: View {
     let deviceName: String
     let startedAt: Date
+    let dropsFreeStick: Bool
     let cancel: (CancelReason) -> Void
 
     var body: some View {
@@ -323,6 +327,11 @@ struct DetectionOverlay: View {
                 Text("Hold the modifiers, press the input last, then release everything.\nMove the stick in one direction for that direction, in several for the free stick.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
+                if dropsFreeStick {
+                    Label("The free stick can't be a modifier; it is left out of this chain.",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                }
                 TimelineView(.periodic(from: startedAt, by: 1)) { context in
                     let left = Int((Config.standard.detectionTimeout - context.date.timeIntervalSince(startedAt)).rounded(.up))
                     Text("\(max(0, left)) s left").monospacedDigit().font(.title3)
