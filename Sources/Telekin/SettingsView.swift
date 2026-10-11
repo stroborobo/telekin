@@ -38,7 +38,8 @@ struct SettingsView: View {
                                  cancel: { store.send(.cancelDetection($0)) })
             }
         }
-        .frame(minWidth: 640, minHeight: 400)
+        // Sidebar plus one full mapping row, so rows never get clipped.
+        .frame(minWidth: 900, minHeight: 400)
         .onAppear { selection = selection ?? store.state.devices.first?.deviceType }
     }
 
