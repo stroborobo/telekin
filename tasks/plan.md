@@ -64,7 +64,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 
 ### Phase 3: The rest of the yardstick
 - [x] Task 7: Chain detection overlay (Escape, Cancel, timeout, disconnect)
-- Task 8: Stick: directions as triggers, dead zone setting
+- [x] Task 8: Stick: directions as triggers, dead zone setting
 - Task 9: Mouse: left/right/middle click with drag, mouse move from the free stick
 - Task 10: Scroll from the free stick, Mission Control
 

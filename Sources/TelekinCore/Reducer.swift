@@ -14,6 +14,7 @@ public enum Event: Equatable, Sendable {
     case quit
     case appStarted(firstStart: Bool, granted: Bool)
     case permissionChecked(granted: Bool)
+    case setDeadZone(DeviceType, Int)
     case startDetection(UUID)
     case cancelDetection(CancelReason)
     /// Time passes: lets a detection time out.
@@ -138,6 +139,11 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case let .permissionChecked(granted):
         next.permissionGranted = granted
+
+    case let .setDeadZone(type, percent):
+        guard (0...100).contains(percent),
+              let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
+        next.devices[index].deadZonePercent = percent
 
     case let .startDetection(id):
         guard next.detection == nil,

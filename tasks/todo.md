@@ -94,7 +94,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 **Files:** `Sources/TelekinCore/ChainRecogniser.swift`, `Sources/TelekinCore/Reducer.swift`, `Sources/Telekin/DetectionOverlay.swift`, `Tests/TelekinCoreTests/DetectionTests.swift`
 **Scope:** M
 
-### Task 8: Stick directions and dead zone
+### Task 8: Stick directions and dead zone ✅
 **Description:** Directions as trigger inputs end to end (decoder already from Task 2); dead zone slider per configured type (SetDeadZone, 0–100), applied live.
 **Acceptance criteria:**
 - [ ] "Stick up → ⌘]" style mappings fire once per push

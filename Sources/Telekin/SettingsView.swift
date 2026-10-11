@@ -74,6 +74,19 @@ struct DeviceDetail: View {
                 Text(known.connected ? "connected" : "not connected").foregroundStyle(.secondary)
                 Spacer()
             }
+            if known.configured {
+                HStack {
+                    Text("Stick dead zone")
+                    Slider(value: Binding(
+                        get: { Double(known.deadZonePercent) },
+                        set: { store.send(.setDeadZone(known.deviceType, Int($0.rounded()))) }
+                    ), in: 0...100)
+                    .frame(maxWidth: 240)
+                    .accessibilityValue("\(known.deadZonePercent) percent")
+                    Text("\(known.deadZonePercent) %").monospacedDigit().frame(width: 44, alignment: .trailing)
+                }
+                .help("How far the stick must move before it counts as pressed. Raise it if the stick drifts.")
+            }
             if known.mappings.isEmpty {
                 Text("No mappings yet.").foregroundStyle(.secondary)
             }
