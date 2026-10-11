@@ -4,6 +4,7 @@ APP := build/Telekin.app
 BIN := .build/release/Telekin
 SOURCES := Package.swift $(shell find Sources -name '*.swift')
 LOG := $(CURDIR)/build/app.log
+LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 .PHONY: test app run install stop clean
 
@@ -52,6 +53,9 @@ run: app stop
 install: app stop
 	rm -rf /Applications/Telekin.app
 	ditto $(APP) /Applications/Telekin.app
+	# A fresh date and registration, or Finder and the About panel keep a cached icon.
+	touch /Applications/Telekin.app
+	$(LSREGISTER) -f /Applications/Telekin.app
 	open /Applications/Telekin.app
 
 stop:
