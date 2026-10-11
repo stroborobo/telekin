@@ -2,16 +2,21 @@
 -- telekin.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
---   controllers (first: the right Joy-Con) into actions on the Mac.
+--   controllers into actions on the Mac. This build: Nintendo Joy-Cons,
+--   right and left, so one can charge while I use the other.
 -- Includes: device types and their connections, mappings (modifier set,
 --   input, action), input detection, triggering actions, the permission
 --   to send events.
 -- Excludes:
---   - Individual devices and profiles (later; mappings belong to a type)
+--   - Individual devices and profiles (later; mappings belong to a type;
+--     Joy-Cons can be told apart by their serial number)
 --   - Per-app mappings (not wanted for now)
+--   - Controllers other than Joy-Con (R) and (L); they never appear
+--   - A setting for the scroll direction (natural scrolling; later)
 --   - How raw controller data and macOS events are produced (translation
 --     layers; see @guidance on the rules)
--- Source: event model in "Telekin/Event Model" (Braindump vault).
+-- Source: event model in "Telekin/Event Model" (Braindump vault); a hint
+--   only, this file is complete without it.
 -- Purpose: I trigger keys from a Joy-Con, first F12 for dictation in
 --   Claude Code, so I can work without reaching for keyboard or mouse.
 --   I don't know the best layout yet, so I shape it myself while using it.
@@ -23,6 +28,9 @@
 --     and use it right away, without code or a rebuild
 -- Failure: an everyday task still needs keyboard or mouse, or changing
 --   the layout needs code.
+-- Delivery: built locally and installed into /Applications with one
+--   install command; signed with my Apple Development (Personal Team)
+--   certificate so the permission survives rebuilds.
 
 ------------------------------------------------------------
 -- Given
@@ -74,7 +82,9 @@ value Action {
 
 enum Kind { trigger | continuous }
 
-enum Effect { key_combo | mission_control | mouse_click | mouse_move | scroll }
+enum Effect {
+    key_combo | mission_control | left_click | right_click | mouse_move | scroll
+}
 
 enum StickPart { none | direction | free }
 
@@ -86,6 +96,7 @@ enum CancelReason { escape | button | timeout | device_disconnected }
 
 entity Telekin {
     permission_granted: Boolean
+    open_at_login: Boolean
     detections: Detection with app = this
     running_detection: detections where status = running
 }
@@ -127,6 +138,7 @@ entity Mapping {
     action: Action?
 
     is_complete: input != null and action != null
+        and (action?.effect != key_combo or action?.keys != null)
     is_valid: is_complete and input?.kind = action?.kind
     is_active: enabled and is_valid
     -- Twins fire together: same modifier set and the same input, or the
@@ -213,6 +225,8 @@ rule DeviceConnects {
     @guidance
         -- Translation from macOS device notifications; the reason for a
         -- disconnect (battery, sleep, switched off) does not matter.
+        -- Configured device types, their mappings and dead zones survive a
+        -- restart; device types that are only detected are not stored.
 }
 
 rule DeviceDisconnects {
@@ -324,6 +338,14 @@ rule StartDetection {
         for r in RunningActions where mapping.owner = mapping.owner:
             not exists r
             ActionEnded(mapping: r.mapping)
+        for h in mapping.owner.held:
+            not exists h
+        for t in mapping.owner.tap:
+            not exists t
+
+    @guidance
+        -- Held inputs count as released before detection starts, so an
+        -- input let go during detection doesn't stay pressed.
 }
 
 rule DetectionCompletes {
@@ -335,7 +357,9 @@ rule DetectionCompletes {
         detection.mapping.input = input
 
     @guidance
-        -- Translation: inputs pressed in order until all are released.
+        -- Translation: reads the device directly while detection runs
+        -- (no actions fire then): inputs pressed in order until all are
+        -- released.
         -- Earlier ones become modifiers, the last one the input. A stick
         -- moved in one direction gives that direction; moved in several,
         -- the free stick.
@@ -348,6 +372,14 @@ rule CancelDetection {
     ensures:
         detection.status = cancelled
         detection.cancel_reason = reason
+}
+
+rule SetOpenAtLogin {
+    when: SetOpenAtLogin(user, enabled)
+    ensures: app.open_at_login = enabled
+
+    @guidance
+        -- A checkbox "Open at login" in Settings, off by default.
 }
 
 rule DetectionTimesOut {
@@ -401,14 +433,21 @@ rule InputPressedAsTrigger {
             ActionStarted(mapping: m)
 
     @guidance
+        -- The Joy-Con is held upright like a remote, stick on top: "up"
+        -- points away from the hand, for direction names and for the
+        -- free stick. Stick up scrolls content up (like the arrow-up
+        -- key), independent of the system's natural scrolling.
         -- Translation in: a stick direction counts as pressed once the
         -- stick leaves the dead zone in that direction; pushed diagonally,
         -- only the stronger axis counts, so at most one direction is
         -- pressed. The free stick counts as pressed outside the dead zone
         -- in any direction. Continuous actions then stream the
         -- stick position, faster the further it is pushed.
-        -- Translation out: ActionStarted is key down (or the start of a
-        -- mouse or scroll stream), ActionEnded is key up.
+        -- Translation out: ActionStarted is key down (or mouse button
+        -- down, or the start of a mouse or scroll stream), ActionEnded is
+        -- key up; a held input holds the mouse button, so dragging works.
+        -- mission_control opens Mission Control directly, not through
+        -- its shortcut, which can be changed in the system.
 }
 
 rule InputReleased {
@@ -434,6 +473,9 @@ rule InputReleased {
     @guidance
         -- ActionTapped is a short key press (down and up at once): a
         -- modifier released cannot hold a key.
+        -- Example: ZR is a modifier in "ZR + A -> F5" and has its own row
+        -- "ZR -> F12". Holding ZR and pressing A sends F5; tapping ZR
+        -- alone (under tap_duration) sends F12; holding ZR sends nothing.
 }
 
 rule MappingStopsBeingActive {
@@ -468,7 +510,9 @@ rule AppStarts {
     @guidance
         -- The prompt explains how to grant "send events" (System
         -- Settings > Privacy & Security > Accessibility) and offers a
-        -- button to that pane; it can be dismissed and the settings stay
+        -- button to that pane (deep link
+        -- x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility,
+        -- works on macOS 26.7.1); it can be dismissed and the settings stay
         -- usable.
 }
 
@@ -487,6 +531,8 @@ rule PermissionChanges {
         -- API can answer stale; probing the real capability is safer.
         -- Input Monitoring is not needed: reading the Joy-Con via raw HID
         -- works without it.
+        -- Without the permission everything can be set up, but nothing
+        -- reaches macOS.
 }
 
 ------------------------------------------------------------
@@ -578,19 +624,23 @@ surface DeviceSettings {
             StartDetection(user, m) when known.connected
         for d in app.running_detection:
             CancelDetection(user, d, reason)
+        SetOpenAtLogin(user, enabled)
 
     @guidance
         -- Sidebar: configured types first, detected ones below, each with
         -- a connected marker. Rows: modifiers stacked above the input,
         -- the action next to them; incomplete rows show nothing, invalid
-        -- ones red, duplicates yellow. Detection runs as an overlay that
-        -- blocks everything else.
+        -- ones red, duplicates yellow. Yellow is a warning only: all
+        -- matching rows fire. Detection runs as an overlay that
+        -- blocks everything else, with a Cancel button (reason button).
+        -- A chain is set both ways: from dropdowns (also while the device
+        -- is off) and by detection (only while it is connected).
+        -- Keys are set in a recorder field: click it, press the
+        -- combination, it shows e.g. ⌘⇧F12.
 }
 
 ------------------------------------------------------------
 -- Open Questions
 ------------------------------------------------------------
 
-open question "Individual devices: can two Joy-Cons of the same type be told apart (Bluetooth address, serial)? Then named devices and profiles."
-open question "Which actions exist beyond key combo, Mission Control, mouse click, mouse move and scroll?"
-open question "Does the System Settings deep link to the Accessibility pane work on macOS 26?"
+open question "Which actions exist beyond key combo, Mission Control, clicks, mouse move and scroll?"
