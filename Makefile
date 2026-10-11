@@ -1,0 +1,46 @@
+# swift, codesign and ditto come from the system toolchain (Xcode), never from Nix.
+
+APP := build/Telekin.app
+BIN := .build/release/Telekin
+SOURCES := Package.swift $(shell find Sources -name '*.swift')
+LOG := $(CURDIR)/build/app.log
+
+.PHONY: test app run install stop clean
+
+test:
+	swift test
+
+$(BIN): $(SOURCES)
+	swift build -c release --product Telekin
+
+$(APP)/Contents/MacOS/Telekin: $(BIN)
+	mkdir -p $(@D)
+	cp $(BIN) $@
+
+$(APP)/Contents/Info.plist: Info.plist
+	mkdir -p $(@D)
+	cp Info.plist $@
+
+# Signed with Bo's Apple Development certificate (free Personal Team, renewed
+# yearly in Xcode): the designated requirement is bundle ID + certificate
+# instead of a code hash, so the Accessibility grant survives rebuilds.
+$(APP)/Contents/_CodeSignature/CodeResources: $(APP)/Contents/MacOS/Telekin $(APP)/Contents/Info.plist
+	codesign --force --sign "Apple Development" $(APP)
+
+app: $(APP)/Contents/_CodeSignature/CodeResources
+
+# Launched through LaunchServices so the app gets its own permission entry;
+# its output goes to build/app.log.
+run: app stop
+	open -W --stdout $(LOG) --stderr $(LOG) $(APP)
+
+install: app stop
+	rm -rf /Applications/Telekin.app
+	ditto $(APP) /Applications/Telekin.app
+	open /Applications/Telekin.app
+
+stop:
+	pkill -x Telekin || true
+
+clean:
+	rm -rf build .build

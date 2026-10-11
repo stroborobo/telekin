@@ -4,7 +4,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 
 ## Phase 1: Risky foundations
 
-### Task 1: Walking skeleton
+### Task 1: Walking skeleton ✅
 **Description:** Package with `TelekinCore`, `Telekin` and tests; `main.swift` with an explicit `main()`; `NSStatusItem` with Settings (empty window for now), About, Quit; LSUIElement bundle; Makefile with `test`, `app`, `install`, `run`; README and `.gitignore` for `build/` and `.build/`.
 **Acceptance criteria:**
 - [ ] `make app` produces `build/Telekin.app`, signed with "Apple Development" (`codesign -dv` shows the team)
