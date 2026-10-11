@@ -114,7 +114,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 **Files:** `Sources/Telekin/ActionOutput.swift`, `Sources/TelekinCore/StickCurve.swift`, `Tests/TelekinCoreTests/StickCurveTests.swift`
 **Scope:** S–M
 
-### Task 10: Scroll and Mission Control
+### Task 10: Scroll and Mission Control ✅ (manual check at Checkpoint C)
 **Description:** scroll: stream scroll-wheel events from the free stick, stick up = content up regardless of natural scrolling. mission_control: open the Mission Control app.
 **Acceptance criteria:**
 - [ ] Scrolls a Claude Code session up and down, both natural scrolling settings

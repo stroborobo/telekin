@@ -9,7 +9,7 @@ Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
 
-In progress: buttons and stick directions send key combinations set up in Settings; mouse, scroll, Mission Control and chain detection are not built yet.
+In progress: all actions and chain detection are built; open at login, removing a device type and the left Joy-Con are still missing.
 
 ## Commands
 
@@ -34,3 +34,4 @@ Signing needs Bo's Apple Development certificate (Personal Team in Xcode) and Ap
 - Settings live in `~/Library/Application Support/Telekin/settings.json`, written atomically after every change. A file that can't be read (broken JSON, unknown field, unknown version) is moved aside as `settings.broken-<timestamp>.json` and reported in Settings; the app starts empty instead of overwriting it.
 - The permission is probed every 2 s by creating an active event tap (needs the Accessibility grant), not with `CGPreflightPostEventAccess`, which can answer stale. "Open Accessibility Settings" first calls `CGRequestPostEventAccess`, so Telekin already appears in the list and only needs switching on.
 - Mouse movement and scrolling run on a 60 Hz timer while a continuous action is active; speed grows with the square of the stick deflection (precise near the centre), up to 1600 points per second at full deflection (about a screen width per second). Clicks pressed close together count up, so double clicks work; a held button turns movement into drag events.
+- Mission Control opens `/System/Applications/Mission Control.app` through `NSWorkspace`, so it works whatever its keyboard shortcut is.

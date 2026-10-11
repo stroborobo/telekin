@@ -7,6 +7,8 @@ import TelekinCore
 final class ActionOutput {
     /// Points per second at full stick deflection: about a screen width a second.
     static let mouseSpeed = 1600.0
+    /// Scroll pixels per second at full stick deflection.
+    static let scrollSpeed = 2400.0
 
     private let stick: (UUID) -> StickVector
     /// Continuous actions streaming now, by mapping.
@@ -41,8 +43,8 @@ final class ActionOutput {
         case .leftClick: mouse(.left, down: true)
         case .rightClick: mouse(.right, down: true)
         case .middleClick: mouse(.center, down: true)
-        case .mouseMove: startStream(row.id, .mouseMove)
-        default: log("not built yet: \(action.effect)")
+        case .mouseMove, .scroll: startStream(row.id, action.effect)
+        case .missionControl: openMissionControl()
         }
     }
 
@@ -53,8 +55,8 @@ final class ActionOutput {
         case .leftClick: mouse(.left, down: false)
         case .rightClick: mouse(.right, down: false)
         case .middleClick: mouse(.center, down: false)
-        case .mouseMove: streams[row.id] = nil
-        default: break
+        case .mouseMove, .scroll: streams[row.id] = nil
+        case .missionControl: break
         }
     }
 
@@ -128,6 +130,9 @@ final class ActionOutput {
             let velocity = StickCurve.velocity(stick(id), maxSpeed: Self.mouseSpeed)
             switch effect {
             case .mouseMove: move(by: CGPoint(x: velocity.x * seconds, y: -velocity.y * seconds))
+            case .scroll:
+                let scrollVelocity = StickCurve.velocity(stick(id), maxSpeed: Self.scrollSpeed)
+                scroll(by: CGPoint(x: scrollVelocity.x * seconds, y: scrollVelocity.y * seconds))
             default: break
             }
         }
@@ -151,6 +156,29 @@ final class ActionOutput {
         event.setIntegerValueField(.mouseEventDeltaX, value: Int64(to.x - from.x))
         event.setIntegerValueField(.mouseEventDeltaY, value: Int64(to.y - from.y))
         event.post(tap: .cghidEventTap)
+    }
+
+    /// Positive y shows content further up, like the arrow-up key; synthetic
+    /// scroll events are not inverted by the natural scrolling setting.
+    private var scrollRemainder = CGPoint.zero
+
+    private func scroll(by delta: CGPoint) {
+        let total = CGPoint(x: delta.x + scrollRemainder.x, y: delta.y + scrollRemainder.y)
+        let step = CGPoint(x: total.x.rounded(.towardZero), y: total.y.rounded(.towardZero))
+        scrollRemainder = CGPoint(x: total.x - step.x, y: total.y - step.y)
+        guard step != .zero else { return }
+        // Stick right shows content further right, so the horizontal wheel goes the other way.
+        CGEvent(scrollWheelEvent2Source: CGEventSource(stateID: .hidSystemState), units: .pixel, wheelCount: 2,
+                wheel1: Int32(step.y), wheel2: Int32(-step.x), wheel3: 0)?
+            .post(tap: .cghidEventTap)
+    }
+
+    /// Opens Mission Control directly, independent of its keyboard shortcut.
+    private func openMissionControl() {
+        let url = URL(fileURLWithPath: "/System/Applications/Mission Control.app")
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if let error { log("Mission Control: \(error.localizedDescription)") }
+        }
     }
 
     private func cursor() -> CGPoint { CGEvent(source: nil)?.location ?? .zero }
