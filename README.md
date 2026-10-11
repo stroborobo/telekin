@@ -37,3 +37,4 @@ Signing needs Bo's Apple Development certificate (Personal Team in Xcode) and Ap
 - Mission Control opens `/System/Applications/Mission Control.app` through `NSWorkspace`, so it works whatever its keyboard shortcut is.
 - While a chain is detected, the stick counts only beyond 50 % (or the dead zone, if higher): clicking the stick wobbles it past the normal 15 %, which would put a direction into the chain.
 - Inputs are listed in Bo's order: shoulder buttons (ZR, R, SL, SR), face buttons by position (top, left, right, bottom: X, Y, A, B; on the left Up, Left, Right, Down), + and Home, stick press, stick directions (same positional order), free stick.
+- The Home LED of the right Joy-Con is switched off (subcommand `0x38`) 0.3, 1 and 5 s after every connect: macOS switches it on, at least around connecting (see `experiments/joycon-f12`). Bo asked for this while testing; not in the spec yet.

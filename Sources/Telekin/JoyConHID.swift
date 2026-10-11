@@ -75,6 +75,17 @@ final class JoyConHID {
         log("connected: \(layout.deviceType.name)")
         onEvent(.connected(layout.deviceType))
         requestFullMode(device)
+        // macOS switches the Home LED on (when exactly is unknown, at least
+        // around connecting); Bo wants it off. Repeated, since a send can get
+        // lost and macOS may switch it on again right after connecting.
+        if layout.side == .right {
+            for delay in [0.3, 1.0, 5.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak device] in
+                    guard let self, let device, devices[device.handle] === device else { return }
+                    switchHomeLightOff(device)
+                }
+            }
+        }
     }
 
     private func removed(_ handle: IOHIDDevice) {
@@ -127,6 +138,11 @@ final class JoyConHID {
         device.lastCalibrationRequest = Date()
         let address = StickCalibration.address(side: device.layout.side)
         send([0x10, UInt8(address & 0xFF), UInt8(address >> 8), 0x00, 0x00, 0x09], to: device, what: "calibration")
+    }
+
+    /// Subcommand 0x38 (Home LED) with brightness 0, as hid-nintendo builds it.
+    private func switchHomeLightOff(_ device: Device) {
+        send([0x38, 0x01, 0x00, 0x00, 0x11, 0x11], to: device, what: "Home LED off")
     }
 
     /// Output report 0x01: packet counter, neutral rumble, then the
