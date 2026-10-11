@@ -30,10 +30,11 @@ public struct JoyConLayout: Equatable, Sendable {
         productID: 0x2007,
         deviceType: DeviceType(name: "Joy-Con (R)"),
         side: .right,
+        // Display order, not bit order.
         buttons: [
-            (.button("Y"), 3, 0x01), (.button("X"), 3, 0x02), (.button("B"), 3, 0x04), (.button("A"), 3, 0x08),
-            (.button("SR"), 3, 0x10), (.button("SL"), 3, 0x20), (.button("R"), 3, 0x40), (.button("ZR"), 3, 0x80),
-            (.button("+"), 4, 0x02), (.button("Stick press"), 4, 0x04), (.button("Home"), 4, 0x10),
+            (.button("A"), 3, 0x08), (.button("B"), 3, 0x04), (.button("X"), 3, 0x02), (.button("Y"), 3, 0x01),
+            (.button("R"), 3, 0x40), (.button("ZR"), 3, 0x80), (.button("SL"), 3, 0x20), (.button("SR"), 3, 0x10),
+            (.button("+"), 4, 0x02), (.button("Home"), 4, 0x10), (.button("Stick press"), 4, 0x04),
         ],
         stickOffset: 9
     )
@@ -42,10 +43,11 @@ public struct JoyConLayout: Equatable, Sendable {
         productID: 0x2006,
         deviceType: DeviceType(name: "Joy-Con (L)"),
         side: .left,
+        // Display order, not bit order.
         buttons: [
-            (.button("−"), 4, 0x01), (.button("Stick press"), 4, 0x08), (.button("Capture"), 4, 0x20),
-            (.button("Down"), 5, 0x01), (.button("Up"), 5, 0x02), (.button("Right"), 5, 0x04), (.button("Left"), 5, 0x08),
-            (.button("SR"), 5, 0x10), (.button("SL"), 5, 0x20), (.button("L"), 5, 0x40), (.button("ZL"), 5, 0x80),
+            (.button("Up"), 5, 0x02), (.button("Down"), 5, 0x01), (.button("Left"), 5, 0x08), (.button("Right"), 5, 0x04),
+            (.button("L"), 5, 0x40), (.button("ZL"), 5, 0x80), (.button("SL"), 5, 0x20), (.button("SR"), 5, 0x10),
+            (.button("−"), 4, 0x01), (.button("Capture"), 4, 0x20), (.button("Stick press"), 4, 0x08),
         ],
         stickOffset: 6
     )

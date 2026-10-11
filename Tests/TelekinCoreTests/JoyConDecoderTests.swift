@@ -87,6 +87,11 @@ let right = JoyConLayout.right
     #expect(abs((sample?.stick.x ?? 0) - 0.5) < 0.01)
 }
 
+@Test func inputsAreListedInDisplayOrder() {
+    #expect(right.inputs.prefix(6).map(\.name) == ["A", "B", "X", "Y", "R", "ZR"])
+    #expect(right.inputs.last == .freeStick)
+}
+
 @Test func inputListHasButtonsDirectionsAndTheFreeStick() {
     #expect(right.inputs.count == 11 + 4 + 1)
     #expect(right.inputs.filter { $0.kind == .continuous } == [.freeStick])
