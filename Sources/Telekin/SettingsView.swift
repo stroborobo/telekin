@@ -34,12 +34,12 @@ struct SettingsView: View {
         }
         .overlay {
             if let detection = store.state.detection {
-                DetectionOverlay(deviceName: detection.deviceType.name,
+                DetectionOverlay(deviceName: detection.deviceType.name, startedAt: detection.startedAt,
                                  cancel: { store.send(.cancelDetection($0)) })
             }
         }
         // Sidebar plus one full mapping row, so rows never get clipped.
-        .frame(minWidth: 900, minHeight: 400)
+        .frame(minWidth: 940, minHeight: 400)
         .onAppear { selection = selection ?? store.state.devices.first?.deviceType }
     }
 
@@ -120,14 +120,7 @@ struct MappingRow: View {
                 .accessibilityLabel("Enabled")
             // Fixed column widths, so rows line up and nothing shifts when a
             // dropdown changes.
-            // A menu label shows only its first line, so the stacked chain
-            // sits beside the menu instead of inside it.
-            HStack(spacing: 4) {
-                ChainLabel(row: row)
-                Spacer(minLength: 0)
-                chainMenu
-            }
-            .frame(width: 150, alignment: .leading)
+            chainEditor.frame(width: 190, alignment: .leading)
             Button {
                 store.send(.startDetection(row.id))
             } label: {
@@ -163,35 +156,58 @@ struct MappingRow: View {
 
     private var inputs: [Input] { JoyConLayout.forDeviceType(known.deviceType)?.inputs ?? [] }
 
-    /// The chain as a menu: the input, and the modifiers as toggles.
-    private var chainMenu: some View {
-        Menu {
-            Picker("Input", selection: Binding(
-                get: { row.input },
-                set: { store.send(.setChain(row.id, modifiers: row.modifiers.subtracting($0.map { [$0] } ?? []), input: $0)) }
-            )) {
-                Text("None").tag(Input?.none)
-                ForEach(inputs, id: \.self) { Text($0.name).tag(Optional($0)) }
-            }
-            Menu("Modifiers") {
-                ForEach(inputs.filter { $0 != row.input }, id: \.self) { input in
-                    Toggle(input.name, isOn: Binding(
-                        get: { row.modifiers.contains(input) },
-                        set: { on in
-                            let modifiers = on ? row.modifiers.union([input]) : row.modifiers.subtracting([input])
+    /// The chain as stacked dropdowns: one per modifier, the input last.
+    private var chainEditor: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(inputs.filter(row.modifiers.contains), id: \.self) { modifier in
+                HStack(spacing: 4) {
+                    Picker("Modifier", selection: Binding(
+                        get: { Optional(modifier) },
+                        set: { replacement in
+                            var modifiers = row.modifiers.subtracting([modifier])
+                            if let replacement { modifiers.insert(replacement) }
                             store.send(.setChain(row.id, modifiers: modifiers, input: row.input))
                         }
-                    ))
+                    )) {
+                        ForEach(inputs.filter { $0 == modifier || !row.chain.contains($0) }, id: \.self) {
+                            Text($0.name).tag(Optional($0))
+                        }
+                        Divider()
+                        Text("Remove").tag(Input?.none)
+                    }
+                    .labelsHidden()
+                    .frame(width: 150)
+                    Text("+").foregroundStyle(.secondary)
                 }
             }
-        } label: {
-            Image(systemName: "chevron.up.chevron.down")
+            HStack(spacing: 4) {
+                Picker("Input", selection: Binding(
+                    get: { row.input },
+                    set: { store.send(.setChain(row.id, modifiers: row.modifiers.subtracting($0.map { [$0] } ?? []), input: $0)) }
+                )) {
+                    Text("Choose input").tag(Input?.none)
+                    ForEach(inputs.filter { $0 == row.input || !row.modifiers.contains($0) }, id: \.self) {
+                        Text($0.name).tag(Optional($0))
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 150)
+                Menu {
+                    ForEach(inputs.filter { !row.chain.contains($0) }, id: \.self) { input in
+                        Button(input.name) {
+                            store.send(.setChain(row.id, modifiers: row.modifiers.union([input]), input: row.input))
+                        }
+                    }
+                } label: {
+                    Image(systemName: "plus.circle")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Add a modifier: an input held before the input")
+                .accessibilityLabel("Add modifier")
+            }
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Choose the input and modifiers")
-        .accessibilityLabel("Edit chain")
     }
 
     private var actionMenu: some View {
@@ -222,23 +238,6 @@ struct MappingRow: View {
         case .duplicate: "Another row fires on the same chain; both fire."
         case .incomplete, .ok: ""
         }
-    }
-}
-
-/// Modifiers stacked above the input.
-struct ChainLabel: View {
-    let row: Mapping
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(row.modifiers.sorted { $0.name < $1.name }, id: \.self) { modifier in
-                Text(modifier.name + " +").font(.caption).foregroundStyle(.secondary)
-            }
-            Text(row.input?.name ?? "Choose input").foregroundStyle(row.input == nil ? .secondary : .primary)
-        }
-        .frame(minWidth: 80, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Chain")
     }
 }
 
@@ -281,6 +280,7 @@ struct PermissionPrompt: View {
 /// Blocks the window while a chain is detected.
 struct DetectionOverlay: View {
     let deviceName: String
+    let startedAt: Date
     let cancel: (CancelReason) -> Void
 
     var body: some View {
@@ -292,6 +292,10 @@ struct DetectionOverlay: View {
                 Text("Hold the modifiers, press the input last, then release everything.\nMove the stick in one direction for that direction, in several for the free stick.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
+                TimelineView(.periodic(from: startedAt, by: 1)) { context in
+                    let left = Int((Config.standard.detectionTimeout - context.date.timeIntervalSince(startedAt)).rounded(.up))
+                    Text("\(max(0, left)) s left").monospacedDigit().font(.title3)
+                }
                 Button("Cancel") { cancel(.button) }
                 // Escape cancels too, with its own reason.
                 Button("") { cancel(.escape) }

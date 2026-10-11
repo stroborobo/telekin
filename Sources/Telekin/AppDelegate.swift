@@ -65,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(store: store)))
             window.title = "Telekin Settings"
             window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
-            window.setContentSize(NSSize(width: 960, height: 520))
+            window.setContentSize(NSSize(width: 1000, height: 520))
             window.isReleasedWhenClosed = false
             window.center()
             settingsWindow = window
