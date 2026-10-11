@@ -14,6 +14,10 @@ public enum Event: Equatable, Sendable {
     case quit
     case appStarted(firstStart: Bool, granted: Bool)
     case permissionChecked(granted: Bool)
+    case startDetection(UUID)
+    case cancelDetection(CancelReason)
+    /// Time passes: lets a detection time out.
+    case tick
 }
 
 /// What the app shell has to do after an event.
@@ -49,10 +53,23 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
               next.devices[index].connectedCount > 0 else { break }
         next.devices[index].connectedCount -= 1
         if next.devices[index].connectedCount == 0 {
+            if next.detection?.deviceType == type { next.detection = nil }
             outputs += endRunning(&next) { owner, _ in owner == type }
             next.devices[index].held = []
             next.devices[index].taps = [:]
             if !next.devices[index].configured { next.devices.remove(at: index) }
+        }
+
+    case let .inputPressed(type, input) where next.detection?.deviceType == type:
+        next.recogniser.pressed(input)
+
+    case let .inputReleased(type, input) where next.detection?.deviceType == type:
+        if let detection = next.detection, let chain = next.recogniser.released(input) {
+            next.updateMapping(detection.mappingID) {
+                $0.modifiers = chain.modifiers
+                $0.input = chain.input
+            }
+            next.detection = nil
         }
 
     case let .inputPressed(type, input):
@@ -92,12 +109,15 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         next.devices[index].mappings.append(Mapping(id: id, enabled: true, modifiers: [], input: nil, action: nil))
 
     case let .setMappingEnabled(id, enabled):
+        guard next.detection == nil else { break }
         next.updateMapping(id) { $0.enabled = enabled }
 
     case let .removeMapping(id):
+        guard next.detection == nil else { break }
         for index in next.devices.indices { next.devices[index].mappings.removeAll { $0.id == id } }
 
     case let .setChain(id, modifiers, input):
+        guard next.detection == nil else { break }
         outputs += endRunning(&next) { _, row in row.id == id }
         next.updateMapping(id) {
             $0.modifiers = modifiers
@@ -105,6 +125,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         }
 
     case let .assignAction(id, action):
+        guard next.detection == nil else { break }
         outputs += endRunning(&next) { _, row in row.id == id }
         next.updateMapping(id) { $0.action = action }
 
@@ -117,6 +138,25 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case let .permissionChecked(granted):
         next.permissionGranted = granted
+
+    case let .startDetection(id):
+        guard next.detection == nil,
+              let index = next.devices.firstIndex(where: { $0.mappings.contains { $0.id == id } }),
+              next.devices[index].connected else { break }
+        let type = next.devices[index].deviceType
+        next.detection = Detection(mappingID: id, deviceType: type, startedAt: now)
+        next.recogniser = ChainRecogniser()
+        outputs += endRunning(&next) { owner, _ in owner == type }
+        next.devices[index].held = []
+        next.devices[index].taps = [:]
+
+    case .cancelDetection:
+        next.detection = nil
+
+    case .tick:
+        if let detection = next.detection, now.timeIntervalSince(detection.startedAt) >= config.detectionTimeout {
+            next.detection = nil
+        }
     }
 
     // MappingStopsBeingActive: whatever made a mapping inactive (or removed

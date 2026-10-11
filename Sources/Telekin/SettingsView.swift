@@ -32,6 +32,12 @@ struct SettingsView: View {
                 }
             }
         }
+        .overlay {
+            if let detection = store.state.detection {
+                DetectionOverlay(deviceName: detection.deviceType.name,
+                                 cancel: { store.send(.cancelDetection($0)) })
+            }
+        }
         .frame(minWidth: 640, minHeight: 400)
         .onAppear { selection = selection ?? store.state.devices.first?.deviceType }
     }
@@ -101,6 +107,15 @@ struct MappingRow: View {
             // Fixed column widths, so rows line up and nothing shifts when a
             // dropdown changes.
             chainMenu.frame(width: 150, alignment: .leading)
+            Button {
+                store.send(.startDetection(row.id))
+            } label: {
+                Image(systemName: "dot.radiowaves.left.and.right")
+            }
+            .buttonStyle(.borderless)
+            .disabled(!known.connected)
+            .help(known.connected ? "Detect the chain: press it on the Joy-Con" : "Connect the Joy-Con to detect a chain")
+            .accessibilityLabel("Detect chain on the Joy-Con")
             Image(systemName: "arrow.right").foregroundStyle(.secondary)
             actionMenu.frame(width: 150, alignment: .leading)
             Group {
@@ -235,5 +250,33 @@ struct PermissionPrompt: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.yellow.opacity(0.15))
+    }
+}
+
+/// Blocks the window while a chain is detected.
+struct DetectionOverlay: View {
+    let deviceName: String
+    let cancel: (CancelReason) -> Void
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.black.opacity(0.35))
+            VStack(spacing: 12) {
+                Image(systemName: "gamecontroller").font(.largeTitle)
+                Text("Press the chain on \(deviceName)").font(.headline)
+                Text("Hold the modifiers, press the input last, then release everything.\nMove the stick in one direction for that direction, in several for the free stick.")
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                Button("Cancel") { cancel(.button) }
+                // Escape cancels too, with its own reason.
+                Button("") { cancel(.escape) }
+                    .keyboardShortcut(.cancelAction)
+                    .frame(width: 0, height: 0)
+                    .opacity(0)
+                    .accessibilityHidden(true)
+            }
+            .padding(24)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        }
     }
 }

@@ -83,7 +83,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 
 ## Phase 3: The rest of the yardstick
 
-### Task 7: Chain detection
+### Task 7: Chain detection ✅
 **Description:** Reducer: StartDetection (ends running actions, clears held and taps), DetectionCompletes, CancelDetection, DetectionTimesOut (completion wins at the same instant), disconnect cancels. Chain recogniser (pure): inputs in press order until all released; one direction → that direction, several → free stick. Overlay blocking the window, Cancel button, Escape.
 **Acceptance criteria:**
 - [ ] Recogniser tests: "ZR, then A" → modifiers {ZR}, input A; stick up only → up; up then left → free stick

@@ -116,6 +116,9 @@ public struct AppState: Equatable, Sendable {
     public var devices: [KnownDeviceType] = []
     /// Mappings whose action is held down (trigger) or streaming (continuous).
     public var running: Set<UUID> = []
+    /// At most one detection runs; completed and cancelled ones are gone.
+    public var detection: Detection?
+    var recogniser = ChainRecogniser()
 
     public init(devices: [KnownDeviceType] = []) {
         self.devices = devices
