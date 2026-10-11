@@ -46,6 +46,7 @@ let right = JoyConLayout.right
     report[6...8] = report[9...11]  // left stick centred too
     let sample = JoyConLayout.left.decode(report, deadZonePercent: 15)
     #expect(sample?.pressed == [.button("−"), .button("Capture"), .button("Up"), .button("ZL")])
+    #expect(JoyConLayout.left.inputs.prefix(4).map(\.name) == ["ZL", "L", "SL", "SR"])
 }
 
 @Test func stickInsideTheDeadZonePressesNothing() {
@@ -88,7 +89,7 @@ let right = JoyConLayout.right
 }
 
 @Test func inputsAreListedInDisplayOrder() {
-    #expect(right.inputs.prefix(6).map(\.name) == ["A", "B", "X", "Y", "R", "ZR"])
+    #expect(right.inputs.prefix(11).map(\.name) == ["ZR", "R", "SL", "SR", "A", "B", "X", "Y", "+", "Home", "Stick press"])
     #expect(right.inputs.last == .freeStick)
 }
 
@@ -164,4 +165,9 @@ let right = JoyConLayout.right
     reply[0] = 0x21
     reply[14] = 0x03
     #expect(StickCalibration.parse(spiReply: reply, side: .right) == nil)
+}
+
+@Test func detectionNeedsAFarStickPush() {
+    #expect(Config.standard.detectionDeadZone(15) == 50)
+    #expect(Config.standard.detectionDeadZone(70) == 70)
 }
