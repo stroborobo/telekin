@@ -71,9 +71,13 @@ struct DeviceDetail: View {
             if known.mappings.isEmpty {
                 Text("No mappings yet.").foregroundStyle(.secondary)
             }
-            List {
-                ForEach(known.mappings) { row in
-                    MappingRow(row: row, status: known.status(of: row), known: known, store: store)
+            // A plain stack, not a List: List rows (a table) swallow clicks on
+            // the key recorder, which is not an NSControl.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(known.mappings) { row in
+                        MappingRow(row: row, status: known.status(of: row), known: known, store: store)
+                    }
                 }
             }
             Button("Add Mapping") { store.send(.addMapping(known.deviceType, id: UUID())) }
@@ -94,15 +98,19 @@ struct MappingRow: View {
                                      set: { store.send(.setMappingEnabled(row.id, $0)) }))
                 .labelsHidden()
                 .accessibilityLabel("Enabled")
-            chainMenu
+            // Fixed column widths, so rows line up and nothing shifts when a
+            // dropdown changes.
+            chainMenu.frame(width: 150, alignment: .leading)
             Image(systemName: "arrow.right").foregroundStyle(.secondary)
-            actionMenu
-            if row.action?.effect == .keyCombo {
-                KeyRecorder(combo: row.action?.keys) { combo in
-                    store.send(.assignAction(row.id, Action(effect: .keyCombo, keys: combo)))
+            actionMenu.frame(width: 150, alignment: .leading)
+            Group {
+                if row.action?.effect == .keyCombo {
+                    KeyRecorder(combo: row.action?.keys) { combo in
+                        store.send(.assignAction(row.id, Action(effect: .keyCombo, keys: combo)))
+                    }
                 }
-                .fixedSize()
             }
+            .frame(width: 130, alignment: .leading)
             Spacer()
             Button {
                 store.send(.removeMapping(row.id))
