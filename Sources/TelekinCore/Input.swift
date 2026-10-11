@@ -11,7 +11,8 @@ public enum StickPart: String, Codable, Sendable { case none, direction, free }
 /// Directions as seen with the Joy-Con held upright like a remote, stick on
 /// top: "up" points away from the hand.
 public enum StickDirection: String, Codable, CaseIterable, Sendable {
-    case up, down, left, right
+    // Listed top, left, right, bottom, like the face buttons.
+    case up, left, right, down
 
     var arrow: String {
         switch self {

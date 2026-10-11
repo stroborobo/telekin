@@ -33,7 +33,8 @@ public struct JoyConLayout: Equatable, Sendable {
         // Display order, not bit order.
         buttons: [
             (.button("ZR"), 3, 0x80), (.button("R"), 3, 0x40), (.button("SL"), 3, 0x20), (.button("SR"), 3, 0x10),
-            (.button("A"), 3, 0x08), (.button("B"), 3, 0x04), (.button("X"), 3, 0x02), (.button("Y"), 3, 0x01),
+            // Face buttons by position, held upright: top, left, right, bottom.
+            (.button("X"), 3, 0x02), (.button("Y"), 3, 0x01), (.button("A"), 3, 0x08), (.button("B"), 3, 0x04),
             (.button("+"), 4, 0x02), (.button("Home"), 4, 0x10), (.button("Stick press"), 4, 0x04),
         ],
         stickOffset: 9
@@ -46,7 +47,8 @@ public struct JoyConLayout: Equatable, Sendable {
         // Display order, not bit order.
         buttons: [
             (.button("ZL"), 5, 0x80), (.button("L"), 5, 0x40), (.button("SL"), 5, 0x20), (.button("SR"), 5, 0x10),
-            (.button("Up"), 5, 0x02), (.button("Down"), 5, 0x01), (.button("Left"), 5, 0x08), (.button("Right"), 5, 0x04),
+            // Same positions as on the right: top, left, right, bottom.
+            (.button("Up"), 5, 0x02), (.button("Left"), 5, 0x08), (.button("Right"), 5, 0x04), (.button("Down"), 5, 0x01),
             (.button("−"), 4, 0x01), (.button("Capture"), 4, 0x20), (.button("Stick press"), 4, 0x08),
         ],
         stickOffset: 6

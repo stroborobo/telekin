@@ -89,7 +89,9 @@ let right = JoyConLayout.right
 }
 
 @Test func inputsAreListedInDisplayOrder() {
-    #expect(right.inputs.prefix(11).map(\.name) == ["ZR", "R", "SL", "SR", "A", "B", "X", "Y", "+", "Home", "Stick press"])
+    #expect(right.inputs.prefix(11).map(\.name) == ["ZR", "R", "SL", "SR", "X", "Y", "A", "B", "+", "Home", "Stick press"])
+    #expect(right.inputs.suffix(5).map(\.name) == ["Stick ↑", "Stick ←", "Stick →", "Stick ↓", "Stick"])
+    #expect(JoyConLayout.left.inputs.prefix(8).map(\.name) == ["ZL", "L", "SL", "SR", "Up", "Left", "Right", "Down"])
     #expect(right.inputs.last == .freeStick)
 }
 
