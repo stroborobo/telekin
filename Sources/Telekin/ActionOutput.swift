@@ -114,7 +114,10 @@ final class ActionOutput {
         guard timer == nil else { return }
         lastTick = Date()
         remainder = .zero
-        timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.tick() }
+        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.tick() }
+        // Common modes, so the mouse keeps moving while a menu is open.
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     private func tick() {

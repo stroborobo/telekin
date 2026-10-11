@@ -53,7 +53,9 @@ final class JoyConHID {
         IOHIDManagerRegisterDeviceRemovalCallback(manager, { context, _, _, handle in
             Unmanaged<JoyConHID>.fromOpaque(context!).takeUnretainedValue().removed(handle)
         }, context)
-        IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
+        // Common modes: input keeps arriving while a menu or dropdown of this
+        // app is open (those run the loop in event tracking mode).
+        IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
         let result = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
         log("HID open: \(result == kIOReturnSuccess ? "ok" : String(format: "error 0x%08x", result))")
     }

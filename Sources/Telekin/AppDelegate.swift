@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.send(.appStarted(firstStart: firstStart, granted: Permission.granted()))
         menu?.show(permissionGranted: store.state.permissionGranted)
         // Checked at short intervals: the grant can change any time in System Settings.
-        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+        let permissionTimer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
             guard let self else { return }
             let granted = Permission.granted()
             guard granted != store.state.permissionGranted else { return }
@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store.send(.permissionChecked(granted: granted))
             menu?.show(permissionGranted: granted)
         }
+        RunLoop.main.add(permissionTimer, forMode: .common)
     }
 
     private func handle(_ event: JoyConHID.Event) {
