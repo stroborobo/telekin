@@ -142,7 +142,9 @@ struct MappingRow: View {
     @ObservedObject var store: Store
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        // Top-aligned, so a row with stacked modifiers keeps its controls on
+        // the first line.
+        HStack(alignment: .top, spacing: 12) {
             Toggle("", isOn: Binding(get: { row.enabled },
                                      set: { store.send(.setMappingEnabled(row.id, $0)) }))
                 .labelsHidden()

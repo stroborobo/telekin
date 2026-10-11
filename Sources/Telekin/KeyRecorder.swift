@@ -78,8 +78,10 @@ final class RecorderView: NSView {
         if flags.contains(.option) { modifiers.insert(.option) }
         if flags.contains(.shift) { modifiers.insert(.shift) }
         if flags.contains(.command) { modifiers.insert(.command) }
+        // Hotkeys show the unshifted key (⇧⌘], not ⇧⌘}); charactersIgnoringModifiers
+        // still applies Shift.
         let recorded = KeyCombo.make(keyCode: Int(event.keyCode), modifiers: modifiers,
-                                     characters: event.charactersIgnoringModifiers ?? "")
+                                     characters: event.characters(byApplyingModifiers: []) ?? "")
         recording = false
         window?.makeFirstResponder(nil)
         onRecord(recorded)
