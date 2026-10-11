@@ -26,6 +26,7 @@ $(APP)/Contents/Info.plist: Info.plist
 # instead of a code hash, so the Accessibility grant survives rebuilds.
 $(APP)/Contents/_CodeSignature/CodeResources: $(APP)/Contents/MacOS/Telekin $(APP)/Contents/Info.plist
 	codesign --force --sign "Apple Development" $(APP)
+	touch $@
 
 app: $(APP)/Contents/_CodeSignature/CodeResources
 

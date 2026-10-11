@@ -9,7 +9,7 @@ Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
 
-In progress: walking skeleton (menu bar with Settings, About, Quit).
+In progress: the right Joy-Con is read (all buttons, stick directions, free stick); no actions yet.
 
 ## Commands
 
@@ -27,3 +27,7 @@ Signing needs Bo's Apple Development certificate (Personal Team in Xcode) and Ap
 
 - Swift package with a pure core (`TelekinCore`: the spec's rules and the Joy-Con decoding) and a thin app shell (`Telekin`: IOKit, CGEvent, AppKit, SwiftUI); tests only on the core.
 - Explicit `main()` in `main.swift` with a hand-built `NSApplication`, no `@main` and no SwiftUI `App`; SwiftUI only inside the Settings window.
+- Joy-Cons are read through raw HID (IOKit), not GameController: GameController hides R, ZR and the stick click of a single Joy-Con. No Input Monitoring needed.
+- The app always puts a Joy-Con into full report mode `0x30` (subcommand `0x03`) on connect and whenever it falls back to simple mode `0x3F`: only full mode has analog stick values, which the dead zone and "faster the further it is pushed" need. Likely costs some battery on the Joy-Con (unmeasured).
+- Stick values are scaled with the Joy-Con's factory calibration (SPI flash, read on connect); Bo's right stick sits at 2218/1898 instead of the nominal 2048/2048.
+- Dead zone: radial. A pressed stick is released only 5 points inside the dead zone, and keeps its direction until the other axis is 25 % stronger; without that, it flickered every report (~11 ms) at both boundaries.

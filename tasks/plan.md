@@ -48,7 +48,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 
 ### Phase 1: Risky foundations
 - [x] Task 1: Walking skeleton: signed menu bar app with About and Quit, `make install`
-- Task 2: Read the Joy-Con: connect/disconnect, full mode, decoded inputs logged
+- [x] Task 2: Read the Joy-Con: connect/disconnect, full mode, decoded inputs logged
 - Task 3: Core reducer for triggering: press/release, modifiers, taps, twins, status
 
 ### Checkpoint A

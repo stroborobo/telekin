@@ -15,7 +15,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 **Files:** `Package.swift`, `Sources/Telekin/main.swift`, `Sources/TelekinCore/`, `Tests/TelekinCoreTests/`, `Info.plist`, `Makefile`, `README.md`
 **Scope:** M
 
-### Task 2: Read the Joy-Con
+### Task 2: Read the Joy-Con ✅
 **Description:** `JoyConDecoder` (pure): device type by product ID, button table for (R) upright, stick calibration-free centre handling, dead zone, stronger-axis rule, free stick pressed outside the dead zone, analog vector. HID shell: `IOHIDManager` on vendor `0x057E`, non-exclusive, sends `0x03 0x30` on every match, reads `0x30` reports, emits connect/disconnect and pressed/released into a log.
 **Acceptance criteria:**
 - [ ] Decoder tests: each button bit, each direction, diagonal → stronger axis only, inside dead zone → nothing, free stick pressed/released
