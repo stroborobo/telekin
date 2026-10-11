@@ -14,7 +14,6 @@ Works with the right Joy-Con, tested by Bo on 2026-10-11: key combinations (dict
 Open:
 - Left Joy-Con: built from the reverse engineering notes, not yet tested with a real one.
 
-
 ## Commands
 
 ```sh
