@@ -24,10 +24,22 @@ final class StatusMenu: NSObject {
 
     func show(permissionGranted: Bool) {
         warning.isHidden = permissionGranted
-        item.button?.image = NSImage(
-            systemSymbolName: permissionGranted ? "gamecontroller" : "exclamationmark.triangle",
-            accessibilityDescription: permissionGranted ? "Telekin" : "Telekin: permission missing")
+        item.button?.image = permissionGranted
+            ? Self.icon
+            : NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "Telekin: permission missing")
     }
+
+    /// Bo's menu bar icon as a template image, so macOS tints it for light
+    /// and dark menu bars; the SF Symbol only if the resource is missing.
+    private static let icon: NSImage? = {
+        guard let url = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "svg"),
+              let image = NSImage(contentsOf: url)
+        else { return NSImage(systemSymbolName: "gamecontroller", accessibilityDescription: "Telekin") }
+        image.size = NSSize(width: 18, height: 18)
+        image.isTemplate = true
+        image.accessibilityDescription = "Telekin"
+        return image
+    }()
 
     @objc private func grant() { Permission.openSystemSettings() }
 

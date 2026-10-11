@@ -21,10 +21,24 @@ $(APP)/Contents/Info.plist: Info.plist
 	mkdir -p $(@D)
 	cp Info.plist $@
 
+build/AppIcon.icns: Resources/telekin-icon-fullbleed.svg tools/makeicon.swift
+	rm -rf build/AppIcon.iconset
+	swift tools/makeicon.swift Resources/telekin-icon-fullbleed.svg build/AppIcon.iconset
+	iconutil -c icns -o $@ build/AppIcon.iconset
+
+$(APP)/Contents/Resources/AppIcon.icns: build/AppIcon.icns
+	mkdir -p $(@D)
+	cp $< $@
+
+$(APP)/Contents/Resources/MenuBarIcon.svg: Resources/telekin-menubar.svg
+	mkdir -p $(@D)
+	cp $< $@
+
 # Signed with Bo's Apple Development certificate (free Personal Team, renewed
 # yearly in Xcode): the designated requirement is bundle ID + certificate
 # instead of a code hash, so the Accessibility grant survives rebuilds.
-$(APP)/Contents/_CodeSignature/CodeResources: $(APP)/Contents/MacOS/Telekin $(APP)/Contents/Info.plist
+$(APP)/Contents/_CodeSignature/CodeResources: $(APP)/Contents/MacOS/Telekin $(APP)/Contents/Info.plist \
+		$(APP)/Contents/Resources/AppIcon.icns $(APP)/Contents/Resources/MenuBarIcon.svg
 	codesign --force --sign "Apple Development" $(APP)
 	touch $@
 
