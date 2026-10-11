@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 import TelekinCore
 
@@ -36,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         hid?.start()
 
+        store.send(.setOpenAtLogin(SMAppService.mainApp.status == .enabled))
         let firstStart = !UserDefaults.standard.bool(forKey: "launchedBefore")
         UserDefaults.standard.set(true, forKey: "launchedBefore")
         store.send(.appStarted(firstStart: firstStart, granted: Permission.granted()))
@@ -50,6 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu?.show(permissionGranted: granted)
         }
         RunLoop.main.add(permissionTimer, forMode: .common)
+    }
+
+    /// Releases every held key and mouse button before the app exits, so
+    /// nothing stays pressed in macOS.
+    func applicationWillTerminate(_ notification: Notification) {
+        store.send(.quit)
     }
 
     private func handle(_ event: JoyConHID.Event) {

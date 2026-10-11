@@ -1,3 +1,4 @@
+import ServiceManagement
 import SwiftUI
 import TelekinCore
 
@@ -23,6 +24,14 @@ struct SettingsView: View {
                     section("Detected", store.state.devices.filter(\.detected))
                 }
                 .navigationSplitViewColumnWidth(min: 180, ideal: 200)
+                .safeAreaInset(edge: .bottom) {
+                    Toggle("Open at login", isOn: Binding(
+                        get: { store.state.openAtLogin },
+                        set: { setOpenAtLogin($0) }
+                    ))
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             } detail: {
                 if let type = selection, let known = store.known(type) {
                     DeviceDetail(known: known, store: store)
@@ -41,6 +50,16 @@ struct SettingsView: View {
         // Sidebar plus one full mapping row, so rows never get clipped.
         .frame(minWidth: 940, minHeight: 400)
         .onAppear { selection = selection ?? store.state.devices.first?.deviceType }
+    }
+
+    /// Registers or removes the login item, then records what macOS reports.
+    private func setOpenAtLogin(_ enabled: Bool) {
+        do {
+            if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            log("open at login: \(error.localizedDescription)")
+        }
+        store.send(.setOpenAtLogin(SMAppService.mainApp.status == .enabled))
     }
 
     @ViewBuilder
@@ -67,6 +86,7 @@ struct SettingsView: View {
 struct DeviceDetail: View {
     let known: KnownDeviceType
     @ObservedObject var store: Store
+    @State private var confirmingRemoval = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -74,6 +94,15 @@ struct DeviceDetail: View {
                 Text(known.deviceType.name).font(.title2)
                 Text(known.connected ? "connected" : "not connected").foregroundStyle(.secondary)
                 Spacer()
+                if known.configured {
+                    Button("Remove Device…") { confirmingRemoval = true }
+                        .confirmationDialog("Remove \(known.deviceType.name) and all its mappings?",
+                                            isPresented: $confirmingRemoval) {
+                            Button("Remove \(known.mappings.count) Mappings", role: .destructive) {
+                                store.send(.removeDeviceType(known.deviceType))
+                            }
+                        }
+                }
             }
             if known.configured {
                 HStack {

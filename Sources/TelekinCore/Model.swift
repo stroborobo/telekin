@@ -113,6 +113,7 @@ public struct KnownDeviceType: Equatable, Sendable {
 
 public struct AppState: Equatable, Sendable {
     public var permissionGranted = false
+    public var openAtLogin = false
     public var devices: [KnownDeviceType] = []
     /// Mappings whose action is held down (trigger) or streaming (continuous).
     public var running: Set<UUID> = []

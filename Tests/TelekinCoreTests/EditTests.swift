@@ -66,3 +66,23 @@ import Testing
     let (state, _) = reduce(detected, .setDeadZone(joyConR, 30), now: t0)
     #expect(state.devices[0].deadZonePercent == 15)
 }
+
+@Test func removingAConnectedDeviceTypeDeletesItsRowsAndKeepsItDetected() {
+    let a = mapping([], .button("A"), key("F12"))
+    let (state, outputs) = run(connected([a]), [(press("A"), t0), (.removeDeviceType(joyConR), t0 + 1)])
+    #expect(outputs == [.actionStarted(a), .actionEnded(a)])
+    #expect(state.devices.first?.mappings == [])
+    #expect(state.devices.first?.detected == true)
+}
+
+@Test func removingADisconnectedDeviceTypeForgetsIt() {
+    var state = connected([mapping([], .button("A"), key("F12"))])
+    state.devices[0].connectedCount = 0
+    let (next, _) = reduce(state, .removeDeviceType(joyConR), now: t0)
+    #expect(next.devices.isEmpty)
+}
+
+@Test func openAtLoginIsRecorded() {
+    let (state, _) = reduce(AppState(), .setOpenAtLogin(true), now: t0)
+    #expect(state.openAtLogin)
+}

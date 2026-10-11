@@ -15,6 +15,8 @@ public enum Event: Equatable, Sendable {
     case appStarted(firstStart: Bool, granted: Bool)
     case permissionChecked(granted: Bool)
     case setDeadZone(DeviceType, Int)
+    case removeDeviceType(DeviceType)
+    case setOpenAtLogin(Bool)
     case startDetection(UUID)
     case cancelDetection(CancelReason)
     /// Time passes: lets a detection time out.
@@ -144,6 +146,16 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         guard (0...100).contains(percent),
               let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
         next.devices[index].deadZonePercent = percent
+
+    case let .removeDeviceType(type):
+        guard next.detection == nil,
+              let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
+        next.devices[index].mappings = []
+        next.devices[index].configured = false
+        if !next.devices[index].connected { next.devices.remove(at: index) }
+
+    case let .setOpenAtLogin(enabled):
+        next.openAtLogin = enabled
 
     case let .startDetection(id):
         guard next.detection == nil,

@@ -72,7 +72,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 - The whole yardstick with buttons only: dictation start/stop, send, scroll, switch sessions, delete dictated text.
 
 ### Phase 4: Finish
-- Task 11: Open at login, Quit releases everything, remove device type
+- [x] Task 11: Open at login, Quit releases everything, remove device type
 - Task 12: Left Joy-Con, README, result to the vault
 
 ### Checkpoint: Complete

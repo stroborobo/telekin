@@ -130,7 +130,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 
 ## Phase 4: Finish
 
-### Task 11: Open at login, Quit, remove device type
+### Task 11: Open at login, Quit, remove device type ✅ (manual check pending)
 **Description:** SetOpenAtLogin checkbox (off by default, `SMAppService`); Quit ends all running actions before exit; RemoveDeviceType with confirmation.
 **Acceptance criteria:**
 - [ ] Checkbox on → app starts after logout/login
