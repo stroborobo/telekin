@@ -9,7 +9,11 @@ Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
 
-In progress: all actions and chain detection are built; open at login, removing a device type and the left Joy-Con are still missing.
+Works with the right Joy-Con, tested by Bo on 2026-10-11: key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, chain detection, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.
+
+Open:
+- Left Joy-Con: built from the reverse engineering notes, not yet tested with a real one.
+- The free stick may still be chosen as a modifier; Bo decided it shouldn't (asked back through the vault, waiting for the new spec snapshot).
 
 ## Commands
 

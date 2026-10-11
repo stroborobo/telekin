@@ -44,7 +44,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 
 ## Phase 2: First end-to-end path (dictation)
 
-### Task 4: Settings window and storage ✅ (UI checked at Checkpoint B)
+### Task 4: Settings window and storage ✅
 **Description:** Settings window (SwiftUI in `NSHostingController`): sidebar with configured types first, detected below, connected marker; detail with dead zone placeholder, mapping rows (enabled toggle, empty chain/action, status colour), Add/Remove mapping. Reducer: AddMapping, SetMappingEnabled, RemoveMapping. Storage: JSON load/save atomic, broken file moved aside.
 **Acceptance criteria:**
 - [ ] Connecting the Joy-Con lists it under "detected"; Add mapping moves it to "configured"
@@ -55,7 +55,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 **Files:** `Sources/Telekin/SettingsWindow.swift`, `Sources/Telekin/SettingsView.swift`, `Sources/TelekinCore/Storage.swift`, `Sources/TelekinCore/Reducer.swift`, `Tests/TelekinCoreTests/StorageTests.swift`
 **Scope:** M
 
-### Task 5: Chain by dropdowns, key recorder, keys reach macOS ✅ (manual check at Checkpoint B)
+### Task 5: Chain by dropdowns, key recorder, keys reach macOS ✅
 **Description:** Row editor: modifier multi-select and input dropdown from the device type's input list (also while disconnected); effect picker; recorder field for key_combo (shows `⌘⇧F12`). Reducer: SetChain, AssignAction (block while detection runs). Output shell: CGEvent key down/up/tap to `.cghidEventTap`. Wire HID → reducer → output.
 **Acceptance criteria:**
 - [ ] Modifiers shown stacked above the input; invalid row red, duplicate yellow, incomplete shows nothing
@@ -66,7 +66,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 **Files:** `Sources/Telekin/MappingRowView.swift`, `Sources/Telekin/KeyRecorder.swift`, `Sources/Telekin/ActionOutput.swift`, `Sources/TelekinCore/KeyCombo.swift`, `Sources/TelekinCore/Reducer.swift`
 **Scope:** M
 
-### Task 6: Permission ✅ (manual check at Checkpoint B)
+### Task 6: Permission ✅
 **Description:** Reducer: AppStarts, PermissionChanges. Shell: first-start flag, probe every 2 s (no-op event tap), prompt in Settings with button to the deep link, dismissable; menu warning entry on top and warning icon while missing.
 **Acceptance criteria:**
 - [ ] First start opens Settings; without permission the prompt shows and can be dismissed, Settings stay usable
@@ -104,7 +104,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 **Files:** `Sources/Telekin/SettingsView.swift`, `Sources/TelekinCore/Reducer.swift`, `Sources/Telekin/App.swift`
 **Scope:** S
 
-### Task 9: Mouse clicks and movement ✅ (manual check at Checkpoint C)
+### Task 9: Mouse clicks and movement ✅
 **Description:** left_click/right_click/middle_click: down on start, up on end (drag works), click on tap. mouse_move: stream at ~60 Hz while the free stick is pressed, speed growing with deflection (curve frei, in README).
 **Acceptance criteria:**
 - [ ] Holding a click input while moving the free stick drags a window; middle click opens a link in a new tab
@@ -114,7 +114,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 **Files:** `Sources/Telekin/ActionOutput.swift`, `Sources/TelekinCore/StickCurve.swift`, `Tests/TelekinCoreTests/StickCurveTests.swift`
 **Scope:** S–M
 
-### Task 10: Scroll and Mission Control ✅ (manual check at Checkpoint C)
+### Task 10: Scroll and Mission Control ✅
 **Description:** scroll: stream scroll-wheel events from the free stick, stick up = content up regardless of natural scrolling. mission_control: open the Mission Control app.
 **Acceptance criteria:**
 - [ ] Scrolls a Claude Code session up and down, both natural scrolling settings
@@ -130,7 +130,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 
 ## Phase 4: Finish
 
-### Task 11: Open at login, Quit, remove device type ✅ (manual check pending)
+### Task 11: Open at login, Quit, remove device type ✅
 **Description:** SetOpenAtLogin checkbox (off by default, `SMAppService`); Quit ends all running actions before exit; RemoveDeviceType with confirmation.
 **Acceptance criteria:**
 - [ ] Checkbox on → app starts after logout/login
