@@ -83,7 +83,8 @@ value Action {
 enum Kind { trigger | continuous }
 
 enum Effect {
-    key_combo | mission_control | left_click | right_click | mouse_move | scroll
+    key_combo | mission_control | left_click | right_click | middle_click
+    | mouse_move | scroll
 }
 
 enum StickPart { none | direction | free }
