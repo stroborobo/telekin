@@ -121,6 +121,17 @@ public struct AppState: Equatable, Sendable {
         self.devices = devices
     }
 
+    /// What goes to disk: configured types without live state. When this
+    /// changes, the settings file is saved.
+    public var persistentDevices: [KnownDeviceType] {
+        devices.filter(\.configured).map { known in
+            var stored = KnownDeviceType(deviceType: known.deviceType, deadZonePercent: known.deadZonePercent)
+            stored.configured = true
+            stored.mappings = known.mappings
+            return stored
+        }
+    }
+
     public func mapping(_ id: UUID) -> Mapping? {
         devices.lazy.flatMap(\.mappings).first { $0.id == id }
     }

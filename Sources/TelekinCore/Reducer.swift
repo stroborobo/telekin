@@ -6,6 +6,9 @@ public enum Event: Equatable, Sendable {
     case deviceDisconnected(DeviceType)
     case inputPressed(DeviceType, Input)
     case inputReleased(DeviceType, Input)
+    case addMapping(DeviceType, id: UUID)
+    case setMappingEnabled(UUID, Bool)
+    case removeMapping(UUID)
     case quit
 }
 
@@ -77,11 +80,39 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
             }
         }
 
+    case let .addMapping(type, id):
+        guard let index = next.devices.firstIndex(where: { $0.deviceType == type }) else { break }
+        next.devices[index].configured = true
+        next.devices[index].mappings.append(Mapping(id: id, enabled: true, modifiers: [], input: nil, action: nil))
+
+    case let .setMappingEnabled(id, enabled):
+        next.updateMapping(id) { $0.enabled = enabled }
+
+    case let .removeMapping(id):
+        for index in next.devices.indices { next.devices[index].mappings.removeAll { $0.id == id } }
+
     case .quit:
         outputs += endRunning(&next) { _, _ in true }
     }
 
+    // MappingStopsBeingActive: whatever made a mapping inactive (or removed
+    // it) also ends its running action.
+    for known in state.devices {
+        for row in known.mappings where next.running.contains(row.id) && next.mapping(row.id)?.isActive != true {
+            next.running.remove(row.id)
+            outputs.append(.actionEnded(row))
+        }
+    }
+
     return (next, outputs)
+}
+
+extension AppState {
+    mutating func updateMapping(_ id: UUID, _ change: (inout Mapping) -> Void) {
+        for d in devices.indices {
+            if let m = devices[d].mappings.firstIndex(where: { $0.id == id }) { change(&devices[d].mappings[m]) }
+        }
+    }
 }
 
 /// Ends every running action whose mapping matches, in Settings order.

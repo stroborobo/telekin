@@ -44,7 +44,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 
 ## Phase 2: First end-to-end path (dictation)
 
-### Task 4: Settings window and storage
+### Task 4: Settings window and storage ✅ (UI checked at Checkpoint B)
 **Description:** Settings window (SwiftUI in `NSHostingController`): sidebar with configured types first, detected below, connected marker; detail with dead zone placeholder, mapping rows (enabled toggle, empty chain/action, status colour), Add/Remove mapping. Reducer: AddMapping, SetMappingEnabled, RemoveMapping. Storage: JSON load/save atomic, broken file moved aside.
 **Acceptance criteria:**
 - [ ] Connecting the Joy-Con lists it under "detected"; Add mapping moves it to "configured"

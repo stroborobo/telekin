@@ -55,7 +55,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 - Bo presses every button on the right Joy-Con; the app log names each one and every stick direction, the free stick shows analog values.
 
 ### Phase 2: First end-to-end path (dictation)
-- Task 4: Settings window: device sidebar, mapping rows, storage
+- [x] Task 4: Settings window: device sidebar, mapping rows, storage
 - Task 5: Chain by dropdowns, key action by recorder, keys reach macOS
 - Task 6: Permission: first start, prompt, deep link, menu warning, live check
 

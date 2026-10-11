@@ -1,16 +1,22 @@
 import AppKit
+import SwiftUI
 import TelekinCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menu: StatusMenu?
     private var settingsWindow: NSWindow?
     private var hid: JoyConHID?
-    private var lastStickLog = Date.distantPast
+    private let store = Store(file: SettingsFile(url: FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Telekin/settings.json")))
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         menu = StatusMenu(onSettings: { [weak self] in self?.showSettings() },
                           onQuit: { NSApp.terminate(nil) })
-        hid = JoyConHID(deadZone: { _ in Config.standard.defaultDeadZonePercent }) { [weak self] event in
+        store.perform = { output in log("output: \(output)") }
+        hid = JoyConHID(deadZone: { [store] type in
+            store.known(type)?.deadZonePercent ?? Config.standard.defaultDeadZonePercent
+        }) { [weak self] event in
             self?.handle(event)
         }
         hid?.start()
@@ -18,22 +24,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func handle(_ event: JoyConHID.Event) {
         switch event {
-        case .connected, .disconnected: break
-        case let .pressed(type, input): log("\(type.name) pressed \(input.name)")
-        case let .released(type, input): log("\(type.name) released \(input.name)")
-        case let .stick(type, vector):
-            guard Date().timeIntervalSince(lastStickLog) > 0.2 else { return }
-            lastStickLog = Date()
-            log(String(format: "\(type.name) stick x=%.2f y=%.2f", vector.x, vector.y))
+        case let .connected(type): store.send(.deviceConnected(type))
+        case let .disconnected(type): store.send(.deviceDisconnected(type))
+        case let .pressed(type, input): store.send(.inputPressed(type, input))
+        case let .released(type, input): store.send(.inputReleased(type, input))
+        case .stick: break
         }
     }
 
     private func showSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 480),
-                                  styleMask: [.titled, .closable, .resizable],
-                                  backing: .buffered, defer: false)
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(store: store)))
             window.title = "Telekin Settings"
+            window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
+            window.setContentSize(NSSize(width: 760, height: 480))
             window.isReleasedWhenClosed = false
             window.center()
             settingsWindow = window
