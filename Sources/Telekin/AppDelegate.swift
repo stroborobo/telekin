@@ -6,6 +6,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menu: StatusMenu?
     private var settingsWindow: NSWindow?
     private var hid: JoyConHID?
+    /// Latest stick position per device type, for continuous actions.
+    private var sticks: [DeviceType: StickVector] = [:]
     private let store = Store(file: SettingsFile(url: FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Telekin/settings.json")))
@@ -13,7 +15,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         menu = StatusMenu(onSettings: { [weak self] in self?.showSettings() },
                           onQuit: { NSApp.terminate(nil) })
-        let output = ActionOutput()
+        let output = ActionOutput(stick: { [weak self] id in
+            guard let self, let owner = store.state.devices.first(where: { $0.mappings.contains { $0.id == id } })
+            else { return .zero }
+            return sticks[owner.deviceType] ?? .zero
+        })
         store.perform = { [weak self] action in
             log("output: \(action)")
             if case let .openSettings(prompt) = action {
@@ -50,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case let .disconnected(type): store.send(.deviceDisconnected(type))
         case let .pressed(type, input): store.send(.inputPressed(type, input))
         case let .released(type, input): store.send(.inputReleased(type, input))
-        case .stick: break
+        case let .stick(type, vector): sticks[type] = vector
         }
     }
 
