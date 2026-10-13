@@ -78,7 +78,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 - From the real Joy-Con: build the yardstick layout in the new window (+ records, rows land in their layers, edit chains and keys, dead zone)
 
 ### Phase 4: Finish
-- [ ] Task 12: README, result to the vault
+- [x] Task 12: README, result to the vault
 
 ### Checkpoint: Complete
 - All criteria met; `kind: result` file in the vault

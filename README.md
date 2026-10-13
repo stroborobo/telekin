@@ -4,12 +4,14 @@ A macOS menu bar app that turns input from Joy-Cons into actions on the Mac: key
 First use: F12 for dictation in Claude Code from a button, so work doesn't need keyboard or mouse.
 Bo sets up every mapping himself in Settings.
 
-Built from the spec in `spec/` (vault note `200 Activities/Developer/Telekin/telekin.allium`, vault commit `58e89fb`).
+Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `1b6857c`).
 Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
 
-Works with the right Joy-Con, tested by Bo on 2026-10-11: key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, chain detection, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.
+Built and compiled for the 1b6857c spec (rename to input recording, `tap_only`, `fn`, key menu, idle sleep, the new Settings window); **not yet tried by Bo** on the real Joy-Con and screen. To check by hand: the Settings window (layers, rows, all menus, the recording sheet, follow_row, shortcuts), recording ⌥⇥ and ⌘⇥ as an action key, and an idle Joy-Con disconnecting after about 15 minutes.
+
+Before that, the previous build worked with the right Joy-Con, tested by Bo on 2026-10-11: key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, input recording, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.
 
 Open:
 - Left Joy-Con: works (Bo, 2026-10-13: connect, calibration, the mirrored mappings); not every button tested one by one.
@@ -27,6 +29,15 @@ make stop      # quit the running app
 Signing needs Bo's Apple Development certificate (Personal Team in Xcode) and Apple's WWDR G3 intermediate in the keychain, see `experiments/joycon-f12`.
 
 ## Entscheidungen
+
+- Action key recording uses an active event tap (`KeyRecording`) while the accent field "Type Shortcut…" is shown, so ⌘⇥, ⌥⇥ and ⌘Space are taken and never reach the system. It needs the Accessibility grant; without it only keys the window itself receives can be recorded (the field says so). Esc and a click anywhere cancel. Telekin's own output events pass the same tap, so pressing a mapped Joy-Con button while recording would record that key; accepted.
+- macOS sets the fn flag on arrow, navigation and function keys by itself. Recording drops `fn` for those keys; choosing `fn` in the key menu keeps it. `KeyCombo` still stores the virtual key code and a display label; the spec's `key: String` is the label's key part. `settings.json` stays at version 1 (`fn` is an additive value).
+- The key menu (DD-15) offers what recording can't take: Esc, F1–F20, special and navigation keys from a fixed catalogue, letters, digits and punctuation from the current keyboard layout (`UCKeyTranslate`, physical key codes). Media keys are out.
+- An idle Joy-Con goes back to simple report mode after 2 minutes without input (a code constant; the spec says the setting comes later). It then reports only on change, so macOS counts it idle and disconnects it after its own ~15 minutes. The first input after that wakes it back into full mode and is itself lost.
+- The permission explanation is the yellow banner on the device page (and the Accessibility line on General), shown for as long as the grant is missing; it replaces the dismissible prompt.
+- Layers (sections per modifier set), their order and the row order are a pure function in `TelekinCore` (`KnownDeviceType.layers`); the views only draw it. `tap_only`, duplicates and chain descriptions are core functions too.
+- The input recording sheet is a SwiftUI sheet: Esc dismisses it (cancel reason escape), the Cancel button ends it with reason button. "+" starts a recording when the controller is connected; cancelling it removes the new row again, "Set Manually" keeps it. The UI keeps that distinction in `Store.addedForRecording`.
+- One `#Preview` per state listed in `UI.yaml` (`Previews.swift`), light and dark side by side. Open menus are checked by hand.
 
 - Swift package with a pure core (`TelekinCore`: the spec's rules and the Joy-Con decoding) and a thin app shell (`Telekin`: IOKit, CGEvent, AppKit, SwiftUI); tests only on the core.
 - Explicit `main()` in `main.swift` with a hand-built `NSApplication`, no `@main` and no SwiftUI `App`; SwiftUI only inside the Settings window.
