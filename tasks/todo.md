@@ -16,7 +16,7 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 **Files:** `Model.swift`, `Reducer.swift`, `ChainRecogniser.swift`, `Config.swift`, `Store.swift`, `SettingsView.swift`, `Tests/*`
 **Scope:** M
 
-### Task 2: `tap_only` and layers in the core
+### Task 2: `tap_only` and layers in the core ✅
 **Description:** `Mapping.tapOnly(in: KnownDeviceType)` (input is in the owner's modifier inputs, derived, never stored) and a pure `layers(of: KnownDeviceType)` returning sections: grouped by modifier set, ordered by modifier count then canonical input order of the modifiers, rows by canonical input order, rows without input last. Needs the canonical input order per device type (today in `JoyConDecoder`/`Input`).
 **Acceptance criteria:**
 - [ ] Tests: tap_only true for ZR when "ZR + A" is active and "ZR → F12" exists; false when the modifier mapping is disabled; false for non-modifier inputs

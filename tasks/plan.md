@@ -49,7 +49,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 
 ### Phase 1: Vocabulary and core
 - [x] Task 1: Rename Detection → InputRecording, has_twin → has_duplicate, CancelReason complete
-- [ ] Task 2: `tap_only` and layer grouping in the core
+- [x] Task 2: `tap_only` and layer grouping in the core
 
 ### Phase 2: Risky foundations (hardware, macOS behaviour)
 - [ ] Task 3: Action key recording takes any combination (`fn`, event tap)
