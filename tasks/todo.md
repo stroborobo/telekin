@@ -5,7 +5,7 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 
 ## Phase 1: Vocabulary and core
 
-### Task 1: Rename to the new vocabulary
+### Task 1: Rename to the new vocabulary ✅
 **Description:** Detection → InputRecording everywhere (types, events, reducer cases, config `recordingTimeout`, tests, UI texts, comments); `hasTwin` → `hasDuplicate` and its tooltip text; `CancelReason` gets `timeout` and `deviceDisconnected`, and the reducer sets the reason when a recording ends so the UI can tell how it ended. "detected" stays only for a connected, unconfigured type.
 **Acceptance criteria:**
 - [ ] No `detection`/`twin` left in `Sources/`, `Tests/`, README (except history); `grep -ri "detect"` only hits `detected`

@@ -5,5 +5,5 @@ import Testing
     let config = Config.standard
     #expect(config.defaultDeadZonePercent == 15)
     #expect(config.tapDuration == 0.3)
-    #expect(config.detectionTimeout == 10)
+    #expect(config.recordingTimeout == 10)
 }

@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         hid = JoyConHID(deadZone: { [store] type in
             let deadZone = store.known(type)?.deadZonePercent ?? Config.standard.defaultDeadZonePercent
-            return store.state.detection?.deviceType == type ? Config.standard.detectionDeadZone(deadZone) : deadZone
+            return store.state.recording?.deviceType == type ? Config.standard.recordingDeadZone(deadZone) : deadZone
         }) { [weak self] event in
             self?.handle(event)
         }

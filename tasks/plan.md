@@ -48,7 +48,7 @@ Idle sleep (4)  (independent)
 Details, acceptance criteria and verification per task in `todo.md`.
 
 ### Phase 1: Vocabulary and core
-- [ ] Task 1: Rename Detection → InputRecording, has_twin → has_duplicate, CancelReason complete
+- [x] Task 1: Rename Detection → InputRecording, has_twin → has_duplicate, CancelReason complete
 - [ ] Task 2: `tap_only` and layer grouping in the core
 
 ### Phase 2: Risky foundations (hardware, macOS behaviour)

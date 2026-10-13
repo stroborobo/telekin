@@ -4,8 +4,8 @@ import Testing
 
 let empty = mapping([], nil, key("F12"))
 
-func detecting(_ rows: [Mapping] = [empty]) -> AppState {
-    let (state, _) = reduce(connected(rows), .startDetection(rows[0].id), now: t0)
+func recording(_ rows: [Mapping] = [empty]) -> AppState {
+    let (state, _) = reduce(connected(rows), .startInputRecording(rows[0].id), now: t0)
     return state
 }
 
@@ -17,54 +17,54 @@ func freeStick(pressed: Bool) -> Event {
     pressed ? .inputPressed(joyConR, .freeStick) : .inputReleased(joyConR, .freeStick)
 }
 
-@Test func startingDetectionCreatesARunningDetection() {
-    let state = detecting()
-    #expect(state.detection == Detection(mappingID: empty.id, deviceType: joyConR, startedAt: t0))
+@Test func startingInputRecordingCreatesARunningInputRecording() {
+    let state = recording()
+    #expect(state.recording == InputRecording(mappingID: empty.id, deviceType: joyConR, startedAt: t0))
 }
 
-@Test func detectionNeedsAConnectedDevice() {
+@Test func inputRecordingNeedsAConnectedDevice() {
     var state = connected([empty])
     state.devices[0].connectedCount = 0
-    let (next, _) = reduce(state, .startDetection(empty.id), now: t0)
-    #expect(next.detection == nil)
+    let (next, _) = reduce(state, .startInputRecording(empty.id), now: t0)
+    #expect(next.recording == nil)
 }
 
-@Test func onlyOneDetectionRunsAtATime() {
+@Test func onlyOneInputRecordingRunsAtATime() {
     let other = mapping([], .button("B"), key("F5", 96))
-    let (state, _) = run(connected([empty, other]), [(.startDetection(empty.id), t0), (.startDetection(other.id), t0)])
-    #expect(state.detection?.mappingID == empty.id)
+    let (state, _) = run(connected([empty, other]), [(.startInputRecording(empty.id), t0), (.startInputRecording(other.id), t0)])
+    #expect(state.recording?.mappingID == empty.id)
 }
 
-@Test func startingDetectionEndsRunningActionsAndForgetsHeldInputs() {
+@Test func startingInputRecordingEndsRunningActionsAndForgetsHeldInputs() {
     let a = mapping([], .button("A"), key("F12"))
-    let (state, outputs) = run(connected([a, empty]), [(press("A"), t0), (.startDetection(empty.id), t0 + 1)])
+    let (state, outputs) = run(connected([a, empty]), [(press("A"), t0), (.startInputRecording(empty.id), t0 + 1)])
     #expect(outputs == [.actionStarted(a), .actionEnded(a)])
     #expect(state.devices[0].held.isEmpty)
 }
 
 @Test func earlierInputsBecomeModifiersTheLastTheInput() {
-    let (state, outputs) = run(detecting(), [
+    let (state, outputs) = run(recording(), [
         (press("ZR"), t0 + 1), (press("A"), t0 + 2), (release("A"), t0 + 3), (release("ZR"), t0 + 4),
     ])
     #expect(outputs == [])
-    #expect(state.detection == nil)
+    #expect(state.recording == nil)
     #expect(state.mapping(empty.id)?.modifiers == [.button("ZR")])
     #expect(state.mapping(empty.id)?.input == .button("A"))
 }
 
 @Test func theChainCompletesOnlyWhenEverythingIsReleased() {
-    let (state, _) = run(detecting(), [(press("ZR"), t0 + 1), (press("A"), t0 + 2), (release("A"), t0 + 3)])
-    #expect(state.detection != nil)
+    let (state, _) = run(recording(), [(press("ZR"), t0 + 1), (press("A"), t0 + 2), (release("A"), t0 + 3)])
+    #expect(state.recording != nil)
 }
 
 @Test func aSingleButtonIsTheInputWithoutModifiers() {
-    let (state, _) = run(detecting(), [(press("Y"), t0 + 1), (release("Y"), t0 + 2)])
+    let (state, _) = run(recording(), [(press("Y"), t0 + 1), (release("Y"), t0 + 2)])
     #expect(state.mapping(empty.id)?.chain == [.button("Y")])
     #expect(state.mapping(empty.id)?.modifiers == [])
 }
 
 @Test func aStickMovedInOneDirectionGivesThatDirection() {
-    let (state, _) = run(detecting(), [
+    let (state, _) = run(recording(), [
         (stick(.up, pressed: true), t0 + 1), (freeStick(pressed: true), t0 + 1),
         (stick(.up, pressed: false), t0 + 2), (freeStick(pressed: false), t0 + 2),
     ])
@@ -72,7 +72,7 @@ func freeStick(pressed: Bool) -> Event {
 }
 
 @Test func aStickMovedInSeveralDirectionsGivesTheFreeStick() {
-    let (state, _) = run(detecting(), [
+    let (state, _) = run(recording(), [
         (stick(.up, pressed: true), t0 + 1), (freeStick(pressed: true), t0 + 1),
         (stick(.up, pressed: false), t0 + 2), (stick(.left, pressed: true), t0 + 2),
         (stick(.left, pressed: false), t0 + 3), (freeStick(pressed: false), t0 + 3),
@@ -81,7 +81,7 @@ func freeStick(pressed: Bool) -> Event {
 }
 
 @Test func aButtonHeldWhileTheStickMovesIsAModifier() {
-    let (state, _) = run(detecting(), [
+    let (state, _) = run(recording(), [
         (press("ZR"), t0 + 1),
         (stick(.down, pressed: true), t0 + 2), (freeStick(pressed: true), t0 + 2),
         (stick(.down, pressed: false), t0 + 3), (freeStick(pressed: false), t0 + 3),
@@ -91,35 +91,35 @@ func freeStick(pressed: Bool) -> Event {
     #expect(state.mapping(empty.id)?.input == .stick(.down))
 }
 
-@Test func detectionTimesOutAfterTenSeconds() {
-    let (early, _) = reduce(detecting(), .tick, now: t0 + 9.9)
-    #expect(early.detection != nil)
-    let (state, _) = reduce(detecting(), .tick, now: t0 + 10)
-    #expect(state.detection == nil)
+@Test func inputRecordingTimesOutAfterTenSeconds() {
+    let (early, _) = reduce(recording(), .tick, now: t0 + 9.9)
+    #expect(early.recording != nil)
+    let (state, _) = reduce(recording(), .tick, now: t0 + 10)
+    #expect(state.recording == nil)
     #expect(state.mapping(empty.id) == empty)
 }
 
 @Test func cancellingLeavesTheRowUnchanged() {
-    let (state, _) = run(detecting(), [(press("ZR"), t0 + 1), (.cancelDetection(.escape), t0 + 2)])
-    #expect(state.detection == nil)
+    let (state, _) = run(recording(), [(press("ZR"), t0 + 1), (.cancelInputRecording(.escape), t0 + 2)])
+    #expect(state.recording == nil)
     #expect(state.mapping(empty.id) == empty)
 }
 
-@Test func disconnectingCancelsDetection() {
-    let (state, _) = run(detecting(), [(.deviceDisconnected(joyConR), t0 + 1)])
-    #expect(state.detection == nil)
+@Test func disconnectingCancelsInputRecording() {
+    let (state, _) = run(recording(), [(.deviceDisconnected(joyConR), t0 + 1)])
+    #expect(state.recording == nil)
     #expect(state.mapping(empty.id) == empty)
 }
 
-@Test func noActionFiresWhileDetecting() {
+@Test func noActionFiresWhileRecording() {
     let a = mapping([], .button("A"), key("F12"))
-    let (_, outputs) = run(detecting([empty, a]), [(press("A"), t0 + 1)])
+    let (_, outputs) = run(recording([empty, a]), [(press("A"), t0 + 1)])
     #expect(outputs == [])
 }
 
-@Test func editsWaitUntilDetectionEnds() {
+@Test func editsWaitUntilInputRecordingEnds() {
     let a = mapping([], .button("A"), key("F12"))
-    let (state, _) = run(detecting([empty, a]), [
+    let (state, _) = run(recording([empty, a]), [
         (.removeMapping(a.id), t0), (.setMappingEnabled(a.id, false), t0),
         (.setChain(a.id, modifiers: [], input: .button("B")), t0), (.assignAction(a.id, nil), t0),
     ])
@@ -127,28 +127,49 @@ func freeStick(pressed: Bool) -> Event {
 }
 
 @Test func aFreeStickBeforeTheLastInputIsLeftOutAndWarned() {
-    let (holding, _) = run(detecting(), [
+    let (holding, _) = run(recording(), [
         (stick(.up, pressed: true), t0 + 1), (freeStick(pressed: true), t0 + 1),
         (stick(.up, pressed: false), t0 + 1.5), (stick(.left, pressed: true), t0 + 1.5),
         (press("A"), t0 + 2),
     ])
-    #expect(holding.detectionDropsFreeStick)
+    #expect(holding.recordingDropsFreeStick)
     let (state, _) = run(holding, [
         (release("A"), t0 + 3), (stick(.left, pressed: false), t0 + 3), (freeStick(pressed: false), t0 + 3),
     ])
-    #expect(state.detection == nil)
+    #expect(state.recording == nil)
     #expect(state.mapping(empty.id)?.modifiers == [])
     #expect(state.mapping(empty.id)?.input == .button("A"))
 }
 
 @Test func aStickDirectionBeforeTheLastInputStaysAModifier() {
-    let (holding, _) = run(detecting(), [
+    let (holding, _) = run(recording(), [
         (stick(.up, pressed: true), t0 + 1), (freeStick(pressed: true), t0 + 1), (press("A"), t0 + 2),
     ])
-    #expect(!holding.detectionDropsFreeStick)
+    #expect(!holding.recordingDropsFreeStick)
     let (state, _) = run(holding, [
         (release("A"), t0 + 3), (stick(.up, pressed: false), t0 + 3), (freeStick(pressed: false), t0 + 3),
     ])
     #expect(state.mapping(empty.id)?.modifiers == [.stick(.up)])
     #expect(state.mapping(empty.id)?.input == .button("A"))
+}
+
+@Test func aFinishedRecordingReportsHowItEnded() {
+    let (completed, _) = run(recording(), [(press("Y"), t0 + 1), (release("Y"), t0 + 2)])
+    #expect(completed.lastRecordingEnd == RecordingEnd(mappingID: empty.id, outcome: .completed))
+
+    let (escaped, _) = reduce(recording(), .cancelInputRecording(.escape), now: t0 + 1)
+    #expect(escaped.lastRecordingEnd == RecordingEnd(mappingID: empty.id, outcome: .cancelled(.escape)))
+
+    let (clicked, _) = reduce(recording(), .cancelInputRecording(.button), now: t0 + 1)
+    #expect(clicked.lastRecordingEnd == RecordingEnd(mappingID: empty.id, outcome: .cancelled(.button)))
+
+    let (timedOut, _) = reduce(recording(), .tick, now: t0 + 10)
+    #expect(timedOut.lastRecordingEnd == RecordingEnd(mappingID: empty.id, outcome: .cancelled(.timeout)))
+
+    let (disconnected, _) = reduce(recording(), .deviceDisconnected(joyConR), now: t0 + 1)
+    #expect(disconnected.lastRecordingEnd == RecordingEnd(mappingID: empty.id, outcome: .cancelled(.deviceDisconnected)))
+}
+
+@Test func aRecordingStillRunningReportsNoEnd() {
+    #expect(recording().lastRecordingEnd == nil)
 }

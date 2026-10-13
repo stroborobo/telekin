@@ -169,7 +169,7 @@ let right = JoyConLayout.right
     #expect(StickCalibration.parse(spiReply: reply, side: .right) == nil)
 }
 
-@Test func detectionNeedsAFarStickPush() {
-    #expect(Config.standard.detectionDeadZone(15) == 50)
-    #expect(Config.standard.detectionDeadZone(70) == 70)
+@Test func inputRecordingNeedsAFarStickPush() {
+    #expect(Config.standard.recordingDeadZone(15) == 50)
+    #expect(Config.standard.recordingDeadZone(70) == 70)
 }

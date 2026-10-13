@@ -92,9 +92,9 @@ public struct KnownDeviceType: Equatable, Sendable {
     public var modifierInputs: Set<Input> { activeMappings.reduce(into: []) { $0.formUnion($1.modifiers) } }
     public var heldModifiers: Set<Input> { held.intersection(modifierInputs) }
 
-    /// Twins fire together: same modifier set and the same input, or the free
+    /// Duplicates fire together: same modifier set and the same input, or the free
     /// stick against any stick direction.
-    public func hasTwin(_ row: Mapping) -> Bool {
+    public func hasDuplicate(_ row: Mapping) -> Bool {
         mappings.contains { other in
             other.id != row.id && other.isActive && other.modifiers == row.modifiers
                 && (other.input == row.input
@@ -106,7 +106,7 @@ public struct KnownDeviceType: Equatable, Sendable {
     public func status(of row: Mapping) -> MappingStatus {
         if !row.isComplete { return .incomplete }
         if !row.isValid { return .invalid }
-        if row.enabled && hasTwin(row) { return .duplicate }
+        if row.enabled && hasDuplicate(row) { return .duplicate }
         return .ok
     }
 }
@@ -117,8 +117,10 @@ public struct AppState: Equatable, Sendable {
     public var devices: [KnownDeviceType] = []
     /// Mappings whose action is held down (trigger) or streaming (continuous).
     public var running: Set<UUID> = []
-    /// At most one detection runs; completed and cancelled ones are gone.
-    public var detection: Detection?
+    /// At most one input recording runs; completed and cancelled ones are gone.
+    public var recording: InputRecording?
+    /// How the most recent input recording ended; nil until one has.
+    public var lastRecordingEnd: RecordingEnd?
     var recogniser = ChainRecogniser()
 
     public init(devices: [KnownDeviceType] = []) {
@@ -136,8 +138,8 @@ public struct AppState: Equatable, Sendable {
         }
     }
 
-    /// Shown in the detection overlay: the free stick will be left out.
-    public var detectionDropsFreeStick: Bool { detection != nil && recogniser.dropsFreeStick }
+    /// Shown in the input recording overlay: the free stick will be left out.
+    public var recordingDropsFreeStick: Bool { recording != nil && recogniser.dropsFreeStick }
 
     public func mapping(_ id: UUID) -> Mapping? {
         devices.lazy.flatMap(\.mappings).first { $0.id == id }

@@ -17,9 +17,9 @@ public enum Event: Equatable, Sendable {
     case setDeadZone(DeviceType, Int)
     case removeDeviceType(DeviceType)
     case setOpenAtLogin(Bool)
-    case startDetection(UUID)
-    case cancelDetection(CancelReason)
-    /// Time passes: lets a detection time out.
+    case startInputRecording(UUID)
+    case cancelInputRecording(CancelReason)
+    /// Time passes: lets an input recording time out.
     case tick
 }
 
@@ -56,23 +56,23 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
               next.devices[index].connectedCount > 0 else { break }
         next.devices[index].connectedCount -= 1
         if next.devices[index].connectedCount == 0 {
-            if next.detection?.deviceType == type { next.detection = nil }
+            next.endRecording(.cancelled(.deviceDisconnected), if: { $0.deviceType == type })
             outputs += endRunning(&next) { owner, _ in owner == type }
             next.devices[index].held = []
             next.devices[index].taps = [:]
             if !next.devices[index].configured { next.devices.remove(at: index) }
         }
 
-    case let .inputPressed(type, input) where next.detection?.deviceType == type:
+    case let .inputPressed(type, input) where next.recording?.deviceType == type:
         next.recogniser.pressed(input)
 
-    case let .inputReleased(type, input) where next.detection?.deviceType == type:
-        if let detection = next.detection, let chain = next.recogniser.released(input) {
-            next.updateMapping(detection.mappingID) {
+    case let .inputReleased(type, input) where next.recording?.deviceType == type:
+        if let recording = next.recording, let chain = next.recogniser.released(input) {
+            next.updateMapping(recording.mappingID) {
                 $0.modifiers = chain.modifiers
                 $0.input = chain.input
             }
-            next.detection = nil
+            next.endRecording(.completed)
         }
 
     case let .inputPressed(type, input):
@@ -112,15 +112,15 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         next.devices[index].mappings.append(Mapping(id: id, enabled: true, modifiers: [], input: nil, action: nil))
 
     case let .setMappingEnabled(id, enabled):
-        guard next.detection == nil else { break }
+        guard next.recording == nil else { break }
         next.updateMapping(id) { $0.enabled = enabled }
 
     case let .removeMapping(id):
-        guard next.detection == nil else { break }
+        guard next.recording == nil else { break }
         for index in next.devices.indices { next.devices[index].mappings.removeAll { $0.id == id } }
 
     case let .setChain(id, modifiers, input):
-        guard next.detection == nil, !modifiers.contains(.freeStick) else { break }
+        guard next.recording == nil, !modifiers.contains(.freeStick) else { break }
         outputs += endRunning(&next) { _, row in row.id == id }
         next.updateMapping(id) {
             $0.modifiers = modifiers
@@ -128,7 +128,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         }
 
     case let .assignAction(id, action):
-        guard next.detection == nil else { break }
+        guard next.recording == nil else { break }
         outputs += endRunning(&next) { _, row in row.id == id }
         next.updateMapping(id) { $0.action = action }
 
@@ -148,7 +148,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         next.devices[index].deadZonePercent = percent
 
     case let .removeDeviceType(type):
-        guard next.detection == nil,
+        guard next.recording == nil,
               let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
         next.devices[index].mappings = []
         next.devices[index].configured = false
@@ -157,23 +157,23 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
     case let .setOpenAtLogin(enabled):
         next.openAtLogin = enabled
 
-    case let .startDetection(id):
-        guard next.detection == nil,
+    case let .startInputRecording(id):
+        guard next.recording == nil,
               let index = next.devices.firstIndex(where: { $0.mappings.contains { $0.id == id } }),
               next.devices[index].connected else { break }
         let type = next.devices[index].deviceType
-        next.detection = Detection(mappingID: id, deviceType: type, startedAt: now)
+        next.recording = InputRecording(mappingID: id, deviceType: type, startedAt: now)
         next.recogniser = ChainRecogniser()
         outputs += endRunning(&next) { owner, _ in owner == type }
         next.devices[index].held = []
         next.devices[index].taps = [:]
 
-    case .cancelDetection:
-        next.detection = nil
+    case let .cancelInputRecording(reason):
+        next.endRecording(.cancelled(reason))
 
     case .tick:
-        if let detection = next.detection, now.timeIntervalSince(detection.startedAt) >= config.detectionTimeout {
-            next.detection = nil
+        if let recording = next.recording, now.timeIntervalSince(recording.startedAt) >= config.recordingTimeout {
+            next.endRecording(.cancelled(.timeout))
         }
     }
 
@@ -190,6 +190,13 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 }
 
 extension AppState {
+    /// Ends the running input recording (if it passes `matches`) and records how.
+    mutating func endRecording(_ outcome: RecordingEnd.Outcome, if matches: (InputRecording) -> Bool = { _ in true }) {
+        guard let recording, matches(recording) else { return }
+        lastRecordingEnd = RecordingEnd(mappingID: recording.mappingID, outcome: outcome)
+        self.recording = nil
+    }
+
     mutating func updateMapping(_ id: UUID, _ change: (inout Mapping) -> Void) {
         for d in devices.indices {
             if let m = devices[d].mappings.firstIndex(where: { $0.id == id }) { change(&devices[d].mappings[m]) }

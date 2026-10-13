@@ -1,15 +1,23 @@
 import Foundation
 
-/// A running detection: fills one mapping's chain from the device.
-public struct Detection: Equatable, Sendable {
+/// A running input recording: fills one mapping's chain from the device.
+public struct InputRecording: Equatable, Sendable {
     public var mappingID: UUID
     public var deviceType: DeviceType
     public var startedAt: Date
 }
 
-public enum CancelReason: Sendable { case escape, button }
+public enum CancelReason: Equatable, Sendable { case escape, button, timeout, deviceDisconnected }
 
-/// Turns the inputs pressed during detection into a chain: inputs pressed in
+/// How the last input recording ended, for the UI (e.g. to follow a new row
+/// only after a completed one).
+public struct RecordingEnd: Equatable, Sendable {
+    public enum Outcome: Equatable, Sendable { case completed, cancelled(CancelReason) }
+    public var mappingID: UUID
+    public var outcome: Outcome
+}
+
+/// Turns the inputs pressed during input recording into a chain: inputs pressed in
 /// order until all are released; earlier ones become modifiers, the last one
 /// the input. A stick moved in one direction gives that direction, moved in
 /// several the free stick.

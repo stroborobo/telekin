@@ -42,10 +42,10 @@ struct SettingsView: View {
             }
         }
         .overlay {
-            if let detection = store.state.detection {
-                DetectionOverlay(deviceName: detection.deviceType.name, startedAt: detection.startedAt,
-                                 dropsFreeStick: store.state.detectionDropsFreeStick,
-                                 cancel: { store.send(.cancelDetection($0)) })
+            if let recording = store.state.recording {
+                InputRecordingOverlay(deviceName: recording.deviceType.name, startedAt: recording.startedAt,
+                                 dropsFreeStick: store.state.recordingDropsFreeStick,
+                                 cancel: { store.send(.cancelInputRecording($0)) })
             }
         }
         // Sidebar plus one full mapping row, so rows never get clipped.
@@ -154,14 +154,14 @@ struct MappingRow: View {
             // dropdown changes.
             chainEditor.frame(width: 190, alignment: .leading)
             Button {
-                store.send(.startDetection(row.id))
+                store.send(.startInputRecording(row.id))
             } label: {
                 Image(systemName: "dot.radiowaves.left.and.right")
             }
             .buttonStyle(.borderless)
             .disabled(!known.connected)
-            .help(known.connected ? "Detect the chain: press it on the Joy-Con" : "Connect the Joy-Con to detect a chain")
-            .accessibilityLabel("Detect chain on the Joy-Con")
+            .help(known.connected ? "Record the chain: press it on the Joy-Con" : "Connect the Joy-Con to record a chain")
+            .accessibilityLabel("Record chain on the Joy-Con")
             Image(systemName: "arrow.right").foregroundStyle(.secondary)
             actionMenu.frame(width: 150, alignment: .leading)
             Group {
@@ -311,8 +311,8 @@ struct PermissionPrompt: View {
     }
 }
 
-/// Blocks the window while a chain is detected.
-struct DetectionOverlay: View {
+/// Blocks the window while a chain is recorded.
+struct InputRecordingOverlay: View {
     let deviceName: String
     let startedAt: Date
     let dropsFreeStick: Bool
@@ -333,7 +333,7 @@ struct DetectionOverlay: View {
                         .foregroundStyle(.orange)
                 }
                 TimelineView(.periodic(from: startedAt, by: 1)) { context in
-                    let left = Int((Config.standard.detectionTimeout - context.date.timeIntervalSince(startedAt)).rounded(.up))
+                    let left = Int((Config.standard.recordingTimeout - context.date.timeIntervalSince(startedAt)).rounded(.up))
                     Text("\(max(0, left)) s left").monospacedDigit().font(.title3)
                 }
                 Button("Cancel") { cancel(.button) }

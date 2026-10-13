@@ -96,7 +96,7 @@ let zrAlone = mapping([], .button("ZR"), key("F12"))
     #expect(outputs == [.actionStarted(zrA)])
 }
 
-@Test func twinsFireTogether() {
+@Test func duplicatesFireTogether() {
     let first = mapping([], .button("A"), key("F12"))
     let second = mapping([], .button("A"), key("Return", 36))
     let (_, outputs) = run(connected([first, second]), [(press("A"), t0)])

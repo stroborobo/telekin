@@ -23,10 +23,10 @@ final class Store: ObservableObject {
 
     func send(_ event: Event) {
         let (next, outputs) = reduce(state, event, now: Date())
-        if case .startDetection = event, let started = next.detection {
-            // Let the detection time out; a tick after it ended changes nothing.
-            DispatchQueue.main.asyncAfter(deadline: .now() + Config.standard.detectionTimeout + 0.05) { [weak self] in
-                if self?.state.detection == started { self?.send(.tick) }
+        if case .startInputRecording = event, let started = next.recording {
+            // Let the input recording time out; a tick after it ended changes nothing.
+            DispatchQueue.main.asyncAfter(deadline: .now() + Config.standard.recordingTimeout + 0.05) { [weak self] in
+                if self?.state.recording == started { self?.send(.tick) }
             }
         }
         let changed = next.persistentDevices != state.persistentDevices
