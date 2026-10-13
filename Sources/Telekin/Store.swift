@@ -12,6 +12,15 @@ final class Store: ObservableObject {
     /// removes it again, "Set Manually" keeps it.
     private(set) var addedForRecording: UUID?
 
+    /// A row the list should show the user (layers.follow_row): select it,
+    /// scroll to it, highlight it, and for a new row focus "Choose Action".
+    struct Follow: Equatable {
+        let rowID: UUID
+        let focusAction: Bool
+        let token = UUID()
+    }
+    @Published private(set) var follow: Follow?
+
     private let file: SettingsFile
     var perform: (Output) -> Void = { _ in }
 
@@ -32,8 +41,16 @@ final class Store: ObservableObject {
             }
         }
         let changed = next.persistentDevices != state.persistentDevices
+        let movedRow = movedLayer(by: event)
+        let completed = next.lastRecordingEnd != state.lastRecordingEnd ? next.lastRecordingEnd : nil
+        let wasAdded = addedForRecording
         state = next
         if next.recording == nil { addedForRecording = nil }
+        if let completed, completed.outcome == .completed {
+            follow = Follow(rowID: completed.mappingID, focusAction: wasAdded == completed.mappingID)
+        } else if let movedRow {
+            follow = Follow(rowID: movedRow, focusAction: false)
+        }
         outputs.forEach(perform)
         guard changed else { return }
         do {
@@ -49,7 +66,10 @@ final class Store: ObservableObject {
     func addMapping(to known: KnownDeviceType) {
         let id = UUID()
         send(.addMapping(known.deviceType, id: id))
-        guard known.connected else { return }
+        guard known.connected else {
+            follow = Follow(rowID: id, focusAction: true)
+            return
+        }
         send(.startInputRecording(id))
         addedForRecording = state.recording?.mappingID == id ? id : nil
     }
@@ -65,8 +85,17 @@ final class Store: ObservableObject {
 
     /// "Set Manually": stops recording and keeps the empty row.
     func setManually() {
+        let id = state.recording?.mappingID
         send(.cancelInputRecording(.button))
         addedForRecording = nil
+        follow = id.map { Follow(rowID: $0, focusAction: true) }
+    }
+
+    /// The row a chain change moves into another layer, if `event` is one.
+    private func movedLayer(by event: Event) -> UUID? {
+        guard case let .setChain(id, modifiers, _) = event, let row = state.mapping(id), row.modifiers != modifiers
+        else { return nil }
+        return id
     }
 
     func known(_ type: DeviceType) -> KnownDeviceType? {

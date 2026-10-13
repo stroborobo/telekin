@@ -11,6 +11,8 @@ struct MappingRowView: View {
     @Binding var keyRecordingRow: UUID?
     @ObservedObject var store: Store
     @State private var hovering = false
+    @State private var highlighted = false
+    @FocusState private var actionFocused: Bool
 
     private var showControls: Bool { hovering || isSelected }
 
@@ -27,7 +29,17 @@ struct MappingRowView: View {
             trailing.frame(width: 44, alignment: .trailing)
         }
         .padding(.vertical, 3)
+        .background(Color.accentColor.opacity(highlighted ? 0.25 : 0), in: RoundedRectangle(cornerRadius: 6))
         .onHover { hovering = $0 }
+        .onChange(of: store.follow) { _, follow in
+            guard let follow, follow.rowID == row.id else { return }
+            highlighted = true
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                withAnimation(.easeOut(duration: 0.8)) { highlighted = false }
+            }
+            if follow.focusAction, row.action == nil { actionFocused = true }
+        }
     }
 
     // MARK: chain
@@ -123,6 +135,9 @@ struct MappingRowView: View {
                     Chip(text: "Choose Action", dashed: true)
                 }
                 .chipMenu()
+                // macOS buttons only take focus with full keyboard access, so ask for it.
+                .focusable()
+                .focused($actionFocused)
             }
         }
     }

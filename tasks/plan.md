@@ -70,8 +70,8 @@ Details, acceptance criteria and verification per task in `todo.md`.
 - [x] Task 7b: Key menu (DD-15) and recorder field
 - [x] Task 8: Stick section with dead zone slider and preview
 - [x] Task 9: Add mapping and the input recording sheet
-- [ ] Task 10: follow_row: select, scroll, highlight, focus
-- [ ] Task 11: Keyboard shortcuts, context menu, Remove Device
+- [x] Task 10: follow_row: select, scroll, highlight, focus
+- [x] Task 11: Keyboard shortcuts, context menu, Remove Device
 - [ ] Task 11b: Previews for the states in UI.yaml
 
 ### Checkpoint B
