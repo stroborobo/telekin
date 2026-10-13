@@ -15,6 +15,19 @@ extension KnownDeviceType {
         row.input.map(modifierInputs.contains) ?? false
     }
 
+    /// The active mappings in which `input` is held as a modifier.
+    public func chainsUsingAsModifier(_ input: Input) -> [Mapping] {
+        activeMappings.filter { $0.modifiers.contains(input) }
+    }
+
+    /// "ZR + R + A": modifiers in canonical order, then the input.
+    public func chainDescription(_ row: Mapping) -> String {
+        let order = canonicalOrder
+        let modifiers = row.modifiers.sorted { (order[$0] ?? Int.max) < (order[$1] ?? Int.max) }
+        let names = modifiers.map(\.name) + [row.input?.name ?? "No Input"]
+        return names.count == 1 && row.input == nil ? "No Input" : names.joined(separator: " + ")
+    }
+
     /// One layer per distinct modifier set, fewest modifiers first, then by the
     /// canonical order of the modifiers.
     public var layers: [Layer] {

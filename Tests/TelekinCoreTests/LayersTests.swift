@@ -52,3 +52,32 @@ private func known(_ rows: [Mapping]) -> KnownDeviceType {
     k.mappings[0].modifiers = [.button("ZR")]
     #expect(k.layers.map(\.modifiers) == [[.button("ZR")]])
 }
+
+@Test func aChainIsDescribedModifiersFirstInCanonicalOrder() {
+    let row = mapping([.button("R"), .button("ZR")], .button("A"), key("F1"))
+    #expect(known([row]).chainDescription(row) == "ZR + R + A")
+    #expect(known([mapping([], nil, nil)]).chainDescription(mapping([], nil, nil)) == "No Input")
+}
+
+@Test func theDuplicatesOfARowAreTheOtherActiveRowsFiringWithIt() {
+    let a = mapping([], .button("A"), key("F1"))
+    let twin = mapping([], .button("A"), key("F2"))
+    let off = mapping([], .button("A"), key("F3"), enabled: false)
+    let other = mapping([], .button("B"), key("F4"))
+    let k = known([a, twin, off, other])
+    #expect(k.duplicates(of: a).map(\.id) == [twin.id])
+    #expect(k.duplicates(of: other).isEmpty)
+}
+
+@Test func theModifierMappingsAnInputIsPartOfAreListed() {
+    let zrChain = mapping([.button("ZR")], .button("A"), key("F5"))
+    let zrAlone = mapping([], .button("ZR"), key("F12"))
+    let k = known([zrChain, zrAlone])
+    #expect(k.chainsUsingAsModifier(.button("ZR")).map(\.id) == [zrChain.id])
+}
+
+@Test func keycapsSplitModifiersAndKey() {
+    let combo = KeyCombo.make(keyCode: 30, modifiers: [.command, .shift], characters: "]")
+    #expect(combo.caps == ["⇧", "⌘", "]"])
+    #expect(KeyCombo.make(keyCode: 111, modifiers: [], characters: "").caps == ["F12"])
+}

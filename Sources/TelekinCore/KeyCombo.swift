@@ -26,6 +26,14 @@ extension KeyCombo {
     ]
 }
 
+extension KeyCombo {
+    /// One keycap per modifier (macOS menu order), then the key.
+    public var caps: [String] {
+        let modifierCaps = KeyModifier.allCases.filter(modifiers.contains).map(\.symbol)
+        return modifierCaps + [String(label.dropFirst(modifierCaps.joined().count))]
+    }
+}
+
 extension KeyModifier {
     var symbol: String {
         switch self {

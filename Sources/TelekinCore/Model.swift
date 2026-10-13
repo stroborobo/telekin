@@ -93,16 +93,18 @@ public struct KnownDeviceType: Equatable, Sendable {
     public var modifierInputs: Set<Input> { activeMappings.reduce(into: []) { $0.formUnion($1.modifiers) } }
     public var heldModifiers: Set<Input> { held.intersection(modifierInputs) }
 
-    /// Duplicates fire together: same modifier set and the same input, or the free
-    /// stick against any stick direction.
-    public func hasDuplicate(_ row: Mapping) -> Bool {
-        mappings.contains { other in
+    /// Duplicates fire together: same modifier set and the same input, or the
+    /// free stick against any stick direction. The other active rows that do.
+    public func duplicates(of row: Mapping) -> [Mapping] {
+        mappings.filter { other in
             other.id != row.id && other.isActive && other.modifiers == row.modifiers
                 && (other.input == row.input
                     || (other.input?.stick == .free && row.input?.stick == .direction)
                     || (other.input?.stick == .direction && row.input?.stick == .free))
         }
     }
+
+    public func hasDuplicate(_ row: Mapping) -> Bool { !duplicates(of: row).isEmpty }
 
     public func status(of row: Mapping) -> MappingStatus {
         if !row.isComplete { return .incomplete }
