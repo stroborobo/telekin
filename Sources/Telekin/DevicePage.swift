@@ -51,7 +51,5 @@ struct DeviceDetail: View {
         }
     }
 
-    private func add() {
-        store.send(.addMapping(known.deviceType, id: UUID()))
-    }
+    private func add() { store.addMapping(to: known) }
 }

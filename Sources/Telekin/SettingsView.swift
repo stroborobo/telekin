@@ -33,11 +33,18 @@ struct SettingsView: View {
                 }
             }
         }
-        .overlay {
+        .sheet(isPresented: Binding(
+            get: { store.state.recording != nil },
+            // Esc dismisses the sheet; the Cancel button has already ended the recording.
+            set: { if !$0 { store.cancelRecording(.escape) } }
+        )) {
             if let recording = store.state.recording {
-                InputRecordingOverlay(deviceName: recording.deviceType.name, startedAt: recording.startedAt,
-                                      dropsFreeStick: store.state.recordingDropsFreeStick,
-                                      cancel: { store.send(.cancelInputRecording($0)) })
+                InputRecordingSheet(
+                    deviceName: recording.deviceType.name, chain: store.state.recordingChain,
+                    startedAt: recording.startedAt, timeout: Config.standard.recordingTimeout,
+                    dropsFreeStick: store.state.recordingDropsFreeStick,
+                    canSetManually: store.addedForRecording == recording.mappingID,
+                    cancel: { store.cancelRecording(.button) }, setManually: store.setManually)
             }
         }
         // Sidebar plus one full mapping row, so rows never get clipped.

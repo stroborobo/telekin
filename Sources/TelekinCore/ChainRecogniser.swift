@@ -46,6 +46,13 @@ struct ChainRecogniser: Equatable, Sendable {
         return (Set(chain.dropLast()).subtracting([.freeStick]), chain.last!)
     }
 
+    /// What has been pressed so far, in order; the stick as its direction when
+    /// it moved in one, otherwise as the free stick.
+    var chainSoFar: [Input] {
+        let stick: Input = directions.count == 1 ? .stick(directions.first!) : .freeStick
+        return order.map { $0 == .freeStick ? stick : $0 }
+    }
+
     /// The stick moved in several directions and something was pressed after
     /// it: it will be left out of the chain, and the overlay warns.
     var dropsFreeStick: Bool {

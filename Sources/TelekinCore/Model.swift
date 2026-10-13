@@ -142,6 +142,9 @@ public struct AppState: Equatable, Sendable {
     }
 
     /// Shown in the input recording overlay: the free stick will be left out.
+    /// What the running input recording has seen so far (live in the sheet).
+    public var recordingChain: [Input] { recording != nil ? recogniser.chainSoFar : [] }
+
     public var recordingDropsFreeStick: Bool { recording != nil && recogniser.dropsFreeStick }
 
     public func mapping(_ id: UUID) -> Mapping? {

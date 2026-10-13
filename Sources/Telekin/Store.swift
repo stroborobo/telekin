@@ -8,6 +8,10 @@ final class Store: ObservableObject {
     /// Shown on top of Settings: the settings file could not be read or saved.
     @Published private(set) var storageError: String?
 
+    /// The mapping that "+" just created for an input recording: cancelling
+    /// removes it again, "Set Manually" keeps it.
+    private(set) var addedForRecording: UUID?
+
     private let file: SettingsFile
     var perform: (Output) -> Void = { _ in }
 
@@ -29,6 +33,7 @@ final class Store: ObservableObject {
         }
         let changed = next.persistentDevices != state.persistentDevices
         state = next
+        if next.recording == nil { addedForRecording = nil }
         outputs.forEach(perform)
         guard changed else { return }
         do {
@@ -37,6 +42,31 @@ final class Store: ObservableObject {
             storageError = "Settings could not be saved to \(file.url.path): \(error.localizedDescription)"
             log(storageError!)
         }
+    }
+
+    /// "+": adds a mapping; with the controller connected, its chain is
+    /// recorded right away, otherwise the empty row just appears.
+    func addMapping(to known: KnownDeviceType) {
+        let id = UUID()
+        send(.addMapping(known.deviceType, id: id))
+        guard known.connected else { return }
+        send(.startInputRecording(id))
+        addedForRecording = state.recording?.mappingID == id ? id : nil
+    }
+
+    /// Cancels the running input recording; one that "+" started also takes
+    /// its new, empty row with it.
+    func cancelRecording(_ reason: CancelReason) {
+        guard let recording = state.recording else { return }
+        send(.cancelInputRecording(reason))
+        if addedForRecording == recording.mappingID { send(.removeMapping(recording.mappingID)) }
+        addedForRecording = nil
+    }
+
+    /// "Set Manually": stops recording and keeps the empty row.
+    func setManually() {
+        send(.cancelInputRecording(.button))
+        addedForRecording = nil
     }
 
     func known(_ type: DeviceType) -> KnownDeviceType? {

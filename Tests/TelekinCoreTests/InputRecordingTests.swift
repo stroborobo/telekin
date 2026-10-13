@@ -173,3 +173,21 @@ func freeStick(pressed: Bool) -> Event {
 @Test func aRecordingStillRunningReportsNoEnd() {
     #expect(recording().lastRecordingEnd == nil)
 }
+
+@Test func theChainSoFarGrowsAsInputsArePressed() {
+    var state = recording()
+    #expect(state.recordingChain == [])
+    (state, _) = reduce(state, press("ZR"), now: t0 + 1)
+    #expect(state.recordingChain == [.button("ZR")])
+    (state, _) = reduce(state, press("A"), now: t0 + 2)
+    #expect(state.recordingChain == [.button("ZR"), .button("A")])
+}
+
+@Test func aStickPushedOneWayShowsAsThatDirectionInTheChainSoFar() {
+    let (state, _) = run(recording(), [(stick(.up, pressed: true), t0 + 1), (freeStick(pressed: true), t0 + 1)])
+    #expect(state.recordingChain == [.stick(.up)])
+}
+
+@Test func theChainSoFarIsEmptyWithoutARecording() {
+    #expect(connected([empty]).recordingChain == [])
+}
