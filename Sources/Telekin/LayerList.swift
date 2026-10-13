@@ -22,12 +22,27 @@ struct LayerList: View {
         }
     }
 
+    /// One chain column width for every row of the device, from the longest
+    /// chain (modifiers, input, tap badge) plus room for the hover controls.
+    private var chainWidth: CGFloat {
+        var longest: CGFloat = 0
+        for row in known.mappings {
+            var width = Self.chipWidth(row.input?.name ?? "Choose Input")
+            for modifier in row.modifiers { width += Self.chipWidth(modifier.name) + 16 }
+            if known.tapOnly(row) { width += 30 }
+            longest = max(longest, width)
+        }
+        return longest + 90
+    }
+
+    private static func chipWidth(_ text: String) -> CGFloat { CGFloat(text.count) * 7.5 + 24 }
+
     private var list: some View {
         List(selection: $selection) {
             ForEach(known.layers) { layer in
                 Section {
                     ForEach(layer.rows) { row in
-                        MappingRowView(row: row, known: known, isSelected: selection == row.id,
+                        MappingRowView(row: row, known: known, isSelected: selection == row.id, chainWidth: chainWidth,
                                        keyRecordingRow: $keyRecordingRow, store: store)
                             .tag(row.id)
                             .id(row.id)

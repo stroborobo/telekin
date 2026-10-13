@@ -7,6 +7,8 @@ struct MappingRowView: View {
     let row: Mapping
     let known: KnownDeviceType
     let isSelected: Bool
+    /// Fixed column width of the chain, the same in every row so columns line up.
+    var chainWidth: CGFloat = 380
     /// The row whose action keys are being recorded (at most one).
     @Binding var keyRecordingRow: UUID?
     @ObservedObject var store: Store
@@ -15,6 +17,12 @@ struct MappingRowView: View {
     @FocusState private var actionFocused: Bool
 
     private var showControls: Bool { hovering || isSelected }
+    static let actionWidth: CGFloat = 270
+
+    /// Hover controls keep their space and only fade in, so nothing shifts.
+    private func hoverOnly<V: View>(@ViewBuilder _ content: () -> V) -> some View {
+        content().opacity(showControls ? 1 : 0).allowsHitTesting(showControls).accessibilityHidden(!showControls)
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -22,11 +30,11 @@ struct MappingRowView: View {
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
-            chain
-            Image(systemName: "arrow.right").foregroundStyle(.tertiary)
-            action
-            Spacer(minLength: 8)
-            trailing.frame(width: 44, alignment: .trailing)
+            chain.frame(width: chainWidth, alignment: .leading)
+            Image(systemName: "arrow.right").foregroundStyle(.tertiary).frame(width: 16)
+            action.frame(width: Self.actionWidth, alignment: .leading)
+            Spacer(minLength: 0)
+            trailing.frame(width: 60, alignment: .trailing)
         }
         .padding(.vertical, 3)
         .background(Color.accentColor.opacity(highlighted ? 0.25 : 0), in: RoundedRectangle(cornerRadius: 6))
@@ -80,9 +88,9 @@ struct MappingRowView: View {
     }
 
     /// Hover controls: add a modifier, record the chain on the controller.
-    @ViewBuilder
     private var controls: some View {
-        if showControls {
+        hoverOnly {
+            HStack(spacing: 4) {
             Menu {
                 InputMenuItems(known: known, current: nil, excluded: row.chain, allowFree: false, record: nil) { choice in
                     setChain(modifiers: row.modifiers.union([choice]), input: row.input)
@@ -101,6 +109,7 @@ struct MappingRowView: View {
             .disabled(!known.connected)
             .help(known.connected ? "Record the chain: press it on the controller" : "Connect the controller to record a chain")
             .accessibilityLabel("Record on controller")
+            }
         }
     }
 
@@ -162,15 +171,17 @@ struct MappingRowView: View {
                 if let combo { Keycaps(combo: combo) } else { Chip(text: "Choose Keys", dashed: true) }
             }
             .chipMenu()
-            if combo != nil, showControls {
-                Button {
-                    keyRecordingRow = row.id
-                } label: {
-                    Image(systemName: "record.circle")
+            if combo != nil {
+                hoverOnly {
+                    Button {
+                        keyRecordingRow = row.id
+                    } label: {
+                        Image(systemName: "record.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Record keys: press the combination")
+                    .accessibilityLabel("Record keys")
                 }
-                .buttonStyle(.borderless)
-                .help("Record keys: press the combination")
-                .accessibilityLabel("Record keys")
             }
         }
     }
@@ -187,7 +198,7 @@ struct MappingRowView: View {
     @ViewBuilder
     private var trailing: some View {
         HStack(spacing: 4) {
-            if showControls {
+            hoverOnly {
                 Button {
                     store.send(.removeMapping(row.id))
                 } label: {

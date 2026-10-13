@@ -6,7 +6,6 @@ struct DeviceDetail: View {
     @ObservedObject var store: Store
     @State private var selection: UUID?
     @State private var keyRecordingRow: UUID?
-    @State private var confirmingRemoval = false
 
     init(known: KnownDeviceType, store: Store, selection: UUID? = nil, keyRecordingRow: UUID? = nil) {
         self.known = known
@@ -36,26 +35,6 @@ struct DeviceDetail: View {
         }
         .navigationTitle(known.deviceType.name)
         .navigationSubtitle(known.connected ? "Connected" : "Not Connected")
-        .toolbar {
-            ToolbarItem {
-                Button(action: add) { Label("Add Mapping", systemImage: "plus") }
-                    .keyboardShortcut("n", modifiers: .command)
-            }
-            if known.configured {
-                ToolbarItem {
-                    Menu {
-                        Button("Remove Device…") { confirmingRemoval = true }
-                    } label: {
-                        Label("More", systemImage: "ellipsis.circle")
-                    }
-                }
-            }
-        }
-        .confirmationDialog("Remove \(known.deviceType.name) and all its mappings?", isPresented: $confirmingRemoval) {
-            Button("Remove \(known.mappings.count) Mappings", role: .destructive) {
-                store.send(.removeDeviceType(known.deviceType))
-            }
-        }
     }
 
     private func add() { store.addMapping(to: known) }

@@ -25,6 +25,7 @@ struct GeneralPage: View {
         }
         .formStyle(.grouped)
         .navigationTitle("General")
+        .navigationSubtitle("Telekin")
     }
 
     /// Registers or removes the login item, then records what macOS reports.

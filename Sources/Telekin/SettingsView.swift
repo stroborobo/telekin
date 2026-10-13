@@ -11,6 +11,7 @@ enum SidebarItem: Hashable {
 struct SettingsView: View {
     @ObservedObject var store: Store
     @State private var selection: SidebarItem?
+    @State private var confirmingRemoval = false
 
     init(store: Store, initialSelection: SidebarItem? = nil) {
         self.store = store
@@ -52,8 +53,37 @@ struct SettingsView: View {
                     cancel: { store.cancelRecording(.button) }, setManually: store.setManually)
             }
         }
+        // The toolbar belongs to the window, not to a page: switching pages must not reshape the title bar.
+        .toolbar {
+            ToolbarItem {
+                Button { currentDevice.map(store.addMapping) } label: { Label("Add Mapping", systemImage: "plus") }
+                    .keyboardShortcut("n", modifiers: .command)
+                    .disabled(currentDevice == nil)
+            }
+            ToolbarItem {
+                Menu {
+                    Button("Remove Device…") { confirmingRemoval = true }
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+                .disabled(currentDevice?.configured != true)
+            }
+        }
+        .confirmationDialog("Remove \(currentDevice?.deviceType.name ?? "device") and all its mappings?",
+                            isPresented: $confirmingRemoval) {
+            if let device = currentDevice {
+                Button("Remove \(device.mappings.count) Mappings", role: .destructive) {
+                    store.send(.removeDeviceType(device.deviceType))
+                }
+            }
+        }
         // Sidebar plus one full mapping row, so rows never get clipped.
         .frame(minWidth: 940, minHeight: 400)
+    }
+
+    private var currentDevice: KnownDeviceType? {
+        if case let .device(type) = current { return store.known(type) }
+        return nil
     }
 
     /// The selection, or the first configured type, the first detected one,
