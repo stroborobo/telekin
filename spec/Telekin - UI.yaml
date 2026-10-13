@@ -1,0 +1,411 @@
+# Telekin – UI
+#
+# How the settings window looks and behaves. "Telekin - Spec.allium" says
+# *what* is visible and possible; this file says *how*. Names like
+# SetChain, Mapping.status or config.recording_timeout refer to the spec.
+#
+# Keys named `suggestion` are rough SwiftUI hints: open, never binding.
+
+meta:
+  surfaces: [DeviceList, DeviceSettings, GeneralSettings]
+  replaces_guidance: [DeviceSettings]
+  ui_language: en
+  target: macOS 26
+
+principles:
+  - id: P1
+    name: Edit in place
+    rule: Every change happens in the row itself. No transient UI (popovers) that closes on app switch and loses the row.
+  - id: P2
+    name: Record where it lands
+    rule: Input recording belongs to the input side, action key recording to the output side.
+  - id: P3
+    name: Structure shows logic
+    rule: An input becomes a modifier only by being used as one. Layers (one section per modifier set) make that visible.
+  - id: P4
+    name: System look
+    rule: Inset list with sections, switches, SF Symbols, system accent colour, dark mode for free.
+  - id: P5
+    name: Quiet status
+    rule: Status as small symbols or muted text with tooltips, never coloured row backgrounds.
+  - id: P6
+    name: Never lose the row
+    rule: Whenever a row is created or moves, it is selected, scrolled into view and briefly highlighted.
+
+window:
+  title: Telekin Settings
+  layout: sidebar + detail
+  chrome: no separate title bar; title and toolbar share one bar; translucent sidebar
+  suggestion: >
+    a split view in its own window, toolbar merged into the title bar
+    (unified style, title hidden). The translucent sidebar comes with the
+    split view; on macOS 26 it gets the glass look on its own.
+  sidebar:
+    sections:
+      - id: configured
+        label: Configured
+        items: KnownDeviceType where configured
+        item: { symbol: gamecontroller, title: device_type.name, accessory: connected_dot }
+        suggestion: "a label plus a small green circle"
+      - id: detected
+        label: Detected
+        items: KnownDeviceType where detected
+        item: { symbol: gamecontroller, title: device_type.name, style: secondary, button: Set Up }
+        suggestion: "a small borderless button"
+    footer:
+      - id: general
+        label: General
+        symbol: gearshape
+        position: pinned_bottom
+        suggestion: "pinned to the sidebar's bottom edge via a safe area inset"
+  initial_selection: [first configured, first detected, general]
+
+device_page:
+  context: KnownDeviceType
+  header:
+    title: device_type.name
+    subtitle:
+      connected: { text: Connected, style: green }
+      disconnected: { text: Not Connected, style: secondary }
+    suggestion: "the window's title and subtitle instead of custom text"
+    toolbar:
+      - id: add
+        symbol: plus
+        shortcut: "⌘N"
+        behaviour:
+          connected: AddMapping, then StartInputRecording for the new mapping (input_recording_overlay, started_from add)
+          disconnected: AddMapping only, then layers.follow_row
+        note: UI sequence of two existing events; no rule change.
+        suggestion: "a toolbar button"
+      - id: more
+        symbol: ellipsis.circle
+        menu:
+          - { label: "Remove Device…", event: RemoveDeviceType, confirm: true }
+        suggestion: "a toolbar menu; a confirmation dialog before removing"
+  banner:
+    when: not app.permission_granted
+    style: warning                  # yellow, full width, above the list
+    symbol: exclamationmark.triangle.fill
+    text: "Telekin can't send input to macOS until it has Accessibility access."
+    button: { label: "Grant Access…", opens: accessibility_pane_deep_link }
+    suggestion: "a custom row with a tinted rounded background and a link-style button"
+  content: [layers, stick]
+  empty_state:
+    when: no mappings
+    title: No Mappings
+    text: Press + and then the buttons on your controller.
+    button: { label: Add Mapping, behaves_like: toolbar.add }
+    suggestion: "the system's empty-state view (ContentUnavailableView)"
+
+layers:
+  group_by: Mapping.modifiers       # one section per distinct modifier set
+  section_order: [modifier count ascending, canonical input order of the modifiers]
+  title:
+    empty_set: No Modifier
+    otherwise: "<modifier chips> held"
+  row_order:
+    by: canonical input order of the input
+    source: TODO – existing fixed order in the code
+    rows_without_input: last in their section
+  sorting: always immediate; no deferred sorting
+  suggestion: >
+    a list with selection and one section per layer, inset style.
+    A grouped form looks closer to System Settings but has no row selection,
+    which ⌫, Space and follow_row need. Re-sort inside an animation; stable
+    ids let the list animate the move.
+  follow_row:
+    description: Applied whenever a row is created or changes layer, so it is never lost.
+    triggers:
+      - input_recording_overlay completes (ChainRecorded)
+      - input_recording_overlay closes with Set Manually
+      - toolbar.add while disconnected
+      - a chain change moves the row into another layer
+    steps:
+      - id: select
+        what: the row becomes the selection and stays selected until the user selects something else
+        suggestion: "set the list selection"
+      - id: scroll
+        what: scroll the row into view, animated, centred
+        suggestion: "a scroll view reader scrolling to the row id inside an animation"
+      - id: highlight
+        what: accent tint on the row that fades out after about one second
+        suggestion: "a tinted row background, cleared after a short delay"
+      - id: focus_action
+        what: when action = null, the Choose Action placeholder gets the focus ring
+        when: new row only, not on layer moves
+        suggestion: >
+          a focus state on the placeholder, made focusable explicitly,
+          since macOS buttons only take focus with keyboard navigation on
+        caveat: >
+          SwiftUI can't open a menu from code. Return-to-open would need an
+          AppKit bridge or is left out; the focus ring alone already shows the
+          next step.
+    rejected:
+      - { option: Fly-in from the overlay, reason: "Not wanted; would also need a custom overlay instead of a sheet" }
+
+row:
+  columns: [enabled, chain, arrow, action, trailing]
+  selectable: true
+  hover: hover controls show for the hovered row and for the selected row
+  suggestion: "a grid so the columns line up across sections; a context menu on the list selection"
+  enabled:
+    control: switch, mini
+    event: SetMappingEnabled
+    suggestion: "a toggle in switch style, not a checkbox"
+  chain:
+    modifiers:
+      look: chip, dimmed
+      menu: input_menu without free stick and without inputs already in the chain, plus "Remove"
+      event: SetChain
+    input:
+      look: chip
+      menu: input_menu
+      event: SetChain
+    chip:
+      look: rounded capsule with a hairline border; dimmed for modifiers
+      suggestion: >
+        a menu with a custom label drawn as the chip, borderless, with
+        its menu indicator hidden; it opens the native menu on click
+    tap_badge:
+      when: Mapping.tap_only
+      label: tap
+      look: muted grey text next to the input chip, no colour, no background
+      tooltip: "<input> is a modifier in <chains>. Only a short press triggers this; holding and dragging don't work."
+      suggestion: "small secondary text with a tooltip"
+    hover_controls:
+      - id: add_modifier
+        look: dashed chip with plus
+        menu: input_menu without free stick and without inputs already in the chain
+        event: SetChain
+        suggestion: "the same chip with a dashed border"
+      - id: record
+        symbol: record.circle
+        event: StartInputRecording
+        opens: input_recording_overlay (started_from row)
+        enabled_when: owner.connected
+  arrow: { symbol: arrow.right, style: tertiary }
+  action:
+    effect_button:
+      look: effect symbol + chevron
+      menu: effect_menu
+      event: AssignAction
+      suggestion: "a borderless menu with an SF Symbol as label"
+    key_combo:
+      when: action.effect = key_combo
+      look: keycaps
+      click: states.action_key_recording
+      suggestion: "a plain button showing small keycap views"
+    label:
+      when: action.effect != key_combo
+      look: effect name next to its symbol
+    placeholder:
+      when: action = null
+      look: dashed field
+      text: Choose Action
+      click: effect_menu
+      focus: target of layers.follow_row.focus_action
+  trailing:
+    description: Fixed column at the end of every row, so status lines up across rows.
+    status:
+      ok: none
+      incomplete: none              # the placeholders already say it
+      invalid: { symbol: xmark.octagon.fill, style: red, tooltip: "<input> and <effect> don't fit together." }
+      duplicate: { symbol: exclamationmark.triangle.fill, style: yellow, tooltip: "Fires together with <other row>. All matching rows fire." }
+      suggestion: "tinted SF Symbols with tooltips"
+    hover_controls:
+      - { id: delete, symbol: trash, event: RemoveMapping }
+  context_menu:
+    - Record on Controller…
+    - Record Keys…
+    - Enable / Disable
+    - Delete
+
+menus:
+  input_menu:
+    selection: single, checkmark on current
+    suggestion: "sections inside the menu, an inline picker for the checkmark, Direction as a submenu"
+    items:
+      - { label: "Record on Controller…", opens: input_recording_overlay, when: owner.connected }
+      - separator
+      - section: Buttons
+        items: buttons of the device type in canonical order
+      - section: Stick
+        items:
+          - { label: Direction, submenu: [Up, Down, Left, Right] }
+          - Free
+          - Press
+  effect_menu:
+    selection: single, checkmark on current
+    suggestion: "same pattern as input_menu, items with SF Symbols"
+    items:
+      - { label: Key Combination, symbol: keyboard }
+      - { label: Mission Control, symbol: rectangle.3.group }
+      - { label: Left Click, symbol: cursorarrow.click }
+      - { label: Right Click, symbol: cursorarrow.click.2 }
+      - { label: Middle Click, symbol: cursorarrow.click }
+      - separator
+      - section: Free Stick Only
+        items:
+          - { label: Move Mouse, symbol: arrow.up.and.down.and.arrow.left.and.right }
+          - { label: Scroll, symbol: arrow.up.and.down }
+    note: Incompatible effects stay selectable; the row then shows "invalid".
+  symbols_note: SF Symbol names are suggestions; check them in the SF Symbols app.
+
+input_recording_overlay:
+  form: window-modal overlay, centred over the dimmed window
+  stays_open_on_app_switch: true
+  blocks: everything else in the window      # AtMostOneInputRecording; edits require no running input recording
+  suggestion: >
+    a sheet (since macOS 11 sheets appear centred like this); chips
+    appearing with a small scale/fade transition; a progress view counting
+    down over the timeout
+  content:
+    - title: "Press the buttons on <device name>"
+    - chain: inputs fill in live as chips, "?" marks the next one
+    - countdown: config.recording_timeout
+    - warning:
+        when: free stick moved before the last input
+        text: "The free stick can't be a modifier, so it was left out."
+  buttons:
+    cancel:
+      label: Cancel
+      shortcut: Esc
+      cancel_reason: escape (key) or button (click)
+      started_from:
+        add: the new empty row is removed again (RemoveMapping)
+        row: chain unchanged
+    set_manually:
+      label: Set Manually
+      when: started_from = add
+      result: overlay closes, the empty row stays, then layers.follow_row
+  exit:
+    completed: { event: ChainRecorded, then: layers.follow_row }
+    timeout: { cancel_reason: timeout, row: kept as it is }
+    device_disconnected: { cancel_reason: device_disconnected, row: kept as it is }
+
+states:
+  - id: idle
+  - id: hover
+    shows: [row.chain.hover_controls, row.trailing.hover_controls]
+  - id: input_recording
+    view: input_recording_overlay
+  - id: action_key_recording
+    enter: click on keycaps, or "Record Keys…"
+    look: keycaps become an accent field "Type Shortcut…"
+    blocks: nothing
+    exit:
+      combination_pressed: AssignAction
+      escape: unchanged
+      click_elsewhere: unchanged
+    note: Esc itself can't be recorded (system convention for recorders).
+    suggestion: >
+      a small custom view listening to local key events while active;
+      SwiftUI has no built-in shortcut recorder
+
+stick:
+  label: Stick
+  dead_zone:
+    control: slider 0…100, step 1
+    value_label: "<n> %"
+    event: SetDeadZone
+    enabled_when: configured
+    suggestion: "a labelled slider"
+  preview:
+    look: circle with the dead zone as inner disc, scaling with the slider
+    live_position: false
+    suggestion: "two stacked circles"
+
+general_page:
+  suggestion: "a grouped form, like System Settings"
+  items:
+    - label: Open at Login
+      control: switch
+      event: SetOpenAtLogin
+      suggestion: "a toggle in switch style, backed by the system's login item service (SMAppService)"
+    - label: Accessibility
+      granted: { text: Granted, symbol: checkmark.circle.fill, style: green }
+      missing: { text: Not Granted, button: "Grant Access…" }
+
+keyboard:
+  "⌘N": toolbar.add
+  "⌫": RemoveMapping (selected row)
+  Space: SetMappingEnabled toggle (selected row)
+  Esc: cancel input recording or action key recording
+  suggestion: "keyboard shortcuts on the buttons, delete and key-press handlers on the list"
+
+decisions:
+  - id: DD-01
+    topic: Editing model
+    chosen: Chips and symbols are menus, edited in the row
+    rejected:
+      - { option: Popovers, reason: "Transient; close on app switch, the row gets lost" }
+      - { option: Expanding row, reason: "Liked, not needed yet; candidate once actions get parameters" }
+      - { option: Inspector column, reason: "Later, when trackpad gestures need room" }
+  - id: DD-02
+    topic: List structure
+    chosen: Layers, one section per modifier set
+    rejected:
+      - { option: Flat list with stacked chains, reason: "Modifier logic invisible, uneven row heights" }
+  - id: DD-03
+    topic: Modifiers in rows
+    chosen: Shown dimmed in every row, although the section title names them
+    reason: Without popovers they need a place to be edited
+  - id: DD-04
+    topic: Implicit modifiers
+    chosen: Stay implicit; shown as a muted "tap" badge with a tooltip
+    rejected:
+      - { option: Declared modifiers, reason: "Less freedom, contradicts the model" }
+      - { option: Extra hint next to hold-dependent actions, reason: "Every action loses holding, so the badge already says it" }
+  - id: DD-05
+    topic: Recording
+    chosen: Input recording on the input side, action key recording on the keycaps; one verb, named after what gets recorded
+    rejected:
+      - { option: Detection vs recording, reason: "Two verbs for the same act; kept getting mixed up, and \"detected\" also names unconfigured devices" }
+  - id: DD-06
+    topic: Adding mappings
+    chosen: Only "+"; starts input recording when connected, otherwise adds an empty row
+    rejected:
+      - { option: Separate Record button, reason: "Two buttons for one job" }
+  - id: DD-07
+    topic: Recording view
+    chosen: Window-modal overlay (sheet)
+    rejected:
+      - { option: Inline in the row, reason: "Little room for countdown, cancel and warning; hides that everything else is blocked" }
+      - { option: Popover, reason: "Transient (see DD-01)" }
+  - id: DD-08
+    topic: Controls and status
+    chosen: Switches instead of checkboxes; permission as yellow banner; invalid and duplicate as symbols at the end of the row
+  - id: DD-09
+    topic: Place of General
+    chosen: Pinned to the bottom of the sidebar
+    rejected:
+      - { option: Top of sidebar, reason: "Sits above the main content (devices)" }
+      - { option: Toolbar tabs, reason: "Two navigation levels" }
+  - id: DD-10
+    topic: Row order within a layer
+    chosen: Fixed canonical input order from the code
+    rejected:
+      - { option: Order of creation, reason: "Same layout looks different depending on history" }
+  - id: DD-11
+    topic: Live stick position in the dead zone preview
+    chosen: No
+    reason: >
+      The stick may be mapped; showing it live means either blocking the
+      mappings while the page is open or triggering them while adjusting.
+      Both clash with what the user expects.
+  - id: DD-12
+    topic: tap_only in the spec
+    chosen: A derived value Mapping.tap_only in the spec; the UI only reads it
+    reason: A derived value is computed, never stored, so it can't drift; the fact lives in one place
+    rejected:
+      - { option: Formula in this file, reason: "A second place for the same fact, unchecked by allium" }
+  - id: DD-13
+    topic: Finding a new or moved row
+    chosen: Keep immediate sorting; select, scroll (animated), highlight briefly, focus the action placeholder (layers.follow_row)
+    rejected:
+      - { option: Fly-in from the overlay, reason: "Not wanted" }
+      - { option: Sorting only when leaving the page, reason: "Moves the jump to a later, more surprising moment" }
+      - { option: '"Unfinished" section on top', reason: "Extra concept; reconsider if unfinished rows pile up in daily use" }
+  - id: DD-14
+    topic: Not now
+    items: [free-text note per mapping, drag and drop between layers, inspector, undo]

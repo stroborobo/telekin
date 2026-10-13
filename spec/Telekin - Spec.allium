@@ -1,11 +1,11 @@
 -- allium: 3
--- telekin.allium
+-- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
 --   controllers into actions on the Mac. This build: Nintendo Joy-Cons,
 --   right and left, so one can charge while I use the other.
 -- Includes: device types and their connections, mappings (modifier set,
---   input, action), input detection, triggering actions, the permission
+--   input, action), input recording, triggering actions, the permission
 --   to send events.
 -- Excludes:
 --   - Individual devices and profiles (later; mappings belong to a type;
@@ -15,7 +15,7 @@
 --   - A setting for the scroll direction (natural scrolling; later)
 --   - How raw controller data and macOS events are produced (translation
 --     layers; see @guidance on the rules)
--- Source: event model in "Telekin/Event Model" (Braindump vault); a hint
+-- Source: event model in "Telekin/Spec/Event Model" (Braindump vault); a hint
 --   only, this file is complete without it.
 -- Purpose: I trigger keys from a Joy-Con, first F12 for dictation in
 --   Claude Code, so I can work without reaching for keyboard or mouse.
@@ -31,6 +31,9 @@
 -- Delivery: built locally and installed into /Applications with one
 --   install command; signed with my Apple Development (Personal Team)
 --   certificate so the permission survives rebuilds.
+-- Fixed: Purpose, Yardstick, Failure and Delivery above (a finished,
+--   signed .app is the baseline for a Mac app). Everything else is
+--   decided unless marked open; @guidance is open (Spec defaults).
 
 ------------------------------------------------------------
 -- Given
@@ -71,7 +74,7 @@ external entity System {}
 
 value Action {
     effect: Effect
-    keys: String?          -- the key combination, for effect = key_combo
+    keys: KeyCombo?        -- for effect = key_combo
 
     kind: if effect in {mouse_move, scroll}: continuous else: trigger
 }
@@ -79,6 +82,14 @@ value Action {
 ------------------------------------------------------------
 -- Enumerations
 ------------------------------------------------------------
+
+-- A key combination: any set of modifier keys plus one other key.
+value KeyCombo {
+    modifiers: Set<KeyModifier>
+    key: String            -- one non-modifier key, as macOS names it
+}
+
+enum KeyModifier { command | option | control | shift | fn }
 
 enum Kind { trigger | continuous }
 
@@ -98,8 +109,8 @@ enum CancelReason { escape | button | timeout | device_disconnected }
 entity Telekin {
     permission_granted: Boolean
     open_at_login: Boolean
-    detections: Detection with app = this
-    running_detection: detections where status = running
+    input_recordings: InputRecording with app = this
+    running_recording: input_recordings where status = running
 }
 
 -- A device type Telekin knows: connected now, configured, or both.
@@ -129,8 +140,8 @@ entity KnownDeviceType {
     }
 }
 
--- One row in the settings: modifiers (a set, order irrelevant), the input
--- below them, and an action.
+-- One mapping: modifiers (a set, order irrelevant), an input and an
+-- action.
 entity Mapping {
     owner: KnownDeviceType
     enabled: Boolean
@@ -142,9 +153,12 @@ entity Mapping {
         and (action?.effect != key_combo or action?.keys != null)
     is_valid: is_complete and input?.kind = action?.kind
     is_active: enabled and is_valid
-    -- Twins fire together: same modifier set and the same input, or the
+    -- Fires only on a short press: the input is a modifier in an active
+    -- mapping, so holding it means the modifier (rule InputReleased).
+    tap_only: input != null and input in owner.modifier_inputs
+    -- Duplicates fire together: same modifier set and the same input, or the
     -- free stick against any stick direction.
-    has_twin: owner.mappings.any(m =>
+    has_duplicate: owner.mappings.any(m =>
         m != this and m.is_active and m.modifiers = modifiers
         and (m.input = input
             or (m.input?.stick = free and input?.stick = direction)
@@ -152,7 +166,7 @@ entity Mapping {
     status:
         if not is_complete: incomplete
         else if not is_valid: invalid
-        else if enabled and has_twin: duplicate
+        else if enabled and has_duplicate: duplicate
         else: ok
     chain: modifiers + {input}
 
@@ -165,7 +179,7 @@ entity Mapping {
 
 -- Filling one mapping from the device: inputs pressed in order, the last
 -- one becomes the input, the earlier ones the modifiers.
-entity Detection {
+entity InputRecording {
     app: Telekin
     mapping: Mapping
     started_at: Timestamp
@@ -206,7 +220,7 @@ entity RunningAction {
 config {
     default_dead_zone_percent: Integer = 15
     tap_duration: Duration = 0.3.seconds
-    detection_timeout: Duration = 10.seconds
+    recording_timeout: Duration = 10.seconds
 }
 
 ------------------------------------------------------------
@@ -229,14 +243,14 @@ rule DeviceConnects {
                 dead_zone_percent: config.default_dead_zone_percent
             )
 
+    -- Configured device types, their mappings and dead zones survive a
+    -- restart; device types that are only detected are not stored.
+    -- After every connect Telekin switches the right Joy-Con's Home LED off
+    -- (macOS switches it on around connecting; the left Joy-Con has none).
+
     @guidance
         -- Translation from macOS device notifications; the reason for a
         -- disconnect (battery, sleep, switched off) does not matter.
-        -- Configured device types, their mappings and dead zones survive a
-        -- restart; device types that are only detected are not stored.
-        -- After every connect Telekin switches the right Joy-Con's Home
-        -- LED off (macOS switches it on around connecting; the left
-        -- Joy-Con has none).
 }
 
 rule DeviceDisconnects {
@@ -247,7 +261,7 @@ rule DeviceDisconnects {
     ensures:
         known.connected_count = known.connected_count - 1
         if known.connected_count = 0:
-            for d in app.running_detection where mapping.owner = known:
+            for d in app.running_recording where mapping.owner = known:
                 d.status = cancelled
                 d.cancel_reason = device_disconnected
             for r in RunningActions where mapping.owner = known:
@@ -259,6 +273,16 @@ rule DeviceDisconnects {
                 not exists t
             if not known.configured:
                 not exists known
+
+    -- An unused Joy-Con goes to sleep as it would without Telekin: macOS
+    -- disconnects an idle controller after about 15 minutes, and Telekin
+    -- must not keep it awake. A setting for the idle time comes later.
+
+    @guidance
+        -- Today Telekin keeps the Joy-Con in full report mode, so macOS never
+        -- sees it idle. Options: back to the simple mode when idle, or
+        -- disconnect it yourself; let macOS finish its own setup before
+        -- Telekin sends commands.
 }
 
 -- Setting up mappings --------------------------------------
@@ -278,7 +302,7 @@ rule AddMapping {
 
 rule SetChain {
     when: SetChain(user, mapping, modifiers, input?)
-    requires: app.running_detection.count = 0
+    requires: app.running_recording.count = 0
     requires: not modifiers.any(i => i.stick = free)
     ensures:
         mapping.modifiers = modifiers
@@ -290,7 +314,7 @@ rule SetChain {
 
 rule AssignAction {
     when: AssignAction(user, mapping, action)
-    requires: app.running_detection.count = 0
+    requires: app.running_recording.count = 0
     ensures:
         mapping.action = action
         for r in RunningActions where mapping = mapping:
@@ -300,20 +324,20 @@ rule AssignAction {
 
 rule SetMappingEnabled {
     when: SetMappingEnabled(user, mapping, enabled)
-    requires: app.running_detection.count = 0
+    requires: app.running_recording.count = 0
     ensures: mapping.enabled = enabled
 }
 
 rule RemoveMapping {
     when: RemoveMapping(user, mapping)
-    requires: app.running_detection.count = 0
+    requires: app.running_recording.count = 0
     ensures: not exists mapping
 }
 
 rule RemoveDeviceType {
     when: RemoveDeviceType(user, known)
     requires: known.configured
-    requires: app.running_detection.count = 0
+    requires: app.running_recording.count = 0
     ensures:
         for m in known.mappings:
             not exists m
@@ -321,9 +345,8 @@ rule RemoveDeviceType {
         if not known.connected:
             not exists known
 
-    @guidance
-        -- Asked for confirmation first; deleting the mappings is part of
-        -- this explicit command, never a side effect of another one.
+    -- Asked for confirmation first; deleting the mappings is part of this
+    -- explicit command, never a side effect of another one.
 }
 
 rule SetDeadZone {
@@ -333,14 +356,14 @@ rule SetDeadZone {
     ensures: known.dead_zone_percent = percent
 }
 
--- Detecting a chain ----------------------------------------
+-- Recording an input chain --------------------------------
 
-rule StartDetection {
-    when: StartDetection(user, mapping)
+rule StartInputRecording {
+    when: StartInputRecording(user, mapping)
     requires: mapping.owner.connected
-    requires: app.running_detection.count = 0
+    requires: app.running_recording.count = 0
     ensures:
-        Detection.created(
+        InputRecording.created(
             app: app,
             mapping: mapping,
             started_at: now,
@@ -354,57 +377,57 @@ rule StartDetection {
         for t in mapping.owner.tap:
             not exists t
 
-    @guidance
-        -- Held inputs count as released before detection starts, so an
-        -- input let go during detection doesn't stay pressed.
+    -- Held inputs count as released before input recording starts, so an
+    -- input let go during input recording doesn't stay pressed.
 }
 
-rule DetectionCompletes {
-    when: ChainDetected(detection, modifiers, input)
-    requires: detection.status = running
+rule InputRecordingCompletes {
+    when: ChainRecorded(recording, modifiers, input)
+    requires: recording.status = running
     ensures:
-        detection.status = completed
-        detection.mapping.modifiers = modifiers
-        detection.mapping.input = input
+        recording.status = completed
+        recording.mapping.modifiers = modifiers
+        recording.mapping.input = input
+
+    -- No actions fire while input recording runs. Inputs are pressed in
+    -- order until all are released; earlier ones become modifiers, the last
+    -- one the input. A stick moved in one direction gives that direction;
+    -- moved in several, the free stick. A free stick before the last input
+    -- is left out of the chain, the rest is kept, and a warning says that
+    -- the free stick can't be a modifier.
 
     @guidance
-        -- Translation: reads the device directly while detection runs
-        -- (no actions fire then): inputs pressed in order until all are
-        -- released.
-        -- Earlier ones become modifiers, the last one the input. A stick
-        -- moved in one direction gives that direction; moved in several,
-        -- the free stick. A free stick before the last input is left out
-        -- of the chain, the rest is kept, and the detection overlay shows
-        -- a warning that the free stick can't be a modifier.
+        -- Translation: reads the device directly while input recording runs.
 }
 
-rule CancelDetection {
-    when: CancelDetection(user, detection, reason)
-    requires: detection.status = running
+rule CancelInputRecording {
+    when: CancelInputRecording(user, recording, reason)
+    requires: recording.status = running
     requires: reason in {escape, button}
     ensures:
-        detection.status = cancelled
-        detection.cancel_reason = reason
+        recording.status = cancelled
+        recording.cancel_reason = reason
 }
 
 rule SetOpenAtLogin {
     when: SetOpenAtLogin(user, enabled)
     ensures: app.open_at_login = enabled
 
+    -- Off by default.
+
     @guidance
-        -- A checkbox "Open at login" in Settings, off by default.
+        -- Control: see Telekin - UI.yaml (general_page).
 }
 
-rule DetectionTimesOut {
-    when: detection: Detection.started_at + config.detection_timeout <= now
-    requires: detection.status = running
+rule InputRecordingTimesOut {
+    when: recording: InputRecording.started_at + config.recording_timeout <= now
+    requires: recording.status = running
     ensures:
-        detection.status = cancelled
-        detection.cancel_reason = timeout
+        recording.status = cancelled
+        recording.cancel_reason = timeout
 
-    @guidance
-        -- If the last input is released at the very moment the timeout
-        -- expires, DetectionCompletes wins.
+    -- If the last input is released at the very moment the timeout expires,
+    -- InputRecordingCompletes wins.
 }
 
 -- Triggering actions ---------------------------------------
@@ -413,7 +436,7 @@ rule InputPressedAsModifier {
     when: InputPressed(known, input)
     requires: known.connected
     requires: not known.held_inputs.any(i => i = input)
-    requires: not app.running_detection.any(d => d.mapping.owner = known)
+    requires: not app.running_recording.any(d => d.mapping.owner = known)
     requires: input in known.modifier_inputs
     let mods_before = known.held_modifiers
     ensures:
@@ -433,7 +456,7 @@ rule InputPressedAsTrigger {
     when: InputPressed(known, input)
     requires: known.connected
     requires: not known.held_inputs.any(i => i = input)
-    requires: not app.running_detection.any(d => d.mapping.owner = known)
+    requires: not app.running_recording.any(d => d.mapping.owner = known)
     requires: input not in known.modifier_inputs
     let mods_before = known.held_modifiers
     ensures:
@@ -445,22 +468,22 @@ rule InputPressedAsTrigger {
             RunningAction.created(mapping: m)
             ActionStarted(mapping: m)
 
+    -- The Joy-Con is held upright like a remote, stick on top: "up" points
+    -- away from the hand, for direction names and for the free stick. Stick
+    -- up scrolls content up (like the arrow-up key), independent of the
+    -- system's natural scrolling.
+    -- A stick direction counts as pressed once the stick leaves the dead
+    -- zone in that direction; pushed diagonally, only the stronger axis
+    -- counts, so at most one direction is pressed. The free stick counts as
+    -- pressed outside the dead zone in any direction. Continuous actions
+    -- then stream the stick position, faster the further it is pushed.
+    -- A held input holds the key or mouse button, so dragging works.
+    -- mission_control opens Mission Control directly, not through its
+    -- shortcut, which can be changed in the system.
+
     @guidance
-        -- The Joy-Con is held upright like a remote, stick on top: "up"
-        -- points away from the hand, for direction names and for the
-        -- free stick. Stick up scrolls content up (like the arrow-up
-        -- key), independent of the system's natural scrolling.
-        -- Translation in: a stick direction counts as pressed once the
-        -- stick leaves the dead zone in that direction; pushed diagonally,
-        -- only the stronger axis counts, so at most one direction is
-        -- pressed. The free stick counts as pressed outside the dead zone
-        -- in any direction. Continuous actions then stream the
-        -- stick position, faster the further it is pushed.
-        -- Translation out: ActionStarted is key down (or mouse button
-        -- down, or the start of a mouse or scroll stream), ActionEnded is
-        -- key up; a held input holds the mouse button, so dragging works.
-        -- mission_control opens Mission Control directly, not through
-        -- its shortcut, which can be changed in the system.
+        -- Translation out: ActionStarted is key down (or mouse button down, or
+        -- the start of a mouse or scroll stream), ActionEnded is key up.
 }
 
 rule InputReleased {
@@ -483,12 +506,11 @@ rule InputReleased {
                         and modifiers = tap.modifiers_at_press:
                     ActionTapped(mapping: m)
 
-    @guidance
-        -- ActionTapped is a short key press (down and up at once): a
-        -- modifier released cannot hold a key.
-        -- Example: ZR is a modifier in "ZR + A -> F5" and has its own row
-        -- "ZR -> F12". Holding ZR and pressing A sends F5; tapping ZR
-        -- alone (under tap_duration) sends F12; holding ZR sends nothing.
+    -- ActionTapped is a short key press (down and up at once): a modifier
+    -- released cannot hold a key.
+    -- Example: ZR is a modifier in "ZR + A -> F5" and has its own mapping
+    -- "ZR -> F12". Holding ZR and pressing A sends F5; tapping ZR alone
+    -- (under tap_duration) sends F12; holding ZR sends nothing.
 }
 
 rule MappingStopsBeingActive {
@@ -506,9 +528,8 @@ rule AppQuits {
             not exists r
             ActionEnded(mapping: r.mapping)
 
-    @guidance
-        -- Release every held key before the app exits, so nothing stays
-        -- pressed in macOS.
+    -- Every held key is released before the app exits, so nothing stays
+    -- pressed in macOS.
 }
 
 -- Permission and start -------------------------------------
@@ -520,13 +541,14 @@ rule AppStarts {
         if first_start or not granted:
             SettingsOpened(with_permission_prompt: not granted)
 
+    -- The prompt explains how to grant "send events" (System Settings >
+    -- Privacy & Security > Accessibility) and offers a button to that pane;
+    -- it can be dismissed and the settings stay usable.
+
     @guidance
-        -- The prompt explains how to grant "send events" (System
-        -- Settings > Privacy & Security > Accessibility) and offers a
-        -- button to that pane (deep link
-        -- x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility,
-        -- works on macOS 26.7.1); it can be dismissed and the settings stay
-        -- usable.
+        -- Deep link
+        -- x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility
+        -- (works on macOS 26.7.1).
 }
 
 rule PermissionChanges {
@@ -539,22 +561,22 @@ rule PermissionChanges {
         else:
             PermissionMissing()
 
+    -- Checked at short intervals while the app runs. Without the
+    -- permission everything can be set up, but nothing reaches macOS.
+
     @guidance
-        -- Checked at short intervals while the app runs. The preflight
-        -- API can answer stale; probing the real capability is safer.
-        -- Input Monitoring is not needed: reading the Joy-Con via raw HID
-        -- works without it.
-        -- Without the permission everything can be set up, but nothing
-        -- reaches macOS.
+        -- The preflight API can answer stale; probing the real capability is
+        -- safer. Input Monitoring is not needed: reading the Joy-Con via raw
+        -- HID works without it.
 }
 
 ------------------------------------------------------------
 -- Invariants
 ------------------------------------------------------------
 
-invariant AtMostOneDetection {
-    for a in Detections:
-        for b in Detections:
+invariant AtMostOneInputRecording {
+    for a in InputRecordings:
+        for b in InputRecordings:
             a != b and a.status = running implies b.status != running
 }
 
@@ -576,10 +598,9 @@ surface MenuBar {
     provides:
         Quit(user)
 
-    @guidance
-        -- Dropdown: Settings, About, Quit. Without permission a warning
-        -- entry sits on top and the icon shows a warning; otherwise the
-        -- icon is static.
+    -- Dropdown: Settings, About, Quit. Without permission a warning entry
+    -- sits on top and the icon shows a warning; otherwise the icon is
+    -- static.
 }
 
 surface SystemEvents {
@@ -592,8 +613,8 @@ surface SystemEvents {
         DeviceDisconnected(device_type)
         InputPressed(known, input)
         InputReleased(known, input)
-        for d in app.running_detection:
-            ChainDetected(d, modifiers, input)
+        for d in app.running_recording:
+            ChainRecorded(d, modifiers, input)
 }
 
 surface DeviceList {
@@ -624,6 +645,7 @@ surface DeviceSettings {
             m.input
             m.action
             m.status
+            m.tap_only
 
     provides:
         AddMapping(user, known)
@@ -634,23 +656,30 @@ surface DeviceSettings {
             AssignAction(user, m, action)
             SetMappingEnabled(user, m, enabled)
             RemoveMapping(user, m)
-            StartDetection(user, m) when known.connected
-        for d in app.running_detection:
-            CancelDetection(user, d, reason)
-        SetOpenAtLogin(user, enabled)
+            StartInputRecording(user, m) when known.connected
+        for d in app.running_recording:
+            CancelInputRecording(user, d, reason)
+
+    @guarantee ActionKeyRecordingTakesAnyCombination
+        -- Action key recording takes any KeyCombo, also combinations that
+        -- macOS or other apps use themselves (⌘⇥, ⌥⇥), as far as macOS
+        -- allows. Esc ends it without a change, so Esc can't be recorded.
+        -- Example: pressing ⌥⇥ sets the action to ⌥⇥, and the window
+        -- doesn't switch.
 
     @guidance
-        -- Sidebar: configured types first, detected ones below, each with
-        -- a connected marker. Rows: modifiers stacked above the input,
-        -- the action next to them; incomplete rows show nothing, invalid
-        -- ones red, duplicates yellow. Yellow is a warning only: all
-        -- matching rows fire. Detection runs as an overlay that
-        -- blocks everything else, with a Cancel button (reason button).
-        -- A chain is set both ways: from dropdowns (also while the device
-        -- is off) and by detection (only while it is connected). The free
-        -- stick is offered as the input only, never as a modifier.
-        -- Keys are set in a recorder field: click it, press the
-        -- combination, it shows e.g. ⌘⇧F12.
+        -- Layout and controls: Telekin - UI.yaml, which replaces this guidance.
+}
+
+surface GeneralSettings {
+    facing user: User
+
+    exposes:
+        app.open_at_login
+        app.permission_granted
+
+    provides:
+        SetOpenAtLogin(user, enabled)
 }
 
 ------------------------------------------------------------
