@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telekin Settings Mockup</title>
+<style>
+:root {
+  --page: #e4e4e9; --win: #ffffff; --sidebar: #ededf0; --content: #f5f5f7; --group: #ffffff;
+  --sep: rgba(0,0,0,.08); --text: #1d1d1f; --text2: #6e6e73; --text3: #a1a1a6;
+  --accent: #0a84ff; --accent-soft: rgba(10,132,255,.12); --sel: rgba(10,132,255,.13);
+  --chip: #f2f2f5; --chip-border: rgba(0,0,0,.16); --key: #ffffff;
+  --green: #28b44a; --yellow: #c98a00; --yellow-bg: rgba(255,204,0,.2); --red: #e5372c;
+  --switch-off: rgba(0,0,0,.14); --menu: rgba(246,246,248,.97); --dim: rgba(0,0,0,.28);
+  --shadow: 0 24px 60px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.22);
+  --tab: rgba(0,0,0,.05); --tab-on: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #111113; --win: #1e1e20; --sidebar: #28282b; --content: #1c1c1e; --group: #2a2a2d;
+    --sep: rgba(255,255,255,.08); --text: #f5f5f7; --text2: #a1a1a6; --text3: #6e6e73;
+    --sel: rgba(10,132,255,.26); --accent-soft: rgba(10,132,255,.2);
+    --chip: #3a3a3d; --chip-border: rgba(255,255,255,.16); --key: #3a3a3d;
+    --green: #32d74b; --yellow: #ffd60a; --yellow-bg: rgba(255,214,10,.14); --red: #ff453a;
+    --switch-off: rgba(255,255,255,.2); --menu: rgba(44,44,47,.97); --dim: rgba(0,0,0,.45);
+    --shadow: 0 24px 60px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.14);
+    --tab: rgba(255,255,255,.06); --tab-on: #3a3a3d;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #111113; --win: #1e1e20; --sidebar: #28282b; --content: #1c1c1e; --group: #2a2a2d;
+  --sep: rgba(255,255,255,.08); --text: #f5f5f7; --text2: #a1a1a6; --text3: #6e6e73;
+  --sel: rgba(10,132,255,.26); --accent-soft: rgba(10,132,255,.2);
+  --chip: #3a3a3d; --chip-border: rgba(255,255,255,.16); --key: #3a3a3d;
+  --green: #32d74b; --yellow: #ffd60a; --yellow-bg: rgba(255,214,10,.14); --red: #ff453a;
+  --switch-off: rgba(255,255,255,.2); --menu: rgba(44,44,47,.97); --dim: rgba(0,0,0,.45);
+  --shadow: 0 24px 60px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.14);
+  --tab: rgba(255,255,255,.06); --tab-on: #3a3a3d;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text);
+  font: 13px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", sans-serif; }
+.page { max-width: 1000px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+.lead { color: var(--text2); margin: 0 0 18px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; background: var(--tab); border-radius: 9px; }
+.tabs button { border: 0; background: transparent; color: var(--text); font: inherit; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--tab-on); box-shadow: 0 1px 2px rgba(0,0,0,.12); font-weight: 500; }
+.caption { min-height: 40px; margin: 0 0 14px; color: var(--text2); }
+.caption code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; color: var(--text); background: var(--tab); padding: 1px 5px; border-radius: 4px; }
+.scroller { overflow-x: auto; padding: 10px 60px 80px; margin: 0 -60px; }
+
+.win { width: 920px; background: var(--win); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden;
+  display: grid; grid-template-columns: 210px 1fr; min-height: 620px; }
+.side { background: var(--sidebar); border-right: .5px solid var(--sep); padding: 12px 10px; display: flex; flex-direction: column; }
+.lights { display: flex; gap: 8px; margin: 2px 4px 22px; }
+.lights span { width: 12px; height: 12px; border-radius: 50%; }
+.lights span:nth-child(1) { background: #ff5f57; } .lights span:nth-child(2) { background: #febc2e; } .lights span:nth-child(3) { background: #28c840; }
+.sidehead { font-size: 11px; font-weight: 600; color: var(--text3); margin: 10px 8px 4px; }
+.navitem { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; }
+.navitem.on { background: var(--accent); color: #fff; }
+.navitem .grow { flex: 1; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.navitem.on .dot { background: #fff; }
+.mini-btn { font-size: 11px; color: var(--accent); }
+.side .foot { margin-top: auto; }
+
+.main { background: var(--content); position: relative; display: flex; flex-direction: column; min-width: 0; }
+.toolbar { height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: .5px solid var(--sep); background: var(--win); }
+.toolbar .title { flex: 1; }
+.toolbar .t1 { font-weight: 600; font-size: 13px; }
+.toolbar .t2 { font-size: 11px; color: var(--text2); }
+.toolbar .t2.ok { color: var(--green); }
+.tbtn { width: 30px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--text2); }
+.tbtn:hover { background: var(--tab); }
+.body { padding: 14px 18px 22px; flex: 1; }
+
+.banner { display: flex; align-items: center; gap: 8px; background: var(--yellow-bg); color: var(--text); border-radius: 8px; padding: 8px 12px; margin-bottom: 6px; }
+.banner .ic { color: var(--yellow); }
+.banner .grow { flex: 1; }
+.link { color: var(--accent); }
+
+.sec { font-size: 12px; font-weight: 600; color: var(--text2); margin: 16px 6px 6px; display: flex; align-items: center; gap: 5px; }
+.sec .plus { color: var(--text3); font-weight: 400; }
+.group { background: var(--group); border-radius: 10px; box-shadow: 0 0 0 .5px var(--sep); }
+
+.row { position: relative; display: grid; grid-template-columns: 34px minmax(0,1fr) 22px minmax(0,1.15fr) 46px;
+  align-items: center; gap: 6px; padding: 6px 10px; min-height: 36px; border-top: .5px solid var(--sep); }
+.group .row:first-child { border-top: 0; border-radius: 10px 10px 0 0; }
+.group .row:last-child { border-radius: 0 0 10px 10px; }
+.group .row:only-child { border-radius: 10px; }
+.row.sel { background: var(--sel); }
+.row.hover { background: var(--tab); }
+.row.hl { animation: hl 1.8s ease-out; }
+@keyframes hl { 0% { background: rgba(10,132,255,.45); } 100% { background: var(--sel); } }
+.row.off .chain, .row.off .action { opacity: .45; }
+.cell { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.hc { visibility: hidden; }
+.row.hover .hc, .row.sel .hc { visibility: visible; }
+
+.sw { width: 26px; height: 15px; border-radius: 8px; background: var(--accent); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; top: 1.5px; right: 1.5px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.sw.off { background: var(--switch-off); } .sw.off::after { right: auto; left: 1.5px; }
+
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: 11px;
+  background: var(--chip); box-shadow: inset 0 0 0 .5px var(--chip-border); font-weight: 500; white-space: nowrap; }
+.chip.dim { color: var(--text2); background: transparent; }
+.chip.add { padding: 0 6px; background: transparent; box-shadow: none; border: 1px dashed var(--chip-border); color: var(--text2); }
+.chip.q { background: transparent; box-shadow: none; border: 1px dashed var(--chip-border); color: var(--text3); }
+.chip.sm { height: 18px; padding: 0 7px; font-size: 11px; }
+.chip.live { box-shadow: inset 0 0 0 1px var(--accent); }
+.tap { color: var(--text3); font-size: 11px; }
+.icbtn { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; color: var(--text2); flex: none; }
+.icbtn.disabled { color: var(--text3); opacity: .5; }
+.arrow { color: var(--text3); display: grid; place-items: center; }
+
+.effbtn { display: inline-flex; align-items: center; gap: 1px; color: var(--text2); padding: 2px 3px; border-radius: 5px; flex: none; }
+.eff { color: var(--text); white-space: nowrap; }
+.keys { display: inline-flex; gap: 3px; position: relative; }
+.key { min-width: 22px; height: 22px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 5px;
+  background: var(--key); box-shadow: inset 0 0 0 .5px var(--chip-border), 0 1px 0 var(--chip-border); font-size: 12px; }
+.keys.open .key { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.ph { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border: 1px dashed var(--chip-border); border-radius: 6px; color: var(--text3); white-space: nowrap; }
+.ph.focus { box-shadow: 0 0 0 3px rgba(10,132,255,.45); border-color: var(--accent); }
+.recfield { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 6px; color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--accent-soft); white-space: nowrap; }
+.trail { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
+.st-invalid { color: var(--red); } .st-dup { color: var(--yellow); }
+
+.menu { position: absolute; z-index: 5; top: 28px; left: 0; width: 210px; background: var(--menu); border-radius: 8px; padding: 5px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.25), 0 0 0 .5px var(--chip-border); font-size: 13px; }
+.mi { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 6px; border-radius: 4px; white-space: nowrap; }
+.mi .ck { width: 12px; font-size: 11px; }
+.mi .grow { flex: 1; }
+.mi .sub { color: var(--text2); }
+.mi.hot { background: var(--accent); color: #fff; } .mi.hot .sub { color: #fff; }
+.mh { font-size: 11px; font-weight: 600; color: var(--text3); padding: 5px 8px 2px; }
+.msep { height: .5px; background: var(--chip-border); margin: 5px 6px; }
+.menu.subm { left: auto; right: calc(100% + 4px); top: 150px; width: 120px; }
+
+.stick { display: flex; align-items: center; gap: 16px; padding: 12px 14px; }
+.stickviz { width: 46px; height: 46px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--chip-border); display: grid; place-items: center; flex: none; }
+.stickviz div { border-radius: 50%; background: var(--switch-off); }
+.stick label { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.stick input { width: 100%; accent-color: var(--accent); }
+.pct { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+
+.cuv { text-align: center; padding: 90px 20px; color: var(--text2); }
+.cuv .ic { color: var(--text3); }
+.cuv h2 { color: var(--text); font-size: 17px; margin: 10px 0 4px; font-weight: 600; }
+.pbtn { display: inline-block; margin-top: 14px; padding: 4px 12px; border-radius: 6px; background: var(--group); box-shadow: 0 0 0 .5px var(--chip-border), 0 1px 1px rgba(0,0,0,.08); color: var(--text); }
+.pbtn.primary { background: var(--accent); color: #fff; box-shadow: none; }
+
+.form .frow { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; border-top: .5px solid var(--sep); }
+.form .frow:first-child { border-top: 0; }
+.okline { display: inline-flex; align-items: center; gap: 5px; color: var(--text2); }
+.okline .ic { color: var(--green); }
+
+.dimmer { position: absolute; inset: 0; background: var(--dim); display: grid; place-items: start center; padding-top: 110px; z-index: 10; }
+.sheet { width: 400px; background: var(--win); border-radius: 12px; padding: 20px 20px 16px; box-shadow: 0 20px 50px rgba(0,0,0,.35), 0 0 0 .5px var(--chip-border); }
+.sheet h3 { margin: 0 0 14px; font-size: 13px; font-weight: 600; text-align: center; }
+.sheet .chainline { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 34px; margin-bottom: 14px; }
+.sheet .chainline .plus { color: var(--text3); }
+.bar { height: 4px; border-radius: 2px; background: var(--switch-off); overflow: hidden; }
+.bar div { height: 100%; width: 62%; background: var(--accent); }
+.countline { display: flex; justify-content: space-between; font-size: 11px; color: var(--text3); margin: 5px 0 14px; }
+.warn { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; color: var(--text2); margin: 0 0 14px; }
+.warn .ic { color: var(--yellow); flex: none; margin-top: 1px; }
+.sheet .btns { display: flex; justify-content: flex-end; gap: 8px; }
+.sheet .btns .pbtn { margin: 0; }
+.hint { color: var(--text3); }
+
+.ic { flex: none; display: block; }
+.legend { margin-top: 18px; color: var(--text2); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Telekin Settings</h1>
+  <p class="lead">Mockup for <code>Telekin - UI.yaml</code>. One tab per entry in <code>previews</code>; labels in English like the app.</p>
+  <div class="controls">
+    <div class="tabs" id="states" role="group" aria-label="State"></div>
+    <div class="tabs" id="themes" role="group" aria-label="Appearance">
+      <button data-theme-set="auto" aria-pressed="true">Auto</button>
+      <button data-theme-set="light" aria-pressed="false">Light</button>
+      <button data-theme-set="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+  <p class="caption" id="caption"></p>
+  <div class="scroller"><div class="win" id="win"></div></div>
+  <p class="legend">Static mockup, not a pixel spec: system controls in SwiftUI will look slightly different. Menus show what opens on click; in the app they are native menus.</p>
+</div>
+
+<script>
+const P = {
+  plus: '<path d="M8 3.5v9M3.5 8h9"/>',
+  chev: '<path d="M5 6.5l3 3 3-3"/>',
+  arrow: '<path d="M3 8h10M9.5 4.5L13 8l-3.5 3.5"/>',
+  keyboard: '<rect x="1.5" y="4" width="13" height="8" rx="1.6"/><path d="M4 6.7h.01M6.5 6.7h.01M9 6.7h.01M11.5 6.7h.01M5 9.4h6"/>',
+  record: '<circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor" stroke="none"/>',
+  trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"/>',
+  grid: '<rect x="2" y="3" width="5" height="4" rx="1"/><rect x="9" y="3" width="5" height="4" rx="1"/><rect x="2" y="9" width="5" height="4" rx="1"/><rect x="9" y="9" width="5" height="4" rx="1"/>',
+  click: '<path d="M5 2.5l7 4.6-3 .8-1.4 3z"/><path d="M8.6 7.9l2.6 3.6"/>',
+  scroll: '<path d="M8 2.5v11M5.5 5L8 2.5 10.5 5M5.5 11L8 13.5 10.5 11"/>',
+  move: '<path d="M8 2v12M2 8h12M6.3 3.7L8 2l1.7 1.7M6.3 12.3L8 14l1.7-1.7M3.7 6.3L2 8l1.7 1.7M12.3 6.3L14 8l-1.7 1.7"/>',
+  press: '<circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="1.8" fill="currentColor" stroke="none"/>',
+  pad: '<rect x="1.5" y="4.5" width="13" height="7" rx="3.5"/><path d="M5 6.8v2.4M3.8 8h2.4"/><circle cx="10.6" cy="7.2" r=".5" fill="currentColor"/><circle cx="12" cy="8.8" r=".5" fill="currentColor"/>',
+  gear: '<circle cx="8" cy="8" r="2"/><circle cx="8" cy="8" r="4.4"/><path d="M8 1.6v2M8 12.4v2M1.6 8h2M12.4 8h2M3.5 3.5l1.4 1.4M11.1 11.1l1.4 1.4M3.5 12.5l1.4-1.4M11.1 4.9l1.4-1.4"/>',
+  warn: '<path d="M8 2.3l6.2 10.9H1.8z"/><path d="M8 6.3v3.2M8 11.2h.01"/>',
+  xoct: '<path d="M5.6 2h4.8L14 5.6v4.8L10.4 14H5.6L2 10.4V5.6z"/><path d="M6 6l4 4M10 6l-4 4"/>',
+  check: '<circle cx="8" cy="8" r="6"/><path d="M5.3 8.2l1.8 1.8 3.6-3.8"/>',
+  more: '<circle cx="8" cy="8" r="6"/><path d="M5.2 8h.01M8 8h.01M10.8 8h.01"/>'
+};
+const ic = (n, s = 14) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+
+const INPUT_ICON = { 'Stick': 'move', 'Stick Press': 'press' };
+const chip = (label, cls = '') => `<span class="chip ${cls}">${INPUT_ICON[label] ? ic(INPUT_ICON[label], 12) : ''}${label}</span>`;
+const keycaps = (ks, open) => `<span class="keys ${open ? 'open' : ''}">${ks.map(k => `<span class="key">${k}</span>`).join('')}${open ? KEY_MENU : ''}</span>`;
+const effBtn = sym => `<span class="effbtn" title="Effect">${ic(sym)}${ic('chev', 9)}</span>`;
+
+const KEY_MENU = `
+<div class="menu" role="menu">
+  <div class="mi"><span class="ck"></span>Record Keys…</div>
+  <div class="msep"></div>
+  <div class="mh">Modifiers</div>
+  <div class="mi"><span class="ck">✓</span><span class="grow">Command</span><span class="sub">⌘</span></div>
+  <div class="mi"><span class="ck"></span><span class="grow">Option</span><span class="sub">⌥</span></div>
+  <div class="mi"><span class="ck"></span><span class="grow">Control</span><span class="sub">⌃</span></div>
+  <div class="mi"><span class="ck">✓</span><span class="grow">Shift</span><span class="sub">⇧</span></div>
+  <div class="mi"><span class="ck"></span><span class="grow">fn</span></div>
+  <div class="msep"></div>
+  <div class="mh">Key</div>
+  <div class="mi"><span class="ck"></span><span class="grow">Letters and Digits</span><span class="sub">›</span></div>
+  <div class="mi hot"><span class="ck">✓</span><span class="grow">Punctuation</span><span class="sub">›</span></div>
+  <div class="mi"><span class="ck"></span><span class="grow">Function Keys</span><span class="sub">›</span></div>
+  <div class="mi"><span class="ck"></span><span class="grow">Special Keys</span><span class="sub">›</span></div>
+  <div class="mi"><span class="ck"></span><span class="grow">Navigation</span><span class="sub">›</span></div>
+</div>
+<div class="menu subm" role="menu">
+  ${['-', '=', '[', ']', '\\', ';', "'", ',', '.', '/', '`'].map(k => `<div class="mi"><span class="ck">${k === ']' ? '✓' : ''}</span>${k === '\\' ? '\\' : k}</div>`).join('')}
+</div>`;
+
+const base = () => [
+  { mods: [], rows: [
+    { in: 'A', act: { t: 'keys', k: ['F12'] } },
+    { in: 'X', act: { t: 'keys', k: ['↩'] } },
+    { in: 'Y', act: { t: 'keys', k: ['⌥', '⌫'] } },
+    { in: 'R', tap: true, act: { t: 'eff', name: 'Left Click', sym: 'click' } },
+    { in: 'SL', act: { t: 'keys', k: ['⇧', '⌘', ']'] } },
+    { in: 'SR', act: { t: 'keys', k: ['⇧', '⌘', '['] } },
+    { in: 'Stick Press', act: { t: 'eff', name: 'Mission Control', sym: 'grid' } }
+  ]},
+  { mods: ['ZR'], rows: [
+    { in: 'SL', act: null },
+    { in: 'SR', act: null },
+    { in: 'Stick', act: { t: 'eff', name: 'Scroll', sym: 'scroll' } }
+  ]},
+  { mods: ['ZR', 'R'], rows: [
+    { in: 'Stick', act: { t: 'eff', name: 'Move Mouse', sym: 'move' } }
+  ]}
+];
+const find = (L, li, input) => L[li].rows.find(r => r.in === input);
+
+const STATES = [
+  { id: 'populated', label: 'Populated',
+    caption: 'Your mappings in three layers. <code>R</code> carries the muted <code>tap</code> badge because R is a modifier in ZR + R. Rows without an action show <code>Choose Action</code>.',
+    mut: L => L },
+  { id: 'statuses', label: 'Row statuses',
+    caption: 'One row per status: invalid (<code>B → Scroll</code>, button vs. continuous), duplicate (two <code>X</code> rows), disabled (<code>Y</code>), key combination without keys (<code>+ → Choose Keys</code>). See <code>row.trailing.status</code>, <code>row.action.key_placeholder</code>.',
+    mut: L => {
+      const r0 = L[0].rows;
+      r0.splice(1, 0, { in: 'B', act: { t: 'eff', name: 'Scroll', sym: 'scroll' }, status: 'invalid' });
+      find(L, 0, 'X').status = 'dup';
+      r0.splice(3, 0, { in: 'X', act: { t: 'keys', k: ['Space'] }, status: 'dup' });
+      find(L, 0, 'Y').enabled = false;
+      r0.splice(r0.length - 1, 0, { in: '+', act: { t: 'keys', k: null } });
+      return L;
+    } },
+  { id: 'hover', label: 'Hover and selected',
+    caption: 'Hover on <code>Y</code> shows the controls on both sides: dashed chip to add a modifier, record on controller, record keys, delete. The selected row <code>SL</code> shows them too. See <code>states.hover</code>.',
+    mut: L => { find(L, 0, 'Y').hover = true; find(L, 0, 'SL').sel = true; return L; } },
+  { id: 'newrow', label: 'New row',
+    caption: 'After recording <code>ZR + B</code> the new row sits in its layer: selected, briefly highlighted, scrolled into view, focus ring on <code>Choose Action</code>. Click the tab again to replay. See <code>layers.follow_row</code>.',
+    mut: L => { L[1].rows.unshift({ in: 'B', act: null, sel: true, hl: true, focus: true }); return L; } },
+  { id: 'recording', label: 'Input recording',
+    caption: 'Started with <code>+</code>: the chain fills in live, the countdown runs. <code>Set Manually</code> keeps the empty row, <code>Cancel</code> removes it again. See <code>input_recording_overlay</code>.',
+    overlay: 'partial', mut: L => L },
+  { id: 'recwarn', label: 'Recording warning',
+    caption: 'The free stick moved before the last input: it is left out of the chain, with a warning. Started from a row, so there is no <code>Set Manually</code>.',
+    overlay: 'warn', mut: L => L },
+  { id: 'keyrec', label: 'Action key recording',
+    caption: 'The keycaps of <code>X</code> became the recorder. Any combination is taken; Esc ends it without a change. See <code>states.action_key_recording</code>.',
+    mut: L => { const r = find(L, 0, 'X'); r.recKeys = true; r.sel = true; return L; } },
+  { id: 'keymenu', label: 'Key menu',
+    caption: 'Clicking the keycaps opens <code>key_menu</code>: record, toggle modifiers, pick a key, including keys the recorder can\'t take (Esc, F13–F20). Mirror of <code>input_menu</code> on the input side.',
+    mut: L => { const r = find(L, 0, 'SL'); r.menu = true; r.sel = true; return L; } },
+  { id: 'disconnected', label: 'Disconnected',
+    caption: 'Not connected: both record buttons are disabled (hovered row <code>A</code>), <code>+</code> adds an empty row right away.',
+    disconnected: true, mut: L => { find(L, 0, 'A').hover = true; return L; } },
+  { id: 'permission', label: 'No permission',
+    caption: 'Accessibility missing: yellow banner above the list on every device page. See <code>device_page.banner</code>.',
+    permission: true, mut: L => L },
+  { id: 'empty', label: 'Empty',
+    caption: 'No mappings yet. <code>Add Mapping</code> behaves like <code>+</code>. See <code>device_page.empty_state</code>.',
+    empty: true, mut: L => L },
+  { id: 'general', label: 'General',
+    caption: 'General page, pinned to the bottom of the sidebar. See <code>general_page</code>.',
+    general: true, mut: L => L }
+];
+
+function rowHTML(r, mods, st) {
+  const cls = ['row', r.sel && 'sel', r.hover && 'hover', r.hl && 'hl', r.enabled === false && 'off'].filter(Boolean).join(' ');
+  const dis = st.disconnected ? 'disabled' : '';
+  const chain = mods.map(m => chip(m, 'dim')).join('') + chip(r.in) +
+    (r.tap ? `<span class="tap" title="R is a modifier in ZR + R + Stick. Only a short press triggers this; holding and dragging don't work.">tap</span>` : '') +
+    `<span class="chip add hc" title="Add Modifier">${ic('plus', 10)}</span>` +
+    `<span class="icbtn hc ${dis}" title="Record on Controller…">${ic('record')}</span>`;
+  let action;
+  if (!r.act) action = `<span class="ph ${r.focus ? 'focus' : ''}">Choose Action</span>`;
+  else if (r.act.t === 'keys') {
+    const keyPart = r.recKeys ? '<span class="recfield">Type Shortcut…</span>'
+      : r.act.k ? keycaps(r.act.k, r.menu)
+      : '<span class="ph">Choose Keys</span>';
+    action = effBtn('keyboard') + keyPart + `<span class="icbtn hc" title="Record Keys…">${ic('record')}</span>`;
+  } else action = effBtn(r.act.sym) + `<span class="eff">${r.act.name}</span>`;
+  const status = r.status === 'invalid' ? `<span class="st-invalid" title="B and Scroll don't fit together.">${ic('xoct')}</span>`
+    : r.status === 'dup' ? `<span class="st-dup" title="Fires together with the other X row. All matching rows fire.">${ic('warn')}</span>` : '';
+  return `<div class="${cls}">
+    <span class="sw ${r.enabled === false ? 'off' : ''}" role="img" aria-label="${r.enabled === false ? 'Disabled' : 'Enabled'}"></span>
+    <div class="cell chain">${chain}</div>
+    <span class="arrow">${ic('arrow', 13)}</span>
+    <div class="cell action">${action}</div>
+    <div class="trail">${status}<span class="icbtn hc" title="Delete">${ic('trash')}</span></div>
+  </div>`;
+}
+
+function sidebar(st) {
+  return `<div class="side">
+    <div class="lights"><span></span><span></span><span></span></div>
+    <div class="sidehead">Configured</div>
+    <div class="navitem ${st.general ? '' : 'on'}">${ic('pad')}<span class="grow">Joy-Con (R)</span>${st.disconnected ? '' : '<span class="dot"></span>'}</div>
+    <div class="sidehead">Detected</div>
+    <div class="navitem" style="color:var(--text2)">${ic('pad')}<span class="grow">Joy-Con (L)</span><span class="mini-btn">Set Up</span></div>
+    <div class="foot"><div class="navitem ${st.general ? 'on' : ''}">${ic('gear')}<span class="grow">General</span></div></div>
+  </div>`;
+}
+
+function toolbar(st) {
+  if (st.general) return `<div class="toolbar"><div class="title"><div class="t1">General</div></div></div>`;
+  return `<div class="toolbar">
+    <div class="title"><div class="t1">Joy-Con (R)</div>
+      <div class="t2 ${st.disconnected ? '' : 'ok'}">${st.disconnected ? 'Not Connected' : 'Connected'}</div></div>
+    <span class="tbtn" title="Add Mapping (⌘N)">${ic('plus', 15)}</span>
+    <span class="tbtn" title="More">${ic('more', 15)}</span>
+  </div>`;
+}
+
+const banner = `<div class="banner">${ic('warn', 15)}<span class="grow">Telekin can't send input to macOS until it has Accessibility access.</span><span class="link">Grant Access…</span></div>`;
+
+const stickSection = (pct) => `<div class="sec">Stick</div>
+  <div class="group stick">
+    <div class="stickviz"><div id="dz" style="width:${pct}%;height:${pct}%"></div></div>
+    <label>Dead Zone<input id="dzr" type="range" min="0" max="100" step="1" value="${pct}"></label>
+    <span class="pct" id="dzp">${pct} %</span>
+  </div>`;
+
+function overlay(kind) {
+  const partial = kind === 'partial';
+  const chainline = partial
+    ? `${chip('ZR', 'live')}<span class="plus">+</span>${chip('SL', 'live')}<span class="plus">+</span><span class="chip q">?</span>`
+    : `${chip('ZR', 'live')}<span class="plus">+</span>${chip('B', 'live')}`;
+  return `<div class="dimmer"><div class="sheet" role="dialog" aria-label="Input recording">
+    <h3>Press the buttons on Joy-Con (R)</h3>
+    <div class="chainline">${chainline}</div>
+    <div class="bar"><div></div></div>
+    <div class="countline"><span>Release all buttons to finish</span><span>6 s</span></div>
+    ${partial ? '' : `<div class="warn">${ic('warn', 13)}<span>The free stick can't be a modifier, so it was left out.</span></div>`}
+    <div class="btns">${partial ? '<span class="pbtn">Set Manually</span>' : ''}<span class="pbtn">Cancel <span class="hint">esc</span></span></div>
+  </div></div>`;
+}
+
+function deviceBody(st, L) {
+  let h = st.permission ? banner : '';
+  if (st.empty) return h + `<div class="cuv">${ic('pad', 44)}<h2>No Mappings</h2><div>Press + and then the buttons on your controller.</div><span class="pbtn">Add Mapping</span></div>`;
+  L.forEach(layer => {
+    const title = layer.mods.length
+      ? layer.mods.map(m => `<span class="chip sm">${m}</span>`).join('<span class="plus">+</span>') + '&nbsp;held'
+      : 'No Modifier';
+    h += `<div class="sec">${title}</div><div class="group">${layer.rows.map(r => rowHTML(r, layer.mods, st)).join('')}</div>`;
+  });
+  return h + stickSection(30);
+}
+
+function generalBody() {
+  return `<div class="group form" style="margin-top:6px">
+    <div class="frow"><span>Open at Login</span><span class="sw"></span></div>
+    <div class="frow"><span>Accessibility</span><span class="okline">${ic('check', 14)}Granted</span></div>
+  </div>`;
+}
+
+function render(id) {
+  const st = STATES.find(s => s.id === id);
+  const L = st.mut(base());
+  document.getElementById('win').innerHTML = sidebar(st) +
+    `<div class="main">${toolbar(st)}<div class="body">${st.general ? generalBody() : deviceBody(st, L)}</div>${st.overlay ? overlay(st.overlay) : ''}</div>`;
+  document.getElementById('caption').innerHTML = st.caption;
+  document.querySelectorAll('#states button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.state === id)));
+  const r = document.getElementById('dzr');
+  if (r) r.addEventListener('input', () => {
+    document.getElementById('dz').style.width = document.getElementById('dz').style.height = r.value + '%';
+    document.getElementById('dzp').textContent = r.value + ' %';
+  });
+}
+
+document.getElementById('states').innerHTML = STATES.map(s => `<button data-state="${s.id}" aria-pressed="false">${s.label}</button>`).join('');
+document.getElementById('states').addEventListener('click', e => { const b = e.target.closest('button'); if (b) render(b.dataset.state); });
+document.getElementById('themes').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const t = b.dataset.themeSet;
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+  document.querySelectorAll('#themes button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+});
+render('populated');
+</script>
+</body>
+</html>

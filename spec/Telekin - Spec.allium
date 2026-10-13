@@ -31,6 +31,9 @@
 -- Delivery: built locally and installed into /Applications with one
 --   install command; signed with my Apple Development (Personal Team)
 --   certificate so the permission survives rebuilds.
+-- Forms: behaviour in this file (checked by allium check); the settings
+--   UI in "Telekin - UI.yaml" (YAML; its spec names must exist here);
+--   "Telekin - Mockup.html" shows the UI states, a visual reference only.
 -- Fixed: Purpose, Yardstick, Failure and Delivery above (a finished,
 --   signed .app is the baseline for a Mac app). Everything else is
 --   decided unless marked open; @guidance is open (Spec defaults).
@@ -663,7 +666,9 @@ surface DeviceSettings {
     @guarantee ActionKeyRecordingTakesAnyCombination
         -- Action key recording takes any KeyCombo, also combinations that
         -- macOS or other apps use themselves (⌘⇥, ⌥⇥), as far as macOS
-        -- allows. Esc ends it without a change, so Esc can't be recorded.
+        -- allows. Esc ends it without a change, so Esc can't be recorded,
+        -- but it can be chosen from the key menu, like any key the
+        -- recording can't take (F13–F20, combinations macOS intercepts).
         -- Example: pressing ⌥⇥ sets the action to ⌥⇥, and the window
         -- doesn't switch.
 

@@ -191,10 +191,21 @@ row:
       event: AssignAction
       suggestion: "a borderless menu with an SF Symbol as label"
     key_combo:
-      when: action.effect = key_combo
+      when: action.effect = key_combo and action.keys != null
       look: keycaps
-      click: states.action_key_recording
-      suggestion: "a plain button showing small keycap views"
+      menu: key_menu
+      event: AssignAction
+      suggestion: "the same menu-with-custom-label pattern as the chips, drawn as keycaps"
+    key_placeholder:
+      when: action.effect = key_combo and action.keys = null
+      look: dashed field
+      text: Choose Keys
+      menu: key_menu
+    hover_controls:
+      - id: record_keys
+        symbol: record.circle
+        opens: states.action_key_recording
+        when: action.effect = key_combo
     label:
       when: action.effect != key_combo
       look: effect name next to its symbol
@@ -238,7 +249,7 @@ menus:
     selection: single, checkmark on current
     suggestion: "same pattern as input_menu, items with SF Symbols"
     items:
-      - { label: Key Combination, symbol: keyboard }
+      - { label: Key Combination, symbol: keyboard, then: "states.action_key_recording when action.keys = null" }
       - { label: Mission Control, symbol: rectangle.3.group }
       - { label: Left Click, symbol: cursorarrow.click }
       - { label: Right Click, symbol: cursorarrow.click.2 }
@@ -249,6 +260,30 @@ menus:
           - { label: Move Mouse, symbol: arrow.up.and.down.and.arrow.left.and.right }
           - { label: Scroll, symbol: arrow.up.and.down }
     note: Incompatible effects stay selectable; the row then shows "invalid".
+  key_menu:
+    purpose: >
+      Mirror of input_menu for the action side. Also covers keys that can't be
+      recorded: Esc, F13–F20, combinations macOS intercepts first, and setting
+      keys without a keyboard at hand.
+    selection: one key with checkmark; modifiers as checkmarks, any number
+    suggestion: "toggles for the modifiers, an inline picker per key group, groups as submenus"
+    items:
+      - { label: "Record Keys…", opens: states.action_key_recording }
+      - separator
+      - section: Modifiers
+        items: [Command ⌘, Option ⌥, Control ⌃, Shift ⇧, fn]
+        behaviour: each click toggles one modifier and closes the menu (macOS menus close after a click)
+        when: action.keys != null       # a KeyCombo needs a key; without one the section is hidden
+      - separator
+      - section: Key
+        items:
+          - { label: Letters and Digits, submenu: [A–Z, 0–9] }
+          - { label: Punctuation, submenu: "keys of the current keyboard layout, named as macOS names them" }
+          - { label: Function Keys, submenu: [F1–F20] }
+          - { label: Special Keys, submenu: [Esc, Return, Tab, Space, Delete, Forward Delete] }
+          - { label: Navigation, submenu: [Up, Down, Left, Right, Home, End, Page Up, Page Down] }
+    choosing_a_key: keeps the current modifiers; event AssignAction
+    not_included: Media keys (volume, playback); they aren't keys in KeyCombo and would be their own effect.
   symbols_note: SF Symbol names are suggestions; check them in the SF Symbols app.
 
 input_recording_overlay:
@@ -286,11 +321,14 @@ input_recording_overlay:
 states:
   - id: idle
   - id: hover
-    shows: [row.chain.hover_controls, row.trailing.hover_controls]
+    shows: [row.chain.hover_controls, row.action.hover_controls, row.trailing.hover_controls]
   - id: input_recording
     view: input_recording_overlay
   - id: action_key_recording
-    enter: click on keycaps, or "Record Keys…"
+    enter:
+      - record button next to the keycaps (row.action.hover_controls)
+      - '"Record Keys…" in key_menu or the context menu'
+      - choosing Key Combination in effect_menu while action.keys = null
     look: keycaps become an accent field "Type Shortcut…"
     blocks: nothing
     exit:
@@ -332,6 +370,32 @@ keyboard:
   Space: SetMappingEnabled toggle (selected row)
   Esc: cancel input recording or action key recording
   suggestion: "keyboard shortcuts on the buttons, delete and key-press handlers on the list"
+
+previews:
+  description: >
+    One SwiftUI preview per entry, each in light and dark. Doubles as the
+    acceptance checklist; "Telekin - Mockup.html" shows the same states.
+  device_page:
+    - { id: populated, shows: "several layers, a tap_only row, rows with placeholders" }
+    - { id: row_statuses, shows: "one row each: ok, incomplete, invalid, duplicate, disabled, key_combo without keys" }
+    - { id: hover_and_selected, shows: "hover controls on both sides, on the hovered and the selected row" }
+    - { id: new_row, shows: "layers.follow_row: selected, highlighted, focus on Choose Action" }
+    - { id: action_key_recording, shows: "keycaps replaced by the recorder field" }
+    - { id: disconnected, shows: "Not Connected subtitle, record buttons disabled" }
+    - { id: no_permission, shows: "banner above the list" }
+    - { id: empty, shows: "empty_state" }
+  input_recording_overlay:
+    - { id: waiting, shows: "nothing pressed yet, countdown running" }
+    - { id: partial, shows: "two chips plus \"?\"" }
+    - { id: from_add, shows: "Set Manually next to Cancel" }
+    - { id: free_stick_warning, shows: "warning below the chain" }
+  window:
+    - { id: sidebar_mixed, shows: "configured and detected device types, General pinned at the bottom" }
+    - { id: general_granted, shows: "Open at Login, Accessibility granted" }
+    - { id: general_missing, shows: "Accessibility not granted, Grant Access button" }
+  by_hand:
+    note: Open menus can't be previewed; check them in the running app.
+    items: [input_menu, effect_menu, key_menu, context_menu]
 
 decisions:
   - id: DD-01
@@ -409,3 +473,13 @@ decisions:
   - id: DD-14
     topic: Not now
     items: [free-text note per mapping, drag and drop between layers, inspector, undo]
+  - id: DD-15
+    topic: Choosing action keys without recording
+    chosen: Symmetric to the input side; keycaps open key_menu, recording via a hover button and a menu item
+    reason: >
+      Some keys can't be recorded (Esc, F13–F20, combinations macOS
+      intercepts), and the app is meant to work without reaching for the
+      keyboard.
+    rejected:
+      - { option: "Click records, a chevron opens the menu", reason: "Two click targets side by side; differs from the input side" }
+      - { option: Special keys only inside the recorder, reason: "Hidden; only found while already recording" }
