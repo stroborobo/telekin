@@ -72,7 +72,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 - [x] Task 9: Add mapping and the input recording sheet
 - [x] Task 10: follow_row: select, scroll, highlight, focus
 - [x] Task 11: Keyboard shortcuts, context menu, Remove Device
-- [ ] Task 11b: Previews for the states in UI.yaml
+- [x] Task 11b: Previews for the states in UI.yaml
 
 ### Checkpoint B
 - From the real Joy-Con: build the yardstick layout in the new window (+ records, rows land in their layers, edit chains and keys, dead zone)

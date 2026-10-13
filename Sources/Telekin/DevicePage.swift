@@ -8,6 +8,13 @@ struct DeviceDetail: View {
     @State private var keyRecordingRow: UUID?
     @State private var confirmingRemoval = false
 
+    init(known: KnownDeviceType, store: Store, selection: UUID? = nil, keyRecordingRow: UUID? = nil) {
+        self.known = known
+        self.store = store
+        _selection = State(initialValue: selection)
+        _keyRecordingRow = State(initialValue: keyRecordingRow)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if !store.state.permissionGranted { PermissionBanner().padding([.horizontal, .top]) }

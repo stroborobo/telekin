@@ -12,6 +12,11 @@ struct SettingsView: View {
     @ObservedObject var store: Store
     @State private var selection: SidebarItem?
 
+    init(store: Store, initialSelection: SidebarItem? = nil) {
+        self.store = store
+        _selection = State(initialValue: initialSelection)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if let error = store.storageError {

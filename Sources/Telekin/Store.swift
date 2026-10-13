@@ -32,6 +32,12 @@ final class Store: ObservableObject {
         if let error = loaded.error { log(error) }
     }
 
+    /// For previews: a fixed state, saved nowhere useful.
+    init(previewing state: AppState) {
+        file = SettingsFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("telekin-preview.json"))
+        self.state = state
+    }
+
     func send(_ event: Event) {
         let (next, outputs) = reduce(state, event, now: Date())
         if case .startInputRecording = event, let started = next.recording {
