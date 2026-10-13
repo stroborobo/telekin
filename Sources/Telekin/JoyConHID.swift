@@ -22,6 +22,10 @@ final class JoyConHID {
         var stick = StickVector.zero
         var packetCounter: UInt8 = 0
         var lastModeRequest = Date.distantPast
+        /// Last press, release or stick move beyond the dead zone.
+        var lastActivity = Date()
+        /// Back in simple mode so macOS can see it idle (see IdlePolicy).
+        var asleep = false
         var calibration: StickCalibration?
         var calibrationRequests = 0
         var lastCalibrationRequest = Date.distantPast
@@ -34,6 +38,7 @@ final class JoyConHID {
         deinit { buffer.deallocate() }
     }
 
+    private var idleTimer: Timer?
     private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
     private var devices: [IOHIDDevice: Device] = [:]
     private let deadZone: (DeviceType) -> Int
@@ -58,6 +63,18 @@ final class JoyConHID {
         IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
         let result = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
         log("HID open: \(result == kIOReturnSuccess ? "ok" : String(format: "error 0x%08x", result))")
+        idleTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.sleepIdleDevices() }
+    }
+
+    /// Idle Joy-Cons go back to simple mode: they report only on change, so
+    /// macOS counts the idle time and disconnects them as it would without Telekin.
+    private func sleepIdleDevices() {
+        let now = Date()
+        for device in devices.values where IdlePolicy.standard.shouldSleep(
+            lastActivity: device.lastActivity, now: now, holdingInput: !device.pressed.isEmpty, asleep: device.asleep) {
+            device.asleep = true
+            send([0x03, 0x3F], to: device, what: "idle: simple mode")
+        }
     }
 
     private func matched(_ handle: IOHIDDevice) {
@@ -104,13 +121,23 @@ final class JoyConHID {
         guard let sample = device.layout.decode(report, deadZonePercent: deadZone(type), previous: device.pressed,
                                                 calibration: device.calibration ?? .nominal) else {
             // Simple mode 0x3F (or anything else): ask for full mode again, at most once a second.
-            if report.first == 0x3F, Date().timeIntervalSince(device.lastModeRequest) > 1 { requestFullMode(device) }
+            // A Joy-Con that went to sleep reports only on input, so this is its wake-up.
+            if report.first == 0x3F, device.asleep || Date().timeIntervalSince(device.lastModeRequest) > 1 {
+                if device.asleep { log("wake: full mode for \(type.name)") }
+                device.asleep = false
+                device.lastActivity = Date()
+                requestFullMode(device)
+            }
             return
         }
         // Subcommands can get lost; retry the calibration read a few times.
         if device.calibration == nil, device.calibrationRequests < 10,
            Date().timeIntervalSince(device.lastCalibrationRequest) > 0.5 {
             requestCalibration(device)
+        }
+        if sample.pressed != device.pressed || sample.stick != .zero {
+            device.lastActivity = Date()
+            device.asleep = false
         }
         // Release before press, so a stick moving from up to left never holds both.
         for input in device.layout.inputs where device.pressed.contains(input) && !sample.pressed.contains(input) {

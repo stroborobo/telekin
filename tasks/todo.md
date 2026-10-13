@@ -41,7 +41,7 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 **Scope:** M
 **Open:** if the session tap cannot see ⌘⇥, try `cghidEventTap`; if that fails too, ask back.
 
-### Task 4: Idle Joy-Con sleeps
+### Task 4: Idle Joy-Con sleeps ✅ (idle experiment with Bo open)
 **Description:** Pure `IdlePolicy` in the core (last activity, now, constant `idleToSimpleMode` = 2 min → should go to simple mode). The HID shell tracks activity per device (press/release, stick beyond the dead zone), sends `0x03 0x3F` when the policy says so, and sends `0x03 0x30` again on the first simple-mode report (existing path, without its 1 s throttle swallowing the wake). Running actions end when it goes idle (nothing is held then anyway).
 **Acceptance criteria:**
 - [ ] Policy tests: activity resets, idle after the limit, stick drift inside the dead zone is not activity

@@ -53,7 +53,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 
 ### Phase 2: Risky foundations (hardware, macOS behaviour)
 - [x] Task 3 (needs Bo: record ⌥⇥ and ⌘⇥ in the installed app): Action key recording takes any combination (`fn`, event tap)
-- [ ] Task 4: Idle Joy-Con sleeps (simple mode after idle)
+- [x] Task 4 (needs Bo: 15 min idle experiment): Idle Joy-Con sleeps (simple mode after idle)
 
 ### Checkpoint A
 - `make test` green, `make app` builds
