@@ -1,6 +1,6 @@
 # Implementation Plan: Telekin, spec update
 
-Built from spec snapshot `apps/telekin/spec/` (vault commit `048aec2`, Autoforge `0973bd9`).
+Built from spec snapshot `apps/telekin/spec/` (vault commit `1b6857c`, Autoforge `4aa4cef`; first planned against `048aec2`, the later snapshot adds the key menu, previews and the mockup).
 The previous plan (snapshot `58e89fb`) is finished and lives in git history; this one covers only what the new snapshot changes on top of the working app.
 
 ## Overview
@@ -13,6 +13,8 @@ The core app (Joy-Con reading, triggering, output, storage, permission) stays. W
 | `Mapping.tap_only` (derived) | New computed property in the core, shown as a "tap" badge |
 | `KeyModifier` gains `fn`; KeyCombo = modifier set + one key | Add `fn`; keep `keyCode` + `label` as the representation (see decisions) |
 | `ActionKeyRecordingTakesAnyCombination` (⌘⇥, ⌥⇥, Esc cancels) | Recorder uses an active event tap instead of local key events |
+| Key menu (DD-15): keycaps open a menu with modifiers and key groups; Esc, F13–F20 and intercepted combinations are chosen there; recording moves to a hover button | `KeyRecorder` becomes an accent field shown only while recording; new key catalogue and menu |
+| `previews` in UI.yaml | One `#Preview` per listed state, light and dark, as acceptance checklist |
 | Idle Joy-Con must sleep like without Telekin | Fall back from full mode to simple mode after idle |
 | `UI.yaml` replaces the DeviceSettings guidance; new GeneralSettings surface | Rebuild of `SettingsView.swift`: layers, chips, overlay sheet, follow_row, keyboard, General page |
 | Decided content moved from @guidance into comments | Re-checked against the code: Home LED off, permission prompt, stick directions, Mission Control directly are already built; nothing to change |
@@ -27,6 +29,8 @@ Open points (decide here, go into the README under *Entscheidungen*):
 - **KeyCombo representation.** The spec says `key: String` "as macOS names it". The code keeps the virtual key code (needed to send the event) and the display label. Stored files stay valid, `fn` is an additive enum value, so `settings.json` stays at version 1.
 - **Idle sleep.** After a Joy-Con had no input for `idle_to_simple_mode` (2 min, a code constant, not a setting; the spec says the setting comes later), Telekin sends `0x03 0x3F`. In simple mode the Joy-Con reports only on change, so macOS sees it idle and disconnects it after its own ~15 min. The first report in simple mode makes Telekin switch back to full mode (the existing 0x3F handling); that first press itself is lost. Activity = a button press/release or a stick beyond the dead zone.
   `TODO(perf)`-style ceiling: the lost first press is accepted; decoding simple-mode buttons would avoid it.
+- **Key menu.** The fixed groups (Function Keys F1–F20, Special Keys incl. Esc, Navigation) are a catalogue in `TelekinCore` (key codes and names). Letters, Digits and Punctuation depend on the keyboard layout: the shell asks `UCKeyTranslate` which character each physical key code types and sorts them into the groups. Choosing a key keeps the modifiers; modifiers toggle and the menu closes. Media keys are out.
+- **Recorder as a field.** The keycaps are a menu; while recording, an accent field "Type Shortcut…" replaces them (`KeyRecording` tap, local-event fallback without the grant). State: which row records keys, held by the device page so the context menu and the effect menu can start it too.
 - **Layers are pure.** Section grouping and ordering (`modifier count ascending, canonical input order`, rows by canonical input order, rows without input last) is a function in `TelekinCore`, tested; the view only draws it.
 - **SwiftUI layout as in `UI.yaml` suggestions:** `NavigationSplitView`, unified toolbar, `List` with selection and one `Section` per layer, `ScrollViewReader` for follow_row, `.sheet` for the recording overlay, `ContentUnavailableView` for the empty state. The file is split into small views (sidebar, general page, device page, row, overlay) instead of one 350-line file.
 - **Permission banner replaces the dismissible prompt.** `AppStarts` still opens Settings with the prompt; the yellow banner on the device page (and the Accessibility line on General) is that prompt, shown for as long as the grant is missing. It does not block anything.
@@ -63,10 +67,12 @@ Details, acceptance criteria and verification per task in `todo.md`.
 - [x] Task 5: Window shell: split view, sidebar, General page, permission banner
 - [ ] Task 6: Device page: layers, rows, status, tap badge, empty state
 - [ ] Task 7: Edit in the row: chip menus, effect menu, keycaps recorder
+- [ ] Task 7b: Key menu (DD-15) and recorder field
 - [ ] Task 8: Stick section with dead zone slider and preview
 - [ ] Task 9: Add mapping and the input recording sheet
 - [ ] Task 10: follow_row: select, scroll, highlight, focus
 - [ ] Task 11: Keyboard shortcuts, context menu, Remove Device
+- [ ] Task 11b: Previews for the states in UI.yaml
 
 ### Checkpoint B
 - From the real Joy-Con: build the yardstick layout in the new window (+ records, rows land in their layers, edit chains and keys, dead zone)
@@ -90,9 +96,8 @@ Details, acceptance criteria and verification per task in `todo.md`.
 
 ## Decisions the spec order settles (go into the `kind: result` file)
 
-- Esc as an action cannot be recorded (decided by the spec); asked back whether a dedicated effect should come.
 - `ActionTapped` on continuous actions still does nothing (carried over).
 
 ## Open questions
 
-- Esc as an action: sent to the vault inbox (`2026-10-13 1757 Autoforge telekin Esc als Aktion`). Does not block.
+None. The Esc question (inbox file `2026-10-13 1757 Autoforge telekin Esc als Aktion`) is answered by snapshot `1b6857c`: Esc is chosen from the key menu.

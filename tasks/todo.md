@@ -1,4 +1,4 @@
-# Telekin: tasks (spec update 048aec2)
+# Telekin: tasks (spec update 048aec2, extended for 1b6857c)
 
 Commands (all inside `apps/telekin/`): `make test`, `make app`, `make install`, `make run` (log in `build/app.log`).
 The previous task list (snapshot 58e89fb) is finished; see git history.
@@ -94,6 +94,18 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 **Files:** `InputMenu.swift`, `EffectMenu.swift`, `MappingRowView.swift`, `KeyRecorder.swift`
 **Scope:** M
 
+### Task 7b: Key menu and recorder field
+**Description:** Per DD-15. The keycaps (or the "Choose Keys" dashed placeholder) are a menu: "Record Keys…", Modifiers (⌘ ⌥ ⌃ ⇧ fn as checkmarks, each click toggles and closes; only shown once a key is set), Key groups as submenus (Letters and Digits, Punctuation of the current layout, Function Keys F1–F20, Special Keys incl. Esc, Return, Tab, Space, Delete, Forward Delete, Navigation). Choosing a key keeps the modifiers. Recording moves to a hover button next to the keycaps and the menu item; choosing "Key Combination" in the effect menu with no keys starts it. While recording, an accent field "Type Shortcut…" replaces the keycaps (Task 3's tap, Esc or a click elsewhere cancels). Core: key catalogue and `KeyCombo` helpers (toggle a modifier, set a key). Shell: layout-aware names for letters, digits and punctuation.
+**Acceptance criteria:**
+- [ ] Core tests: toggling a modifier, choosing a key keeps modifiers, catalogue has F1–F20, Esc, the navigation keys with the right key codes, labels via `KeyCombo.make`
+- [ ] Choosing Esc sets the action to ⎋; choosing F13 sets F13; modifiers section hidden without a key
+- [ ] Effect menu: Key Combination with no keys starts recording; with keys it keeps them
+- [ ] Letter and punctuation keys send the physical key the layout names (checked on Bo's layout)
+**Verification:** `make test`; `make app`, manual with Bo.
+**Dependencies:** 3, 7
+**Files:** `KeyCatalogue.swift` (core), `KeyCombo.swift`, `KeyRecorder.swift`, `KeyMenu.swift`, `MappingRowView.swift`, `Tests/TelekinCoreTests/KeyCatalogueTests.swift`
+**Scope:** M
+
 ### Task 8: Stick section
 **Description:** Under the layers: "Stick" section with the dead zone slider 0…100 (step 1, label "<n> %", disabled when not configured) and the circle preview (inner disc scaling with the slider, no live position).
 **Acceptance criteria:**
@@ -138,6 +150,16 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 **Files:** `DevicePage.swift`, `LayerList.swift`, `MappingRowView.swift`
 **Scope:** S
 
+### Task 11b: Previews
+**Description:** One `#Preview` per state in UI.yaml `previews` (device page: populated, row_statuses, hover_and_selected, new_row, action_key_recording, disconnected, no_permission, empty; overlay: waiting, partial, from_add, free_stick_warning; window: sidebar_mixed, general_granted, general_missing), each in light and dark. Views take plain values so previews need no store.
+**Acceptance criteria:**
+- [ ] Every listed id has a preview; `swift build` compiles them
+- [ ] Open menus are checked by hand with Bo (input, effect, key, context menu)
+**Verification:** `make app`; look at the previews in Xcode.
+**Dependencies:** 5–11
+**Files:** `Previews.swift`, views as needed
+**Scope:** M
+
 ### Checkpoint B
 - [ ] `make test` green, `make install` works
 - [ ] 👉 Bo builds the yardstick layout in the new window from the real Joy-Con and uses it
@@ -146,7 +168,7 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 ## Phase 4: Finish
 
 ### Task 12: README and result
-**Description:** README: vault path and spec commit `048aec2`, status, new *Entscheidungen* (key recorder tap, fn flag, KeyCombo representation, idle sleep, banner), open points (Esc). One `kind: result` file in the vault: what works, what's open, where it lives, the decisions the spec order settled.
+**Description:** README: vault path and spec commit `048aec2`, status, new *Entscheidungen* (key recorder tap, fn flag, KeyCombo representation, idle sleep, banner), open points. One `kind: result` file in the vault: what works, what's open, where it lives, the decisions the spec order settled.
 **Acceptance criteria:**
 - [ ] README matches the code; no old vault path
 - [ ] Result file in `000 Inbox/` with the AGENTS.md frontmatter
