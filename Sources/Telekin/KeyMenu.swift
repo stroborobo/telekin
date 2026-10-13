@@ -66,8 +66,9 @@ struct Keycaps: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
                     .frame(minWidth: 22)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(.quaternary))
+                    .background(RoundedRectangle(cornerRadius: 5).fill(Color(nsColor: .controlBackgroundColor)))
                     .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.secondary.opacity(0.4), lineWidth: 0.5))
+                    .shadow(color: .secondary.opacity(0.3), radius: 0, y: 1)
             }
         }
         .accessibilityElement(children: .ignore)

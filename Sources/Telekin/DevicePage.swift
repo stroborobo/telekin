@@ -28,7 +28,6 @@ struct DeviceDetail: View {
             } else {
                 LayerList(known: known, store: store, selection: $selection, keyRecordingRow: $keyRecordingRow)
             }
-            Divider()
             StickSection(deadZonePercent: known.deadZonePercent, enabled: known.configured) {
                 store.send(.setDeadZone(known.deviceType, $0))
             }

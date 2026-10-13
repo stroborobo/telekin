@@ -7,19 +7,32 @@ struct Chip: View {
     let text: String
     var dimmed = false
     var dashed = false
+    /// An accent outline, for what the controller just reported.
+    var live = false
     var symbol: String?
 
     var body: some View {
-        HStack(spacing: 3) {
-            if let symbol { Image(systemName: symbol) }
-            Text(text)
+        HStack(spacing: 4) {
+            if let name = symbol ?? Self.symbol(for: text) { Image(systemName: name).font(.caption) }
+            if !text.isEmpty { Text(text) }
         }
-        .font(.callout)
+        .font(.callout.weight(.medium))
         .foregroundStyle(dimmed || dashed ? Color.secondary : Color.primary)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 2)
-        .background(Capsule().strokeBorder(.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 0.5, dash: dashed ? [3] : [])))
+        .padding(.horizontal, text.isEmpty ? 6 : 9)
+        .frame(height: 22)
+        .background(Capsule().fill(dimmed || dashed ? Color.clear : Color.primary.opacity(0.06)))
+        .overlay(Capsule().strokeBorder(live ? Color.accentColor : Color.secondary.opacity(dashed ? 0.6 : 0.35),
+                                        style: StrokeStyle(lineWidth: live ? 1 : 0.5, dash: dashed ? [3] : [])))
         .contentShape(Capsule())
+    }
+
+    /// The stick inputs carry a small symbol, like in the mockup.
+    private static func symbol(for name: String) -> String? {
+        switch name {
+        case "Stick": "arrow.up.and.down.and.arrow.left.and.right"
+        case "Stick press": "circle.circle"
+        default: nil
+        }
     }
 }
 
@@ -36,7 +49,7 @@ struct LayerTitle: View {
             Text("No Modifier")
         } else {
             HStack(spacing: 4) {
-                ForEach(layer.modifiers, id: \.self) { Chip(text: $0.name, dimmed: true) }
+                ForEach(layer.modifiers, id: \.self) { Chip(text: $0.name) }
                 Text("held")
             }
         }

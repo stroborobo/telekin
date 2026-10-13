@@ -15,40 +15,51 @@ struct InputRecordingSheet: View {
     let setManually: () -> Void
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "gamecontroller").font(.largeTitle).foregroundStyle(.secondary)
-            Text("Press the buttons on \(deviceName)").font(.headline)
+        VStack(spacing: 0) {
+            Text("Press the buttons on \(deviceName)").font(.headline).padding(.bottom, 14)
             HStack(spacing: 6) {
                 ForEach(Array(chain.enumerated()), id: \.offset) { index, input in
                     if index > 0 { Text("+").foregroundStyle(.tertiary) }
-                    Chip(text: input.name, dimmed: index < chain.count - 1)
-                        .transition(.scale.combined(with: .opacity))
+                    Chip(text: input.name, live: true).transition(.scale.combined(with: .opacity))
                 }
                 if !chain.isEmpty { Text("+").foregroundStyle(.tertiary) }
                 Chip(text: "?", dashed: true)
             }
             .animation(.snappy, value: chain)
-            .frame(minHeight: 28)
-            Text("Hold the modifiers, press the input last, then release everything.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            if dropsFreeStick {
-                Label("The free stick can't be a modifier, so it was left out.", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-            }
+            .frame(minHeight: 34)
+            .padding(.bottom, 14)
             TimelineView(.animation) { context in
                 let left = max(0, timeout - context.date.timeIntervalSince(startedAt))
-                ProgressView(value: left, total: timeout)
-                    .accessibilityLabel("Time left")
-                    .accessibilityValue("\(Int(left.rounded(.up))) seconds")
+                VStack(spacing: 5) {
+                    ProgressView(value: left, total: timeout)
+                        .accessibilityLabel("Time left")
+                        .accessibilityValue("\(Int(left.rounded(.up))) seconds")
+                    HStack {
+                        Text("Release all buttons to finish")
+                        Spacer()
+                        Text("\(Int(left.rounded(.up))) s").monospacedDigit()
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                }
             }
-            .frame(width: 260)
+            .padding(.bottom, 14)
+            if dropsFreeStick {
+                Label("The free stick can't be a modifier, so it was left out.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .symbolRenderingMode(.multicolor)
+                    .padding(.bottom, 14)
+            }
             HStack {
-                Button("Cancel", action: cancel)
+                Spacer()
                 if canSetManually { Button("Set Manually", action: setManually) }
+                Button(action: cancel) {
+                    HStack(spacing: 4) { Text("Cancel"); Text("esc").foregroundStyle(.tertiary) }
+                }
             }
         }
-        .padding(24)
-        .frame(minWidth: 380)
+        .padding(.init(top: 20, leading: 20, bottom: 16, trailing: 20))
+        .frame(width: 400)
     }
 }

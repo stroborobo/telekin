@@ -52,6 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         RunLoop.main.add(permissionTimer, forMode: .common)
     }
 
+    /// Opening the app again (Finder, `open`) shows Settings; there is no Dock icon to click.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showSettings()
+        return true
+    }
+
     /// Releases every held key and mouse button before the app exits, so
     /// nothing stays pressed in macOS.
     func applicationWillTerminate(_ notification: Notification) {

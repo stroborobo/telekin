@@ -7,8 +7,7 @@ struct MappingRowView: View {
     let row: Mapping
     let known: KnownDeviceType
     let isSelected: Bool
-    /// Fixed column width of the chain, the same in every row so columns line up.
-    var chainWidth: CGFloat = 380
+    var columns = RowColumns()
     /// The row whose action keys are being recorded (at most one).
     @Binding var keyRecordingRow: UUID?
     @ObservedObject var store: Store
@@ -17,7 +16,6 @@ struct MappingRowView: View {
     @FocusState private var actionFocused: Bool
 
     private var showControls: Bool { hovering || isSelected }
-    static let actionWidth: CGFloat = 270
 
     /// Hover controls keep their space and only fade in, so nothing shifts.
     private func hoverOnly<V: View>(@ViewBuilder _ content: () -> V) -> some View {
@@ -25,19 +23,23 @@ struct MappingRowView: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: RowColumns.spacing) {
             Toggle("Enabled", isOn: Binding(get: { row.enabled }, set: { store.send(.setMappingEnabled(row.id, $0)) }))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
-            chain.frame(width: chainWidth, alignment: .leading)
-            Image(systemName: "arrow.right").foregroundStyle(.tertiary).frame(width: 16)
-            action.frame(width: Self.actionWidth, alignment: .leading)
-            Spacer(minLength: 0)
-            trailing.frame(width: 60, alignment: .trailing)
+                .frame(width: RowColumns.switchWidth, alignment: .leading)
+            chain.frame(width: columns.chain, alignment: .leading)
+                .opacity(row.enabled ? 1 : 0.45)
+            Image(systemName: "arrow.right").foregroundStyle(.tertiary).frame(width: RowColumns.arrowWidth)
+            action.frame(width: columns.action, alignment: .leading)
+                .opacity(row.enabled ? 1 : 0.45)
+            trailing.frame(width: RowColumns.trailingWidth, alignment: .trailing)
         }
-        .padding(.vertical, 3)
-        .background(Color.accentColor.opacity(highlighted ? 0.25 : 0), in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, RowColumns.padding)
+        .padding(.vertical, 6)
+        .frame(minHeight: 36)
+        .background(rowBackground)
         .onHover { hovering = $0 }
         .onChange(of: store.follow) { _, follow in
             guard let follow, follow.rowID == row.id else { return }
@@ -48,6 +50,12 @@ struct MappingRowView: View {
             }
             if follow.focusAction, row.action == nil { actionFocused = true }
         }
+    }
+
+    private var rowBackground: Color {
+        if highlighted { return Color.accentColor.opacity(0.35) }
+        if isSelected { return Color.accentColor.opacity(0.13) }
+        return hovering ? Color.primary.opacity(0.05) : .clear
     }
 
     // MARK: chain
