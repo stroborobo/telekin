@@ -7,6 +7,8 @@ struct MappingRowView: View {
     let row: Mapping
     let known: KnownDeviceType
     let isSelected: Bool
+    /// The row whose action keys are being recorded (at most one).
+    @Binding var keyRecordingRow: UUID?
     @ObservedObject var store: Store
     @State private var hovering = false
 
@@ -113,13 +115,7 @@ struct MappingRowView: View {
                     Image(systemName: effectSymbol(effect))
                 }
                 .chipMenu(indicator: true)
-                if effect == .keyCombo {
-                    KeyRecorder(combo: row.action?.keys) { combo in
-                        store.send(.assignAction(row.id, Action(effect: .keyCombo, keys: combo)))
-                    }
-                } else {
-                    Text(effectLabel(effect))
-                }
+                if effect == .keyCombo { keys } else { Text(effectLabel(effect)) }
             } else {
                 Menu {
                     EffectMenuItems(current: nil, choose: assign)
@@ -131,8 +127,44 @@ struct MappingRowView: View {
         }
     }
 
+    /// Keycaps (a menu), the "Choose Keys" placeholder, or the recorder field.
+    @ViewBuilder
+    private var keys: some View {
+        if keyRecordingRow == row.id {
+            KeyRecorderField(
+                onRecord: { combo in
+                    keyRecordingRow = nil
+                    store.send(.assignAction(row.id, Action(effect: .keyCombo, keys: combo)))
+                },
+                onCancel: { keyRecordingRow = nil })
+        } else {
+            let combo = row.action?.keys
+            Menu {
+                KeyMenuItems(combo: combo, record: { keyRecordingRow = row.id }) { chosen in
+                    store.send(.assignAction(row.id, Action(effect: .keyCombo, keys: chosen)))
+                }
+            } label: {
+                if let combo { Keycaps(combo: combo) } else { Chip(text: "Choose Keys", dashed: true) }
+            }
+            .chipMenu()
+            if combo != nil, showControls {
+                Button {
+                    keyRecordingRow = row.id
+                } label: {
+                    Image(systemName: "record.circle")
+                }
+                .buttonStyle(.borderless)
+                .help("Record keys: press the combination")
+                .accessibilityLabel("Record keys")
+            }
+        }
+    }
+
     private func assign(_ effect: Effect) {
-        store.send(.assignAction(row.id, Action(effect: effect, keys: effect == .keyCombo ? row.action?.keys : nil)))
+        let keys = effect == .keyCombo ? row.action?.keys : nil
+        store.send(.assignAction(row.id, Action(effect: effect, keys: keys)))
+        // Key Combination without keys: go straight to recording them.
+        if effect == .keyCombo, keys == nil { keyRecordingRow = row.id }
     }
 
     // MARK: trailing

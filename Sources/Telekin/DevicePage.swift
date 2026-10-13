@@ -5,6 +5,7 @@ struct DeviceDetail: View {
     let known: KnownDeviceType
     @ObservedObject var store: Store
     @State private var selection: UUID?
+    @State private var keyRecordingRow: UUID?
     @State private var confirmingRemoval = false
 
     var body: some View {
@@ -19,7 +20,7 @@ struct DeviceDetail: View {
                     Button("Add Mapping", action: add)
                 }
             } else {
-                LayerList(known: known, store: store, selection: $selection)
+                LayerList(known: known, store: store, selection: $selection, keyRecordingRow: $keyRecordingRow)
             }
             if known.configured { stick }
         }

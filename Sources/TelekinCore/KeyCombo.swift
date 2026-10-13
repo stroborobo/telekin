@@ -4,9 +4,31 @@ extension KeyCombo {
     public static func make(keyCode: Int, modifiers: Set<KeyModifier>, characters: String) -> KeyCombo {
         // macOS sets the fn flag on these keys itself; it only means fn on the rest.
         let modifiers = impliesFn(keyCode) ? modifiers.subtracting([.function]) : modifiers
-        let prefix = KeyModifier.allCases.filter(modifiers.contains).map(\.symbol).joined()
         let name = keyNames[keyCode] ?? (characters.isEmpty ? "Key \(keyCode)" : characters.uppercased())
-        return KeyCombo(keyCode: keyCode, modifiers: modifiers, label: prefix + name)
+        return KeyCombo(keyCode: keyCode, modifiers: modifiers, name: name)
+    }
+
+    /// A key chosen from the key menu, with the given modifiers.
+    public init(choosing key: Key, modifiers: Set<KeyModifier>) {
+        self.init(keyCode: key.keyCode, modifiers: modifiers, name: key.name)
+    }
+
+    private init(keyCode: Int, modifiers: Set<KeyModifier>, name: String) {
+        let prefix = KeyModifier.allCases.filter(modifiers.contains).map(\.symbol).joined()
+        self.init(keyCode: keyCode, modifiers: modifiers, label: prefix + (Self.keyNames[keyCode] ?? name))
+    }
+
+    /// The key part of the label: what the caps show after the modifiers.
+    var keyName: String { String(label.dropFirst(KeyModifier.allCases.filter(modifiers.contains).map(\.symbol).joined().count)) }
+
+    /// The same key with another key chosen; the modifiers stay.
+    public func choosing(_ key: Key) -> KeyCombo { KeyCombo(choosing: key, modifiers: modifiers) }
+
+    /// The same key with one modifier switched on or off.
+    public func toggling(_ modifier: KeyModifier) -> KeyCombo {
+        var next = modifiers
+        if next.contains(modifier) { next.remove(modifier) } else { next.insert(modifier) }
+        return KeyCombo(keyCode: keyCode, modifiers: next, name: keyName)
     }
 
     /// Arrow, navigation and function keys (HIToolbox Events.h).
@@ -30,12 +52,12 @@ extension KeyCombo {
     /// One keycap per modifier (macOS menu order), then the key.
     public var caps: [String] {
         let modifierCaps = KeyModifier.allCases.filter(modifiers.contains).map(\.symbol)
-        return modifierCaps + [String(label.dropFirst(modifierCaps.joined().count))]
+        return modifierCaps + [keyName]
     }
 }
 
 extension KeyModifier {
-    var symbol: String {
+    public var symbol: String {
         switch self {
         case .function: "fn"
         case .control: "⌃"
