@@ -12,7 +12,7 @@ Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 Works with the right Joy-Con, tested by Bo on 2026-10-11: key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, chain detection, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.
 
 Open:
-- Left Joy-Con: built from the reverse engineering notes, not yet tested with a real one.
+- Left Joy-Con: works (Bo, 2026-10-13: connect, calibration, the mirrored mappings); not every button tested one by one.
 
 ## Commands
 

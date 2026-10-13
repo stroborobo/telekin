@@ -141,7 +141,7 @@ Commands (all inside `apps/telekin/`): `make test` (swift test), `make app` (bui
 **Files:** `Sources/Telekin/SettingsView.swift`, `Sources/Telekin/main.swift`, `Sources/TelekinCore/Reducer.swift`
 **Scope:** S
 
-### Task 12: Left Joy-Con, README, result ✅ except the left Joy-Con test (Bo doesn't have it at hand)
+### Task 12: Left Joy-Con, README, result ✅ (left Joy-Con tried by Bo on 2026-10-13)
 **Description:** Verify (L) product ID and bit table with Bo's left Joy-Con, fix the table if needed; README (goal, status, Entscheidungen, spec commit, install); `kind: result` file to the vault.
 **Acceptance criteria:**
 - [ ] 👉 Bo: the left Joy-Con appears as its own type, all buttons and directions log correctly
