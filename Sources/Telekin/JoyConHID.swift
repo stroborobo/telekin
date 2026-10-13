@@ -26,6 +26,8 @@ final class JoyConHID {
         var lastActivity = Date()
         /// Back in simple mode so macOS can see it idle (see IdlePolicy).
         var asleep = false
+        /// First byte of the last report: 0x30 full mode, 0x3F simple mode.
+        var lastReportID: UInt8?
         var calibration: StickCalibration?
         var calibrationRequests = 0
         var lastCalibrationRequest = Date.distantPast
@@ -114,6 +116,11 @@ final class JoyConHID {
     private func received(_ report: [UInt8], from handle: IOHIDDevice) {
         guard let device = devices[handle] else { return }
         let type = device.layout.deviceType
+        // 0x21 is the reply to a subcommand; only the input modes matter here.
+        if let id = report.first, id == 0x30 || id == 0x3F, id != device.lastReportID {
+            device.lastReportID = id
+            log(String(format: "report mode of %@ is now 0x%02X", type.name, id))
+        }
         if device.calibration == nil, let calibration = StickCalibration.parse(spiReply: report, side: device.layout.side) {
             device.calibration = calibration
             log("stick calibration for \(type.name): \(calibration)")
