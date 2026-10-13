@@ -23,10 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         })
         store.perform = { [weak self] action in
             log("output: \(action)")
-            if case let .openSettings(prompt) = action {
-                self?.store.permissionPromptVisible = prompt
-                self?.showSettings()
-            }
+            // The permission explanation is the banner in Settings, shown while the grant is missing.
+            if case .openSettings = action { self?.showSettings() }
             output.perform(action)
         }
         hid = JoyConHID(deadZone: { [store] type in
@@ -74,7 +72,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settingsWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(store: store)))
             window.title = "Telekin Settings"
-            window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
+            window.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
+            window.toolbarStyle = .unified
             window.setContentSize(NSSize(width: 1000, height: 520))
             window.isReleasedWhenClosed = false
             window.center()

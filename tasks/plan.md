@@ -60,7 +60,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 - 👉 Bo: record ⌥⇥ and ⌘⇥ as an action key, window must not switch; leave a Joy-Con idle 15+ minutes and see it disconnect
 
 ### Phase 3: Settings window per UI.yaml
-- [ ] Task 5: Window shell: split view, sidebar, General page, permission banner
+- [x] Task 5: Window shell: split view, sidebar, General page, permission banner
 - [ ] Task 6: Device page: layers, rows, status, tap badge, empty state
 - [ ] Task 7: Edit in the row: chip menus, effect menu, keycaps recorder
 - [ ] Task 8: Stick section with dead zone slider and preview

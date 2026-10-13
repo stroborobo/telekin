@@ -60,7 +60,7 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 
 ## Phase 3: Settings window per UI.yaml
 
-### Task 5: Window shell, sidebar, General, banner
+### Task 5: Window shell, sidebar, General, banner ✅ (not yet seen on screen)
 **Description:** Split `SettingsView.swift` into views. Unified window (title in the toolbar bar, translucent sidebar), sidebar sections Configured (with connected dot) and Detected (secondary, "Set Up" button), General pinned at the bottom; initial selection first configured → first detected → General. General page: Open at Login switch (`SMAppService`), Accessibility line (Granted / Not Granted + Grant Access…). Permission banner (yellow, full width) on the device page replaces the dismissible prompt. The device page stays the old list for now.
 **Acceptance criteria:**
 - [ ] Selection rule as in the spec; "Set Up" configures a detected type (AddMapping) and selects it
