@@ -52,7 +52,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 - [x] Task 2: `tap_only` and layer grouping in the core
 
 ### Phase 2: Risky foundations (hardware, macOS behaviour)
-- [ ] Task 3: Action key recording takes any combination (`fn`, event tap)
+- [x] Task 3 (needs Bo: record ⌥⇥ and ⌘⇥ in the installed app): Action key recording takes any combination (`fn`, event tap)
 - [ ] Task 4: Idle Joy-Con sleeps (simple mode after idle)
 
 ### Checkpoint A

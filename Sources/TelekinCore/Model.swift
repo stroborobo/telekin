@@ -18,7 +18,8 @@ public struct KeyCombo: Hashable, Codable, Sendable {
     }
 }
 
-public enum KeyModifier: String, Codable, CaseIterable, Sendable { case control, option, shift, command }
+/// In macOS menu order (fn first); `allCases` is that order.
+public enum KeyModifier: String, Codable, CaseIterable, Sendable { case function = "fn", control, option, shift, command }
 
 public struct Action: Hashable, Codable, Sendable {
     public var effect: Effect

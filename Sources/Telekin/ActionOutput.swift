@@ -72,6 +72,7 @@ final class ActionOutput {
 
     static func flags(_ modifiers: Set<KeyModifier>) -> CGEventFlags {
         var flags: CGEventFlags = []
+        if modifiers.contains(.function) { flags.insert(.maskSecondaryFn) }
         if modifiers.contains(.control) { flags.insert(.maskControl) }
         if modifiers.contains(.option) { flags.insert(.maskAlternate) }
         if modifiers.contains(.shift) { flags.insert(.maskShift) }

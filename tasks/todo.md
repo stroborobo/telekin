@@ -28,7 +28,7 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 
 ## Phase 2: Risky foundations
 
-### Task 3: Action key recording takes any combination
+### Task 3: Action key recording takes any combination ✅ (manual check with Bo open)
 **Description:** `fn` added to `KeyModifier` (symbol "fn", CGEvent flag `maskSecondaryFn`, dropped for arrows/nav/function keys). The recorder becomes a small controller `KeyRecording` (start, stop, callback) that installs an active `CGEventTap` while recording, swallows key events and flag changes, records the first non-modifier key with its modifiers, cancels on Esc or a click elsewhere. Without the grant it falls back to local events and says so. The existing `RecorderView` hosts it for now; Task 7 reuses the controller for the keycaps.
 **Acceptance criteria:**
 - [ ] Core: `KeyCombo.make` with `fn`; old `settings.json` (no `fn`) still loads (test with the shape of the real file)

@@ -2,9 +2,16 @@ extension KeyCombo {
     /// A recorded key press: the key code, the modifier keys held, and the
     /// characters the key types without modifiers (for the label).
     public static func make(keyCode: Int, modifiers: Set<KeyModifier>, characters: String) -> KeyCombo {
+        // macOS sets the fn flag on these keys itself; it only means fn on the rest.
+        let modifiers = impliesFn(keyCode) ? modifiers.subtracting([.function]) : modifiers
         let prefix = KeyModifier.allCases.filter(modifiers.contains).map(\.symbol).joined()
         let name = keyNames[keyCode] ?? (characters.isEmpty ? "Key \(keyCode)" : characters.uppercased())
         return KeyCombo(keyCode: keyCode, modifiers: modifiers, label: prefix + name)
+    }
+
+    /// Arrow, navigation and function keys (HIToolbox Events.h).
+    static func impliesFn(_ keyCode: Int) -> Bool {
+        keyNames.keys.contains(keyCode) && ![36, 48, 49, 51, 53, 76].contains(keyCode)
     }
 
     /// Keys whose characters don't name them, by virtual key code (HIToolbox
@@ -20,9 +27,9 @@ extension KeyCombo {
 }
 
 extension KeyModifier {
-    /// In macOS menu order: ⌃⌥⇧⌘ (the order of `allCases`).
     var symbol: String {
         switch self {
+        case .function: "fn"
         case .control: "⌃"
         case .option: "⌥"
         case .shift: "⇧"
