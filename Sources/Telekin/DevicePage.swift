@@ -22,7 +22,10 @@ struct DeviceDetail: View {
             } else {
                 LayerList(known: known, store: store, selection: $selection, keyRecordingRow: $keyRecordingRow)
             }
-            if known.configured { stick }
+            Divider()
+            StickSection(deadZonePercent: known.deadZonePercent, enabled: known.configured) {
+                store.send(.setDeadZone(known.deviceType, $0))
+            }
         }
         .navigationTitle(known.deviceType.name)
         .navigationSubtitle(known.connected ? "Connected" : "Not Connected")
@@ -50,21 +53,5 @@ struct DeviceDetail: View {
 
     private func add() {
         store.send(.addMapping(known.deviceType, id: UUID()))
-    }
-
-    /// Replaced by the Stick section in a later step.
-    private var stick: some View {
-        HStack {
-            Text("Stick dead zone")
-            Slider(value: Binding(
-                get: { Double(known.deadZonePercent) },
-                set: { store.send(.setDeadZone(known.deviceType, Int($0.rounded()))) }
-            ), in: 0...100)
-            .frame(maxWidth: 240)
-            .accessibilityValue("\(known.deadZonePercent) percent")
-            Text("\(known.deadZonePercent) %").monospacedDigit().frame(width: 44, alignment: .trailing)
-        }
-        .padding()
-        .help("How far the stick must move before it counts as pressed. Raise it if the stick drifts.")
     }
 }

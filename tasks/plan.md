@@ -68,7 +68,7 @@ Details, acceptance criteria and verification per task in `todo.md`.
 - [x] Task 6: Device page: layers, rows, status, tap badge, empty state
 - [x] Task 7: Edit in the row: chip menus, effect menu, keycaps recorder
 - [x] Task 7b: Key menu (DD-15) and recorder field
-- [ ] Task 8: Stick section with dead zone slider and preview
+- [x] Task 8: Stick section with dead zone slider and preview
 - [ ] Task 9: Add mapping and the input recording sheet
 - [ ] Task 10: follow_row: select, scroll, highlight, focus
 - [ ] Task 11: Keyboard shortcuts, context menu, Remove Device
