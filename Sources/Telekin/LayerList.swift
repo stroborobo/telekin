@@ -14,15 +14,17 @@ struct RowColumns {
     static let padding: CGFloat = 10
 }
 
+private let pagePadding: CGFloat = 18
+
 /// The mappings of a device type, one card per modifier set.
-struct LayerList: View {
+struct LayerList<Footer: View>: View {
     let known: KnownDeviceType
     @ObservedObject var store: Store
     @Binding var selection: UUID?
     @Binding var keyRecordingRow: UUID?
     @FocusState private var focused: Bool
-
-    private static let pagePadding: CGFloat = 18
+    /// Below the last card, scrolling with the layers.
+    @ViewBuilder let footer: Footer
 
     var body: some View {
         GeometryReader { geometry in
@@ -37,8 +39,9 @@ struct LayerList: View {
                                 .padding(.init(top: 16, leading: 6, bottom: 6, trailing: 0))
                             card(layer, columns)
                         }
+                        footer
                     }
-                    .padding(.horizontal, Self.pagePadding)
+                    .padding(.horizontal, pagePadding)
                     .padding(.bottom, 14)
                 }
                 .onChange(of: store.follow) { _, follow in
@@ -97,7 +100,7 @@ struct LayerList: View {
     /// less than the longest chain (plus room for the hover controls) needs.
     private func columns(for width: CGFloat) -> RowColumns {
         let fixed = RowColumns.switchWidth + RowColumns.arrowWidth + RowColumns.trailingWidth
-            + 4 * RowColumns.spacing + 2 * RowColumns.padding + 2 * Self.pagePadding
+            + 4 * RowColumns.spacing + 2 * RowColumns.padding + 2 * pagePadding
         let free = max(0, width - fixed)
         var columns = RowColumns()
         columns.chain = max(minimumChainWidth, free / 2.15)

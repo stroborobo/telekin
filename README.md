@@ -26,6 +26,8 @@ make install   # copy into /Applications and start it
 make stop      # quit the running app
 ```
 
+Debug builds only (`swift build`, then `.build/out/Products/Debug/Telekin --snapshot <dir>`): writes a PNG per preview state, light and dark, and quits. The app draws its own windows, so no Screen Recording permission is needed. The code sits in `#if DEBUG`; `make app` and `make install` build release and leave it out.
+
 Signing needs Bo's Apple Development certificate (Personal Team in Xcode) and Apple's WWDR G3 intermediate in the keychain, see `experiments/joycon-f12`.
 
 ## Entscheidungen

@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 import TelekinCore
 
@@ -5,7 +6,7 @@ import TelekinCore
 // Open menus can't be previewed; check input, effect, key and context menus in
 // the running app.
 
-private enum Sample {
+enum Sample {
     static let r = DeviceType(name: "Joy-Con (R)")
     static let l = DeviceType(name: "Joy-Con (L)")
 
@@ -35,7 +36,7 @@ private enum Sample {
     static let populated = device([
         dictation,
         row([.button("ZR")], .button("A"), key(36, "↩")),
-        row([.button("ZR")], .stick(.up), Action(effect: .scroll, keys: nil)),
+        row([.button("ZR")], .freeStick, Action(effect: .scroll, keys: nil)),
         row([], .freeStick, Action(effect: .mouseMove, keys: nil)),
         row([], .button("B"), Action(effect: .leftClick, keys: nil)),
         row([], .button("X"), nil),
@@ -63,7 +64,7 @@ private func both<Content: View>(width: CGFloat = 900, height: CGFloat = 520, @V
     .frame(width: width * 2, height: height)
 }
 
-private func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil, keyRecordingRow: UUID? = nil) -> some View {
+func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil, keyRecordingRow: UUID? = nil) -> some View {
     let store = Store(previewing: Sample.state(known, granted: granted))
     return NavigationStack {
         DeviceDetail(known: known, store: store, selection: selection, keyRecordingRow: keyRecordingRow)
@@ -87,7 +88,7 @@ private func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUI
 #Preview("device: no permission") { both { page(Sample.populated, granted: false) } }
 #Preview("device: empty") { both { page(Sample.device([])) } }
 
-private func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false) -> some View {
+func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false) -> some View {
     InputRecordingSheet(deviceName: "Joy-Con (R)", chain: chain, startedAt: Date(), timeout: 10,
                         dropsFreeStick: dropsFreeStick, canSetManually: fromAdd, cancel: {}, setManually: {})
 }
@@ -99,7 +100,7 @@ private func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool
     both(width: 420, height: 320) { sheet([.button("A")], dropsFreeStick: true) }
 }
 
-private func window(_ state: AppState, selecting item: SidebarItem? = nil) -> some View {
+func window(_ state: AppState, selecting item: SidebarItem? = nil) -> some View {
     SettingsView(store: Store(previewing: state), initialSelection: item).frame(width: 940, height: 520)
 }
 
@@ -114,3 +115,4 @@ private func window(_ state: AppState, selecting item: SidebarItem? = nil) -> so
 #Preview("window: general missing") {
     both(width: 940) { window(Sample.state(Sample.populated, granted: false), selecting: .general) }
 }
+#endif

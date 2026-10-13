@@ -20,10 +20,15 @@ struct Chip: View {
         .foregroundStyle(dimmed || dashed ? Color.secondary : Color.primary)
         .padding(.horizontal, text.isEmpty ? 6 : 9)
         .frame(height: 22)
-        .background(Capsule().fill(dimmed || dashed ? Color.clear : Color.primary.opacity(0.06)))
-        .overlay(Capsule().strokeBorder(live ? Color.accentColor : Color.secondary.opacity(dashed ? 0.6 : 0.35),
-                                        style: StrokeStyle(lineWidth: live ? 1 : 0.5, dash: dashed ? [3] : [])))
-        .contentShape(Capsule())
+        .background {
+            let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+            ZStack {
+                shape.fill(dimmed || dashed ? Color.clear : Color.primary.opacity(0.06))
+                shape.inset(by: 0.5).stroke(live ? Color.accentColor : Color.secondary.opacity(dashed ? 0.6 : 0.35),
+                                            style: StrokeStyle(lineWidth: live ? 1 : 0.5, dash: dashed ? [3] : []))
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
 
     /// The stick inputs carry a small symbol, like in the mockup.

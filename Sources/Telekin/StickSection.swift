@@ -34,7 +34,6 @@ struct StickSection: View {
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator, lineWidth: 0.5))
             .help("How far the stick must move before it counts as pressed. Raise it if the stick drifts.")
         }
-        .padding(.horizontal, 18)
         .padding(.vertical, 12)
     }
 }

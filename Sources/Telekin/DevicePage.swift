@@ -26,14 +26,19 @@ struct DeviceDetail: View {
                     Button("Add Mapping", action: add)
                 }
             } else {
-                LayerList(known: known, store: store, selection: $selection, keyRecordingRow: $keyRecordingRow)
-            }
-            StickSection(deadZonePercent: known.deadZonePercent, enabled: known.configured) {
-                store.send(.setDeadZone(known.deviceType, $0))
+                LayerList(known: known, store: store, selection: $selection, keyRecordingRow: $keyRecordingRow) {
+                    stick
+                }
             }
         }
         .navigationTitle(known.deviceType.name)
         .navigationSubtitle(known.connected ? "Connected" : "Not Connected")
+    }
+
+    private var stick: some View {
+        StickSection(deadZonePercent: known.deadZonePercent, enabled: known.configured) {
+            store.send(.setDeadZone(known.deviceType, $0))
+        }
     }
 
     private func add() { store.addMapping(to: known) }

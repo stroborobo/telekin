@@ -14,6 +14,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .appendingPathComponent("Telekin/settings.json")))
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if let directory = Snapshots.directory(in: CommandLine.arguments) {
+            Task { @MainActor in await Snapshots.run(into: directory) }
+            return
+        }
+        #endif
         menu = StatusMenu(onSettings: { [weak self] in self?.showSettings() },
                           onQuit: { NSApp.terminate(nil) })
         let output = ActionOutput(stick: { [weak self] id in

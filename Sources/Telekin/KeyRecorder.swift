@@ -48,8 +48,6 @@ final class RecorderField: NSControl {
         NSLayoutConstraint.activate([
             label.centerXAnchor.constraint(equalTo: centerXAnchor),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            widthAnchor.constraint(greaterThanOrEqualToConstant: 130),
-            heightAnchor.constraint(equalToConstant: 24),
         ])
         setAccessibilityRole(.button)
         setAccessibilityLabel("Type a shortcut. Escape cancels.")
@@ -58,6 +56,8 @@ final class RecorderField: NSControl {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override var acceptsFirstResponder: Bool { true }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: 170, height: 24) }
 
     func begin() {
         window?.makeFirstResponder(self)

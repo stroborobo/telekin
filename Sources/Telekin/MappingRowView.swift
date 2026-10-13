@@ -141,9 +141,13 @@ struct MappingRowView: View {
                 Menu {
                     EffectMenuItems(current: effect, choose: assign)
                 } label: {
-                    Image(systemName: effectSymbol(effect))
+                    HStack(spacing: 2) {
+                        Image(systemName: effectSymbol(effect))
+                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+                    }
+                    .foregroundStyle(.secondary)
                 }
-                .chipMenu(indicator: true)
+                .chipMenu()
                 if effect == .keyCombo { keys } else { Text(effectLabel(effect)) }
             } else {
                 Menu {
@@ -169,6 +173,7 @@ struct MappingRowView: View {
                     store.send(.assignAction(row.id, Action(effect: .keyCombo, keys: combo)))
                 },
                 onCancel: { keyRecordingRow = nil })
+            .fixedSize()
         } else {
             let combo = row.action?.keys
             Menu {
@@ -234,9 +239,11 @@ struct MappingRowView: View {
 }
 
 extension View {
-    /// A borderless menu that looks like its label (a chip or a symbol).
+    /// A menu that looks like its label (a chip, keycaps or a symbol): a plain
+    /// button style keeps custom label views, which the borderless menu style flattens.
     func chipMenu(indicator: Bool = false) -> some View {
-        menuStyle(.borderlessButton)
+        menuStyle(.button)
+            .buttonStyle(.plain)
             .menuIndicator(indicator ? .visible : .hidden)
             .fixedSize()
     }
