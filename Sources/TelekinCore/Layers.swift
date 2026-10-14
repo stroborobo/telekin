@@ -24,7 +24,7 @@ extension KnownDeviceType {
     public func chainDescription(_ row: Mapping) -> String {
         let order = canonicalOrder
         let modifiers = row.modifiers.sorted { (order[$0] ?? Int.max) < (order[$1] ?? Int.max) }
-        let names = modifiers.map(\.name) + [row.input?.name ?? "No Input"]
+        let names = modifiers.map(\.displayName) + [row.input?.displayName ?? "No Input"]
         return names.count == 1 && row.input == nil ? "No Input" : names.joined(separator: " + ")
     }
 

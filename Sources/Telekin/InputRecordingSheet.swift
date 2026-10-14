@@ -20,7 +20,7 @@ struct InputRecordingSheet: View {
             HStack(spacing: 6) {
                 ForEach(Array(chain.enumerated()), id: \.offset) { index, input in
                     if index > 0 { Text("+").foregroundStyle(.tertiary) }
-                    Chip(text: input.name, live: true).transition(.scale.combined(with: .opacity))
+                    Chip(text: input.displayName, live: true).transition(.scale.combined(with: .opacity))
                 }
                 if !chain.isEmpty { Text("+").foregroundStyle(.tertiary) }
                 Chip(text: "?", dashed: true)

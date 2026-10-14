@@ -24,6 +24,7 @@ enum Snapshots {
         var left = KnownDeviceType(deviceType: Sample.l, deadZonePercent: 15)
         left.connectedCount = 1
         let fresh = Sample.row([], nil, nil)
+        let draftRow = Sample.row([], .button("A"), Action(effect: .keyCombo, keys: nil))
         let page = CGSize(width: 900, height: 560)
         let sheetSize = CGSize(width: 400, height: 260)
         return [
@@ -31,6 +32,8 @@ enum Snapshots {
                  view: AnyView(window(Sample.state(populated, others: [left])))),
             Case(name: "window-general", size: CGSize(width: 1000, height: 600),
                  view: AnyView(window(Sample.state(populated), selecting: .general))),
+            Case(name: "device-key-draft", size: page, view: AnyView(Telekin.page(
+                Sample.device(populated.mappings + [draftRow]), selection: draftRow.id, keyDrafts: [draftRow.id: [.command]]))),
             Case(name: "device-statuses", size: page, view: AnyView(Telekin.page(Sample.statuses))),
             Case(name: "device-selected", size: page,
                  view: AnyView(Telekin.page(populated, selection: populated.mappings[1].id))),

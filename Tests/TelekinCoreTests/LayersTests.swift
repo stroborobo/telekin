@@ -81,3 +81,10 @@ private func known(_ rows: [Mapping]) -> KnownDeviceType {
     #expect(combo.caps == ["⇧", "⌘", "]"])
     #expect(KeyCombo(modifiers: [], key: "F12").caps == ["F12"])
 }
+
+@Test func theStickClickIsLabelledInTitleCaseButKeepsItsStoredName() {
+    #expect(Input.button("Stick press").displayName == "Stick Press")
+    #expect(Input.button("Stick press").name == "Stick press")
+    #expect(Input.button("ZR").displayName == "ZR")
+    #expect(known([mapping([.button("ZR")], .button("Stick press"), key("F1"))]).chainDescription(mapping([.button("ZR")], .button("Stick press"), nil)) == "ZR + Stick Press")
+}

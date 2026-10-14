@@ -22,6 +22,7 @@ struct LayerList<Footer: View>: View {
     @ObservedObject var store: Store
     @Binding var selection: UUID?
     @Binding var keyRecordingRow: UUID?
+    @Binding var keyDrafts: [UUID: Set<KeyModifier>]
     @FocusState private var focused: Bool
     /// Below the last card, scrolling with the layers.
     @ViewBuilder let footer: Footer
@@ -70,7 +71,7 @@ struct LayerList<Footer: View>: View {
             ForEach(Array(layer.rows.enumerated()), id: \.element.id) { index, row in
                 if index > 0 { Divider() }
                 MappingRowView(row: row, known: known, isSelected: selection == row.id, columns: columns,
-                               keyRecordingRow: $keyRecordingRow, store: store)
+                               keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store)
                     .id(row.id)
                     .contentShape(Rectangle())
                     .onTapGesture {
@@ -111,8 +112,8 @@ struct LayerList<Footer: View>: View {
     private var minimumChainWidth: CGFloat {
         var longest: CGFloat = 0
         for row in known.mappings {
-            var width = Self.chipWidth(row.input?.name ?? "Choose Input")
-            for modifier in row.modifiers { width += Self.chipWidth(modifier.name) + 16 }
+            var width = Self.chipWidth(row.input?.displayName ?? "Choose Input")
+            for modifier in row.modifiers { width += Self.chipWidth(modifier.displayName) + 16 }
             if known.tapOnly(row) { width += 30 }
             longest = max(longest, width)
         }

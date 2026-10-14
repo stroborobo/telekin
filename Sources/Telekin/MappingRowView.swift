@@ -10,6 +10,8 @@ struct MappingRowView: View {
     var columns = RowColumns()
     /// The row whose action keys are being recorded (at most one).
     @Binding var keyRecordingRow: UUID?
+    /// Modifiers chosen before a key (key_draft): an editing state of the row, never stored.
+    @Binding var keyDrafts: [UUID: Set<KeyModifier>]
     @ObservedObject var store: Store
     @State private var hovering = false
     @State private var highlighted = false
@@ -70,7 +72,7 @@ struct MappingRowView: View {
                     Divider()
                     Button("Remove") { setChain(modifiers: row.modifiers.subtracting([modifier]), input: row.input) }
                 } label: {
-                    Chip(text: modifier.name, dimmed: true)
+                    Chip(text: modifier.displayName, dimmed: true)
                 }
                 .chipMenu()
                 Text("+").foregroundStyle(.tertiary)
@@ -81,14 +83,14 @@ struct MappingRowView: View {
                     setChain(modifiers: row.modifiers.subtracting([choice]), input: choice)
                 }
             } label: {
-                Chip(text: row.input?.name ?? "Choose Input", dashed: row.input == nil)
+                Chip(text: row.input?.displayName ?? "Choose Input", dashed: row.input == nil)
             }
             .chipMenu()
             if known.tapOnly(row), let input = row.input {
                 Text("tap")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .help("\(input.name) is a modifier in \(chainsUsing(input)). "
+                    .help("\(input.displayName) is a modifier in \(chainsUsing(input)). "
                           + "Only a short press triggers this; holding and dragging don't work.")
             }
             controls
@@ -163,40 +165,97 @@ struct MappingRowView: View {
         }
     }
 
-    /// Keycaps (a menu), the "Choose Keys" placeholder, or the recorder field.
+    /// The keycaps, each its own menu; the "Choose Keys" placeholder or the draft
+    /// with a dashed "Choose Key" keycap while there is no key; or the recorder field.
     @ViewBuilder
     private var keys: some View {
         if keyRecordingRow == row.id {
             KeyRecorderField(
                 onRecord: { combo in
                     keyRecordingRow = nil
-                    store.send(.assignAction(row.id, Action(effect: .keyCombo, keys: combo)))
+                    assignKeys(combo)
                 },
                 onCancel: { keyRecordingRow = nil })
             .fixedSize()
         } else {
             let combo = row.action?.keys
-            Menu {
-                KeyMenuItems(combo: combo, record: { keyRecordingRow = row.id }) { chosen in
-                    store.send(.assignAction(row.id, Action(effect: .keyCombo, keys: chosen)))
-                }
-            } label: {
-                if let combo { Keycaps(combo: combo) } else { Chip(text: "Choose Keys", dashed: true) }
-            }
-            .chipMenu()
-            if combo != nil {
-                hoverOnly {
-                    Button {
-                        keyRecordingRow = row.id
-                    } label: {
-                        Image(systemName: "record.circle")
+            let draft = keyDrafts[row.id] ?? []
+            HStack(spacing: 3) {
+                if let combo {
+                    ForEach(KeyModifier.allCases.filter(combo.modifiers.contains), id: \.self) { modifier in
+                        Menu {
+                            ModifierMenuItems(current: modifier, taken: combo.modifiers, choose: { chosen in
+                                var next = combo.modifiers
+                                next.remove(modifier)
+                                next.insert(chosen)
+                                assignKeys(KeyCombo(modifiers: next, key: combo.key))
+                            }, remove: { assignKeys(combo.toggling(modifier)) })
+                        } label: { Keycap(text: modifier.symbol) }
+                        .chipMenu()
                     }
-                    .buttonStyle(.borderless)
-                    .help("Record keys: press the combination")
-                    .accessibilityLabel("Record keys")
+                    Menu {
+                        KeyMenuItems(combo: combo, record: { keyRecordingRow = row.id }) { assignKeys(combo.choosing($0)) }
+                    } label: { Keycap(text: combo.keyCap) }
+                    .chipMenu()
+                } else if draft.isEmpty {
+                    Menu {
+                        KeyMenuItems(combo: nil, record: { keyRecordingRow = row.id }) {
+                            assignKeys(KeyCombo(modifiers: [], key: $0))
+                        }
+                    } label: { Chip(text: "Choose Keys", dashed: true) }
+                    .chipMenu()
+                } else {
+                    ForEach(KeyModifier.allCases.filter(draft.contains), id: \.self) { modifier in
+                        Menu {
+                            ModifierMenuItems(current: modifier, taken: draft, choose: { chosen in
+                                var next = draft
+                                next.remove(modifier)
+                                next.insert(chosen)
+                                keyDrafts[row.id] = next
+                            }, remove: { keyDrafts[row.id] = draft.subtracting([modifier]) })
+                        } label: { Keycap(text: modifier.symbol) }
+                        .chipMenu()
+                    }
+                    Menu {
+                        KeyMenuItems(combo: nil, record: { keyRecordingRow = row.id }) {
+                            assignKeys(KeyCombo(modifiers: draft, key: $0))
+                        }
+                    } label: { Keycap(text: "Choose Key", dashed: true) }
+                    .chipMenu()
+                }
+                hoverOnly {
+                    HStack(spacing: 3) {
+                        Menu {
+                            ModifierMenuItems(current: nil, taken: combo?.modifiers ?? draft, choose: { chosen in
+                                if let combo {
+                                    assignKeys(combo.toggling(chosen))
+                                } else {
+                                    keyDrafts[row.id] = draft.union([chosen])
+                                }
+                            }, remove: nil)
+                        } label: { Keycap(text: "+", dashed: true) }
+                        .chipMenu()
+                        .help("Add a modifier")
+                        if combo != nil {
+                            Button {
+                                keyRecordingRow = row.id
+                            } label: {
+                                Image(systemName: "record.circle")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Record keys: press the combination")
+                            .accessibilityLabel("Record keys")
+                        }
+                    }
                 }
             }
         }
+    }
+
+    /// Sets the combination; the draft is complete then.
+    private func assignKeys(_ combo: KeyCombo) {
+        keyDrafts[row.id] = nil
+        store.send(.assignAction(row.id, Action(effect: .keyCombo, keys: combo)))
     }
 
     private func assign(_ effect: Effect) {
@@ -224,7 +283,7 @@ struct MappingRowView: View {
             switch known.status(of: row) {
             case .invalid:
                 Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
-                    .help("\(row.input?.name ?? "Input") and \(row.action.map { effectLabel($0.effect) } ?? "action") don't fit together.")
+                    .help("\(row.input?.displayName ?? "Input") and \(row.action.map { effectLabel($0.effect) } ?? "action") don't fit together.")
                     .accessibilityLabel("Invalid")
             case .duplicate:
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)

@@ -6,12 +6,15 @@ struct DeviceDetail: View {
     @ObservedObject var store: Store
     @State private var selection: UUID?
     @State private var keyRecordingRow: UUID?
+    @State private var keyDrafts: [UUID: Set<KeyModifier>]
 
-    init(known: KnownDeviceType, store: Store, selection: UUID? = nil, keyRecordingRow: UUID? = nil) {
+    init(known: KnownDeviceType, store: Store, selection: UUID? = nil, keyRecordingRow: UUID? = nil,
+         keyDrafts: [UUID: Set<KeyModifier>] = [:]) {
         self.known = known
         self.store = store
         _selection = State(initialValue: selection)
         _keyRecordingRow = State(initialValue: keyRecordingRow)
+        _keyDrafts = State(initialValue: keyDrafts)
     }
 
     var body: some View {
@@ -26,19 +29,27 @@ struct DeviceDetail: View {
                     Button("Add Mapping", action: add)
                 }
             } else {
-                LayerList(known: known, store: store, selection: $selection, keyRecordingRow: $keyRecordingRow) {
+                LayerList(known: known, store: store, selection: $selection, keyRecordingRow: $keyRecordingRow,
+                          keyDrafts: $keyDrafts) {
                     stick
                 }
             }
         }
         .navigationTitle(known.deviceType.name)
-        .navigationSubtitle(known.connected ? "Connected" : "Not Connected")
+        .navigationSubtitle(subtitle)
     }
 
     private var stick: some View {
-        StickSection(deadZonePercent: known.deadZonePercent, enabled: known.configured) {
-            store.send(.setDeadZone(known.deviceType, $0))
-        }
+        ControllerSettings(known: known,
+                           setStickMode: { store.send(.setStickMode(known.deviceType, $0)) },
+                           setDeadZone: { store.send(.setDeadZone(known.deviceType, $0)) })
+    }
+
+    /// Connected with the green dot of the sidebar, or Not Connected.
+    private var subtitle: Text {
+        known.connected
+            ? Text(Image(systemName: "circle.fill")).foregroundColor(.green) + Text(" Connected")
+            : Text("Not Connected")
     }
 
     private func add() { store.addMapping(to: known) }

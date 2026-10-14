@@ -1,0 +1,74 @@
+import SwiftUI
+import TelekinCore
+
+/// The settings of the controller itself, not of its mappings: the stick mode
+/// and the dead zone. A self-contained block that only reads and writes the
+/// device type's own settings, so it can move to its own page later without
+/// anything else depending on where it sits (DD-17).
+struct ControllerSettings: View {
+    let known: KnownDeviceType
+    let setStickMode: (StickMode) -> Void
+    let setDeadZone: (Int) -> Void
+
+    private var precise: Bool { known.stickMode == .precise }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Stick").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 6)
+            VStack(alignment: .leading, spacing: 14) {
+                modeRow
+                Divider()
+                deadZoneRow
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator, lineWidth: 0.5))
+        }
+        .padding(.vertical, 12)
+    }
+
+    private var modeRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Stick Mode")
+                Spacer()
+                Picker("Stick Mode", selection: Binding(get: { known.stickMode }, set: setStickMode)) {
+                    Text("Precise").tag(StickMode.precise)
+                    Text("Simple").tag(StickMode.simple)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 180)
+                .disabled(!known.configured)
+            }
+            Text(precise
+                 ? "Analog stick with dead zone; speed follows how far you push."
+                 : "8 directions, fixed speed; lets the controller sleep when unused.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var deadZoneRow: some View {
+        HStack(spacing: 16) {
+            ZStack {
+                Circle().strokeBorder(.secondary.opacity(0.5), lineWidth: 1)
+                Circle().fill(.secondary.opacity(0.3)).scaleEffect(Double(known.deadZonePercent) / 100)
+            }
+            .frame(width: 46, height: 46)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Dead Zone")
+                Slider(value: Binding(get: { Double(known.deadZonePercent) }, set: { setDeadZone(Int($0.rounded())) }),
+                       in: 0...100, step: 1)
+                    .accessibilityLabel("Dead zone")
+                    .accessibilityValue("\(known.deadZonePercent) percent")
+            }
+            Text("\(known.deadZonePercent) %").monospacedDigit().frame(minWidth: 40, alignment: .trailing)
+        }
+        .disabled(!known.configured || !precise)
+        .opacity(precise ? 1 : 0.5)
+        .help("How far the stick must move before it counts as pressed. Raise it if the stick drifts. Only in precise stick mode.")
+    }
+}

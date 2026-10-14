@@ -35,7 +35,7 @@ struct Chip: View {
     private static func symbol(for name: String) -> String? {
         switch name {
         case "Stick": "arrow.up.and.down.and.arrow.left.and.right"
-        case "Stick press": "circle.circle"
+        case "Stick Press": "circle.circle"
         default: nil
         }
     }
@@ -54,7 +54,7 @@ struct LayerTitle: View {
             Text("No Modifier")
         } else {
             HStack(spacing: 4) {
-                ForEach(layer.modifiers, id: \.self) { Chip(text: $0.name) }
+                ForEach(layer.modifiers, id: \.self) { Chip(text: $0.displayName) }
                 Text("held")
             }
         }

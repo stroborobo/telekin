@@ -30,6 +30,10 @@ public struct Input: Hashable, Codable, Sendable {
     public let name: String
     public let stick: StickPart
 
+    /// The name as chips and menus show it (Title Case). The stored `name` stays
+    /// as it is: mappings on disk identify inputs by it.
+    public var displayName: String { name == "Stick press" ? "Stick Press" : name }
+
     public var kind: Kind { stick == .free ? .continuous : .trigger }
 
     public static func button(_ name: String) -> Input { Input(name: name, stick: .none) }

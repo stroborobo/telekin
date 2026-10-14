@@ -64,10 +64,12 @@ private func both<Content: View>(width: CGFloat = 900, height: CGFloat = 520, @V
     .frame(width: width * 2, height: height)
 }
 
-func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil, keyRecordingRow: UUID? = nil) -> some View {
+func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil, keyRecordingRow: UUID? = nil,
+          keyDrafts: [UUID: Set<KeyModifier>] = [:]) -> some View {
     let store = Store(previewing: Sample.state(known, granted: granted))
     return NavigationStack {
-        DeviceDetail(known: known, store: store, selection: selection, keyRecordingRow: keyRecordingRow)
+        DeviceDetail(known: known, store: store, selection: selection, keyRecordingRow: keyRecordingRow,
+                     keyDrafts: keyDrafts)
     }
 }
 
@@ -83,6 +85,11 @@ func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil
 }
 #Preview("device: action key recording") {
     both { page(Sample.populated, keyRecordingRow: Sample.dictation.id) }
+}
+#Preview("device: key draft") {
+    let row = Sample.row([], .button("A"), Action(effect: .keyCombo, keys: nil))
+    let known = Sample.device(Sample.populated.mappings + [row])
+    return both { page(known, selection: row.id, keyDrafts: [row.id: [.command]]) }
 }
 #Preview("device: disconnected") { both { page(Sample.device(Sample.populated.mappings, connected: false)) } }
 #Preview("device: no permission") { both { page(Sample.populated, granted: false) } }
@@ -111,6 +118,15 @@ func window(_ state: AppState, selecting item: SidebarItem? = nil) -> some View 
 }
 #Preview("window: general granted") {
     both(width: 940) { window(Sample.state(Sample.populated), selecting: .general) }
+}
+#Preview("window: page switch") {
+    // The same window chrome on a device page and on General (P7).
+    both(width: 940) {
+        VStack(spacing: 0) {
+            window(Sample.state(Sample.populated))
+            window(Sample.state(Sample.populated), selecting: .general)
+        }
+    }
 }
 #Preview("window: general missing") {
     both(width: 940) { window(Sample.state(Sample.populated, granted: false), selecting: .general) }

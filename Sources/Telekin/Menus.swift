@@ -37,7 +37,7 @@ struct InputMenuItems: View {
         }
         Section("Buttons") {
             ForEach(inputs.filter { $0.stick == .none && $0 != stickPress && offered($0) }, id: \.self) { input in
-                choiceButton(input.name, selected: input == current) { choose(input) }
+                choiceButton(input.displayName, selected: input == current) { choose(input) }
             }
         }
         Section("Stick") {
