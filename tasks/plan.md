@@ -149,7 +149,7 @@ So stored key codes break across layouts (the reason for the spec change), and "
 ## Task list (round 3)
 
 - [x] Task 13: Stick mode in the core and storage (`StickMode`, `SetStickMode`, `full_mode_linger`)
-- [ ] Task 14: Simple-mode report decoder (buttons and hat, right measured, left unverified)
+- [x] Task 14: Simple-mode report decoder (buttons and hat, right measured, left unverified)
 - [ ] Task 15: Simple stick in the reducer and output (8 directions, fixed speed)
 - [ ] Task 16: Mode manager in the HID shell (linger, wake-up presses, stick ignored until full mode, Home LED, stick mode simple)
 - [ ] Task 17: KeyCombo by character in the core (type, v1 → v2 migration, layout resolver)
