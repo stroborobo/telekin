@@ -15,6 +15,7 @@ public enum Event: Equatable, Sendable {
     case appStarted(firstStart: Bool, granted: Bool)
     case permissionChecked(granted: Bool)
     case setDeadZone(DeviceType, Int)
+    case setStickMode(DeviceType, StickMode)
     case removeDeviceType(DeviceType)
     case setOpenAtLogin(Bool)
     case startInputRecording(UUID)
@@ -146,6 +147,10 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         guard (0...100).contains(percent),
               let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
         next.devices[index].deadZonePercent = percent
+
+    case let .setStickMode(type, mode):
+        guard let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
+        next.devices[index].stickMode = mode
 
     case let .removeDeviceType(type):
         guard next.recording == nil,

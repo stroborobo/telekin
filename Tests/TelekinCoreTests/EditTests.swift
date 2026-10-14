@@ -98,3 +98,22 @@ import Testing
     let (state, _) = run(connected([a]), [(.setChain(a.id, modifiers: [.stick(.up)], input: .button("A")), t0)])
     #expect(state.mapping(a.id)?.modifiers == [.stick(.up)])
 }
+
+@Test func aNewDeviceTypeStartsInPreciseStickMode() {
+    let (state, _) = reduce(AppState(), .deviceConnected(joyConR), now: t0)
+    #expect(state.devices[0].stickMode == .precise)
+}
+
+@Test func theStickModeCanBeSetOnConfiguredTypesOnly() {
+    let (detected, _) = reduce(AppState(), .deviceConnected(joyConR), now: t0)
+    let (unchanged, _) = reduce(detected, .setStickMode(joyConR, .simple), now: t0)
+    #expect(unchanged.devices[0].stickMode == .precise)
+
+    let (state, _) = run(connected([]), [(.setStickMode(joyConR, .simple), t0)])
+    #expect(state.devices[0].stickMode == .simple)
+}
+
+@Test func aSetStickModeKeepsTheMappings() {
+    let (state, _) = run(connected([zrA]), [(.setStickMode(joyConR, .simple), t0)])
+    #expect(state.devices[0].mappings == [zrA])
+}

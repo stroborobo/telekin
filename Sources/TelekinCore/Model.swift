@@ -62,6 +62,11 @@ public struct Mapping: Identifiable, Hashable, Codable, Sendable {
     public var chain: Set<Input> { modifiers.union(input.map { [$0] } ?? []) }
 }
 
+/// precise: the full report mode with the analog stick (dead zone, speed by
+/// deflection). simple: the simple mode, all buttons but the stick only as 8
+/// directions and at a fixed speed.
+public enum StickMode: String, Codable, Sendable { case precise, simple }
+
 public enum MappingStatus: Sendable { case incomplete, invalid, duplicate, ok }
 
 /// An input that is a modifier somewhere and was just pressed: it may still
@@ -78,6 +83,7 @@ public struct KnownDeviceType: Equatable, Sendable {
     public var configured = false
     public var connectedCount = 0
     public var deadZonePercent: Int
+    public var stickMode = StickMode.precise
     public var mappings: [Mapping] = []
     public var held: Set<Input> = []
     public var taps: [Input: TapCandidate] = [:]
@@ -136,6 +142,7 @@ public struct AppState: Equatable, Sendable {
         devices.filter(\.configured).map { known in
             var stored = KnownDeviceType(deviceType: known.deviceType, deadZonePercent: known.deadZonePercent)
             stored.configured = true
+            stored.stickMode = known.stickMode
             stored.mappings = known.mappings
             return stored
         }

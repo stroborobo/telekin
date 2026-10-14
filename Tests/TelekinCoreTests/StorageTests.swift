@@ -56,3 +56,24 @@ func temporaryDirectory() throws -> URL {
     try Data(#"{"version": 1, "devices": [], "extra": true}"#.utf8).write(to: url)
     #expect(SettingsFile(url: url).load().error != nil)
 }
+
+@Test func theStickModeSurvivesARoundTrip() throws {
+    var state = connected([zrA])
+    state.devices[0].stickMode = .simple
+    let file = SettingsFile(url: try temporaryDirectory().appendingPathComponent("settings.json"))
+    try file.save(state)
+    #expect(file.load().devices[0].stickMode == .simple)
+}
+
+@Test func aFileWithoutAStickModeLoadsAsPrecise() throws {
+    let url = try temporaryDirectory().appendingPathComponent("settings.json")
+    let json = #"{"version": 1, "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": []}]}"#
+    try Data(json.utf8).write(to: url)
+    let loaded = SettingsFile(url: url).load()
+    #expect(loaded.error == nil)
+    #expect(loaded.devices[0].stickMode == .precise)
+}
+
+@Test func theFullModeLingerIsTwoMinutes() {
+    #expect(Config.standard.fullModeLinger == 120)
+}

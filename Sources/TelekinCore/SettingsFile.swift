@@ -21,12 +21,15 @@ public struct SettingsFile: Sendable {
     private struct StoredDevice: Codable {
         var deviceType: DeviceType
         var deadZonePercent: Int
+        /// Missing in files written before stick modes existed: precise.
+        var stickMode: StickMode?
         var mappings: [Mapping]
     }
 
     public func save(_ state: AppState) throws {
         let stored = Stored(version: 1, devices: state.devices.filter(\.configured).map {
-            StoredDevice(deviceType: $0.deviceType, deadZonePercent: $0.deadZonePercent, mappings: $0.mappings)
+            StoredDevice(deviceType: $0.deviceType, deadZonePercent: $0.deadZonePercent, stickMode: $0.stickMode,
+                         mappings: $0.mappings)
         })
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -48,6 +51,7 @@ public struct SettingsFile: Sendable {
             return Loaded(devices: stored.devices.map { device in
                 var known = KnownDeviceType(deviceType: device.deviceType, deadZonePercent: device.deadZonePercent)
                 known.configured = true
+                known.stickMode = device.stickMode ?? .precise
                 known.mappings = device.mappings
                 return known
             }, error: nil)
