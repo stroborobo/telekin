@@ -1,0 +1,94 @@
+import Foundation
+import Testing
+@testable import TelekinCore
+
+private let linger = Config.standard.fullModeLinger
+
+private func machine(_ mode: StickMode = .precise) -> ModeMachine {
+    ModeMachine(stickMode: mode, now: t0)
+}
+
+@Test func aFullReportInPreciseModeUsesTheAnalogStick() {
+    var m = machine()
+    let (source, commands) = m.receivedFull(now: t0 + 1)
+    #expect(source == .analog)
+    #expect(commands == [])
+}
+
+@Test func theFirstSimpleReportWakesTheJoyConAndAsksForFullMode() {
+    var m = machine()
+    let (source, commands) = m.receivedSimple(now: t0 + 1)
+    #expect(commands == [.requestFull])
+    #expect(source == .ignored)
+}
+
+@Test func theStickStaysIgnoredUntilAFullReportConfirmsTheMode() {
+    var m = machine()
+    _ = m.receivedSimple(now: t0 + 1)
+    #expect(m.receivedSimple(now: t0 + 1.2).source == .ignored)
+    #expect(m.receivedFull(now: t0 + 1.3).source == .analog)
+    #expect(m.receivedFull(now: t0 + 1.4).source == .analog)
+}
+
+@Test func theFullModeRequestIsRepeatedAtMostOncePerSecondWhileWaiting() {
+    var m = machine()
+    #expect(m.receivedSimple(now: t0 + 1).commands == [.requestFull])
+    #expect(m.receivedSimple(now: t0 + 1.5).commands == [])
+    #expect(m.receivedSimple(now: t0 + 2.1).commands == [.requestFull])
+}
+
+@Test func anUnusedJoyConGoesToSimpleModeAfterTheLinger() {
+    var m = machine()
+    #expect(m.tick(now: t0 + linger - 1, holdingInput: false) == [])
+    #expect(m.tick(now: t0 + linger, holdingInput: false) == [.requestSimple])
+    #expect(m.tick(now: t0 + linger + 10, holdingInput: false) == [])
+}
+
+@Test func activityRestartsTheLinger() {
+    var m = machine()
+    m.activity(now: t0 + 100)
+    #expect(m.tick(now: t0 + linger + 50, holdingInput: false) == [])
+    #expect(m.tick(now: t0 + 100 + linger, holdingInput: false) == [.requestSimple])
+}
+
+@Test func aHeldInputKeepsTheFullMode() {
+    var m = machine()
+    #expect(m.tick(now: t0 + linger * 10, holdingInput: true) == [])
+}
+
+@Test func afterSleepingTheNextSimpleReportWakesItAgain() {
+    var m = machine()
+    _ = m.tick(now: t0 + linger, holdingInput: false)
+    #expect(m.receivedSimple(now: t0 + linger + 30).commands == [.requestFull])
+    _ = m.receivedFull(now: t0 + linger + 30.1)
+    #expect(m.tick(now: t0 + linger + 31, holdingInput: false) == [])
+}
+
+@Test func simpleStickModeNeverAsksForFullMode() {
+    var m = machine(.simple)
+    let (source, commands) = m.receivedSimple(now: t0 + 1)
+    #expect(source == .hat)
+    #expect(commands == [])
+    #expect(m.tick(now: t0 + linger * 5, holdingInput: false) == [])
+}
+
+@Test func simpleStickModeGoesBackWhenTheJoyConReportsFullMode() {
+    var m = machine(.simple)
+    let (source, commands) = m.receivedFull(now: t0 + 1)
+    #expect(source == .ignored)
+    #expect(commands == [.requestSimple])
+    #expect(m.receivedFull(now: t0 + 1.5).commands == [])
+}
+
+@Test func switchingTheStickModeSwitchesTheReportMode() {
+    var m = machine()
+    #expect(m.stickModeChanged(to: .simple, now: t0 + 1) == [.requestSimple])
+    #expect(m.stickModeChanged(to: .precise, now: t0 + 2) == [.requestFull])
+    #expect(m.receivedSimple(now: t0 + 2.1).source == .ignored)
+    #expect(m.receivedFull(now: t0 + 2.2).source == .analog)
+}
+
+@Test func switchingToTheSameModeDoesNothing() {
+    var m = machine()
+    #expect(m.stickModeChanged(to: .precise, now: t0 + 1) == [])
+}

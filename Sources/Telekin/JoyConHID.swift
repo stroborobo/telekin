@@ -3,8 +3,9 @@ import IOKit.hid
 import TelekinCore
 
 /// Reads Joy-Cons through raw HID: opened non-exclusively, needs no Input
-/// Monitoring. Puts each one into full report mode 0x30 and turns its reports
-/// into pressed/released inputs and stick positions.
+/// Monitoring. Holds each one in the report mode its stick mode needs (see
+/// ModeMachine) and turns its reports, full (0x30) or simple (0x3F), into
+/// pressed/released inputs and stick positions.
 final class JoyConHID {
     enum Event {
         case connected(DeviceType)
@@ -22,19 +23,17 @@ final class JoyConHID {
         var stick = StickVector.zero
         var packetCounter: UInt8 = 0
         var lastModeRequest = Date.distantPast
-        /// Last press, release or stick move beyond the dead zone.
-        var lastActivity = Date()
-        /// Back in simple mode so macOS can see it idle (see IdlePolicy).
-        var asleep = false
+        var machine: ModeMachine
         /// First byte of the last report: 0x30 full mode, 0x3F simple mode.
         var lastReportID: UInt8?
         var calibration: StickCalibration?
         var calibrationRequests = 0
         var lastCalibrationRequest = Date.distantPast
 
-        init(handle: IOHIDDevice, layout: JoyConLayout) {
+        init(handle: IOHIDDevice, layout: JoyConLayout, stickMode: StickMode) {
             self.handle = handle
             self.layout = layout
+            machine = ModeMachine(stickMode: stickMode, now: Date())
         }
 
         deinit { buffer.deallocate() }
@@ -44,10 +43,13 @@ final class JoyConHID {
     private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
     private var devices: [IOHIDDevice: Device] = [:]
     private let deadZone: (DeviceType) -> Int
+    private let stickMode: (DeviceType) -> StickMode
     private let onEvent: (Event) -> Void
 
-    init(deadZone: @escaping (DeviceType) -> Int, onEvent: @escaping (Event) -> Void) {
+    init(deadZone: @escaping (DeviceType) -> Int, stickMode: @escaping (DeviceType) -> StickMode,
+         onEvent: @escaping (Event) -> Void) {
         self.deadZone = deadZone
+        self.stickMode = stickMode
         self.onEvent = onEvent
     }
 
@@ -68,21 +70,55 @@ final class JoyConHID {
         idleTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.sleepIdleDevices() }
     }
 
-    /// Idle Joy-Cons go back to simple mode: they report only on change, so
-    /// macOS counts the idle time and disconnects them as it would without Telekin.
+    /// Joy-Cons nobody uses go back to simple mode (see ModeMachine).
     private func sleepIdleDevices() {
         let now = Date()
-        for device in devices.values where IdlePolicy.standard.shouldSleep(
-            lastActivity: device.lastActivity, now: now, holdingInput: !device.pressed.isEmpty, asleep: device.asleep) {
-            device.asleep = true
-            send([0x03, 0x3F], to: device, what: "idle: simple mode")
+        for device in devices.values {
+            apply(device.machine.tick(now: now, holdingInput: !device.pressed.isEmpty), to: device)
+        }
+    }
+
+    /// The stick mode of a device type changed in Settings: switch its
+    /// connected Joy-Cons to the report mode that fits.
+    func stickModeChanged(for type: DeviceType) {
+        for device in devices.values where device.layout.deviceType == type {
+            apply(device.machine.stickModeChanged(to: stickMode(type), now: Date()), to: device)
+        }
+    }
+
+    private func apply(_ commands: [ModeCommand], to device: Device) {
+        for command in commands {
+            switch command {
+            case .requestFull:
+                requestMode(0x30, device, what: "full mode")
+            case .requestSimple:
+                requestMode(0x3F, device, what: "simple mode")
+            }
+            // macOS and other apps switch the Home LED on around mode changes.
+            scheduleHomeLightOff(device, after: [0.3])
+        }
+    }
+
+    private func requestMode(_ mode: UInt8, _ device: Device, what: String) {
+        device.lastModeRequest = Date()
+        send([0x03, mode], to: device, what: what)
+    }
+
+    /// Repeated by the caller's delays, since a send can get lost.
+    private func scheduleHomeLightOff(_ device: Device, after delays: [Double]) {
+        guard device.layout.side == .right else { return }
+        for delay in delays {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak device] in
+                guard let self, let device, devices[device.handle] === device else { return }
+                switchHomeLightOff(device)
+            }
         }
     }
 
     private func matched(_ handle: IOHIDDevice) {
         let productID = IOHIDDeviceGetProperty(handle, kIOHIDProductIDKey as CFString) as? Int ?? 0
         guard devices[handle] == nil, let layout = JoyConLayout.forProductID(productID) else { return }
-        let device = Device(handle: handle, layout: layout)
+        let device = Device(handle: handle, layout: layout, stickMode: stickMode(layout.deviceType))
         devices[handle] = device
         let context = Unmanaged.passUnretained(self).toOpaque()
         IOHIDDeviceRegisterInputReportCallback(handle, device.buffer, 64, { context, _, sender, _, _, report, length in
@@ -93,18 +129,14 @@ final class JoyConHID {
         }, context)
         log("connected: \(layout.deviceType.name)")
         onEvent(.connected(layout.deviceType))
-        requestFullMode(device)
+        // The mode its stick mode needs; macOS may set its own around now, so
+        // the first reports can still correct it.
+        requestMode(device.machine.stickMode == .precise ? 0x30 : 0x3F, device,
+                    what: device.machine.stickMode == .precise ? "full mode" : "simple mode")
         // macOS switches the Home LED on (when exactly is unknown, at least
         // around connecting); Bo wants it off. Repeated, since a send can get
         // lost and macOS may switch it on again right after connecting.
-        if layout.side == .right {
-            for delay in [0.3, 1.0, 5.0] {
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak device] in
-                    guard let self, let device, devices[device.handle] === device else { return }
-                    switchHomeLightOff(device)
-                }
-            }
-        }
+        scheduleHomeLightOff(device, after: [0.3, 1.0, 5.0])
     }
 
     private func removed(_ handle: IOHIDDevice) {
@@ -125,45 +157,56 @@ final class JoyConHID {
             device.calibration = calibration
             log("stick calibration for \(type.name): \(calibration)")
         }
-        guard let sample = device.layout.decode(report, deadZonePercent: deadZone(type), previous: device.pressed,
-                                                calibration: device.calibration ?? .nominal) else {
-            // Simple mode 0x3F (or anything else): ask for full mode again, at most once a second.
-            // A Joy-Con that went to sleep reports only on input, so this is its wake-up.
-            if report.first == 0x3F, device.asleep || Date().timeIntervalSince(device.lastModeRequest) > 1 {
-                if device.asleep { log("wake: full mode for \(type.name)") }
-                device.asleep = false
-                device.lastActivity = Date()
-                requestFullMode(device)
+        let now = Date()
+        switch report.first {
+        case 0x30:
+            guard let sample = device.layout.decode(report, deadZonePercent: deadZone(type), previous: device.pressed,
+                                                    calibration: device.calibration ?? .nominal) else { return }
+            // Subcommands can get lost; retry the calibration read a few times.
+            if device.calibration == nil, device.calibrationRequests < 10,
+               now.timeIntervalSince(device.lastCalibrationRequest) > 0.5 {
+                requestCalibration(device)
             }
+            let (source, commands) = device.machine.receivedFull(now: now)
+            apply(commands, to: device)
+            if source == .analog {
+                publish(sample.pressed, sample.stick, device)
+            } else {
+                // Full reports while the stick mode is simple: buttons only.
+                publish(sample.pressed.filter { $0.stick == .none }, .zero, device)
+            }
+        case 0x3F:
+            guard let simple = device.layout.decodeSimple(report) else { return }
+            let (source, commands) = device.machine.receivedSimple(now: now)
+            if device.machine.stickMode == .precise, !commands.isEmpty { log("wake: full mode for \(type.name)") }
+            apply(commands, to: device)
+            if source == .hat {
+                let stick = simpleStick(hat: simple.hat, previous: device.pressed)
+                publish(simple.pressed.union(stick.pressed), stick.vector, device)
+            } else {
+                publish(simple.pressed, .zero, device)
+            }
+        default:
             return
-        }
-        // Subcommands can get lost; retry the calibration read a few times.
-        if device.calibration == nil, device.calibrationRequests < 10,
-           Date().timeIntervalSince(device.lastCalibrationRequest) > 0.5 {
-            requestCalibration(device)
-        }
-        if sample.pressed != device.pressed || sample.stick != .zero {
-            device.lastActivity = Date()
-            device.asleep = false
-        }
-        // Release before press, so a stick moving from up to left never holds both.
-        for input in device.layout.inputs where device.pressed.contains(input) && !sample.pressed.contains(input) {
-            onEvent(.released(type, input))
-        }
-        for input in device.layout.inputs where sample.pressed.contains(input) && !device.pressed.contains(input) {
-            onEvent(.pressed(type, input))
-        }
-        device.pressed = sample.pressed
-        if sample.stick != device.stick {
-            device.stick = sample.stick
-            onEvent(.stick(type, sample.stick))
         }
     }
 
-    /// Subcommand 0x03 (set input report mode) with 0x30 (standard full mode).
-    private func requestFullMode(_ device: Device) {
-        device.lastModeRequest = Date()
-        send([0x03, 0x30], to: device, what: "full mode")
+    /// Turns the pressed inputs and the stick into events.
+    private func publish(_ pressed: Set<Input>, _ stick: StickVector, _ device: Device) {
+        let type = device.layout.deviceType
+        if pressed != device.pressed || stick != .zero { device.machine.activity(now: Date()) }
+        // Release before press, so a stick moving from up to left never holds both.
+        for input in device.layout.inputs where device.pressed.contains(input) && !pressed.contains(input) {
+            onEvent(.released(type, input))
+        }
+        for input in device.layout.inputs where pressed.contains(input) && !device.pressed.contains(input) {
+            onEvent(.pressed(type, input))
+        }
+        device.pressed = pressed
+        if stick != device.stick {
+            device.stick = stick
+            onEvent(.stick(type, stick))
+        }
     }
 
     /// Subcommand 0x10 (SPI flash read) of the 9-byte factory stick calibration.

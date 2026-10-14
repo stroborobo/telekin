@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import ServiceManagement
 import SwiftUI
 import TelekinCore
@@ -7,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menu: StatusMenu?
     private var settingsWindow: NSWindow?
     private var hid: JoyConHID?
+    private var stickModeWatch: AnyCancellable?
     /// Latest stick position per device type, for continuous actions.
     private var sticks: [DeviceType: StickVector] = [:]
     private let store = Store(file: SettingsFile(url: FileManager.default
@@ -36,10 +38,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hid = JoyConHID(deadZone: { [store] type in
             let deadZone = store.known(type)?.deadZonePercent ?? Config.standard.defaultDeadZonePercent
             return store.state.recording?.deviceType == type ? Config.standard.recordingDeadZone(deadZone) : deadZone
-        }) { [weak self] event in
+        }, stickMode: { [store] type in store.known(type)?.stickMode ?? .precise }) { [weak self] event in
             self?.handle(event)
         }
         hid?.start()
+        // A stick mode changed in Settings switches the connected Joy-Con's report mode at once.
+        stickModeWatch = store.$state
+            .map { Dictionary(uniqueKeysWithValues: $0.devices.map { ($0.deviceType, $0.stickMode) }) }
+            .removeDuplicates()
+            .dropFirst()
+            // @Published fires before the value changes; look again on the next turn.
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] modes in modes.keys.forEach { self?.hid?.stickModeChanged(for: $0) } }
 
         store.send(.setOpenAtLogin(SMAppService.mainApp.status == .enabled))
         let firstStart = !UserDefaults.standard.bool(forKey: "launchedBefore")

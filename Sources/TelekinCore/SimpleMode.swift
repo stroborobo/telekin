@@ -42,3 +42,39 @@ extension JoyConLayout {
         (.button("L"), 2, 0x40), (.button("ZL"), 2, 0x80),
     ]
 }
+
+/// What a hat value means for the stick inputs and for continuous actions.
+public struct SimpleStick: Equatable, Sendable {
+    public var pressed: Set<Input>
+    public var vector: StickVector
+
+    /// The fixed deflection of mouse and scroll in simple stick mode: half of
+    /// the precise maximum.
+    public static let deflection = 0.5
+}
+
+/// Up, down, left and right press that direction; a diagonal presses at most
+/// one, the already held neighbour if there is one, else the vertical. The free
+/// stick is pressed for all 8 values. The vector is the hat's direction at a
+/// fixed length.
+public func simpleStick(hat: Hat?, previous: Set<Input>) -> SimpleStick {
+    guard let hat else { return SimpleStick(pressed: [], vector: .zero) }
+    let (vertical, horizontal): (StickDirection?, StickDirection?) = switch hat {
+    case .up: (.up, nil)
+    case .down: (.down, nil)
+    case .left: (nil, .left)
+    case .right: (nil, .right)
+    case .upRight: (.up, .right)
+    case .upLeft: (.up, .left)
+    case .downRight: (.down, .right)
+    case .downLeft: (.down, .left)
+    }
+    let directions = [vertical, horizontal].compactMap { $0 }
+    let held = directions.first { previous.contains(.stick($0)) }
+    let direction = held ?? vertical ?? horizontal!
+    let x = Double((horizontal == .right ? 1 : 0) - (horizontal == .left ? 1 : 0))
+    let y = Double((vertical == .up ? 1 : 0) - (vertical == .down ? 1 : 0))
+    let length = (x * x + y * y).squareRoot()
+    return SimpleStick(pressed: [.stick(direction), .freeStick],
+                       vector: StickVector(x: x / length * SimpleStick.deflection, y: y / length * SimpleStick.deflection))
+}

@@ -1,0 +1,96 @@
+import Foundation
+
+/// What the app shell has to send to the Joy-Con.
+public enum ModeCommand: Equatable, Sendable { case requestFull, requestSimple }
+
+/// Where the stick comes from while a report is handled.
+public enum StickSource: Equatable, Sendable {
+    /// The full report's analog stick.
+    case analog
+    /// The simple report's 8-way hat.
+    case hat
+    /// Not used yet: the full mode is not confirmed after a wake-up.
+    case ignored
+}
+
+/// The report mode of one Joy-Con. In precise stick mode it holds the full
+/// report mode while the Joy-Con is used and for `Config.fullModeLinger`
+/// after the last input, then goes to simple mode so macOS can count it as
+/// idle; the next report in simple mode wakes it (its buttons count at once, the
+/// stick only once a full report confirms the mode). In simple stick mode it
+/// never goes to full mode.
+public struct ModeMachine: Equatable, Sendable {
+    public private(set) var stickMode: StickMode
+    private var lastActivity: Date
+    private var lastRequest = Date.distantPast
+    /// Sent to simple mode because nobody used it.
+    private var asleep = false
+    /// Woken by a simple report, waiting for the first full one.
+    private var awaitingFull = false
+    private let linger: TimeInterval
+    private static let retry: TimeInterval = 1
+
+    public init(stickMode: StickMode, now: Date, config: Config = .standard) {
+        self.stickMode = stickMode
+        lastActivity = now
+        linger = config.fullModeLinger
+    }
+
+    /// A press, a release or the stick moving.
+    public mutating func activity(now: Date) { lastActivity = now }
+
+    public mutating func receivedFull(now: Date) -> (source: StickSource, commands: [ModeCommand]) {
+        switch stickMode {
+        case .precise:
+            awaitingFull = false
+            asleep = false
+            return (.analog, [])
+        case .simple:
+            return (.ignored, request(.requestSimple, now: now))
+        }
+    }
+
+    public mutating func receivedSimple(now: Date) -> (source: StickSource, commands: [ModeCommand]) {
+        switch stickMode {
+        case .simple:
+            return (.hat, [])
+        case .precise:
+            let first = !awaitingFull
+            awaitingFull = true
+            asleep = false
+            if first { lastActivity = now }
+            return (.ignored, request(.requestFull, now: now, force: first))
+        }
+    }
+
+    /// Called every few seconds.
+    public mutating func tick(now: Date, holdingInput: Bool) -> [ModeCommand] {
+        guard stickMode == .precise, !asleep, !awaitingFull, !holdingInput,
+              now.timeIntervalSince(lastActivity) >= linger else { return [] }
+        asleep = true
+        lastRequest = now
+        return [.requestSimple]
+    }
+
+    public mutating func stickModeChanged(to mode: StickMode, now: Date) -> [ModeCommand] {
+        guard mode != stickMode else { return [] }
+        stickMode = mode
+        asleep = false
+        lastActivity = now
+        lastRequest = now
+        switch mode {
+        case .simple:
+            awaitingFull = false
+            return [.requestSimple]
+        case .precise:
+            awaitingFull = true
+            return [.requestFull]
+        }
+    }
+
+    private mutating func request(_ command: ModeCommand, now: Date, force: Bool = false) -> [ModeCommand] {
+        guard force || now.timeIntervalSince(lastRequest) > Self.retry else { return [] }
+        lastRequest = now
+        return [command]
+    }
+}
