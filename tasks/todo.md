@@ -179,3 +179,96 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 
 ### Checkpoint: Complete
 - [ ] All criteria met, result file written
+
+
+---
+
+# Round 3 (spec 5dbf3dd)
+
+### Task 13: Stick mode in the core and storage
+**Description:** `StickMode` (precise | simple), `KnownDeviceType.stickMode` (new device types: precise), event `setStickMode` (requires configured), `Config.fullModeLinger` = 120 s. `settings.json` keeps version 1 and gets an optional `stickMode` per device (missing = precise). `SetDeadZone` stays; the dead zone is only used in precise.
+**Acceptance criteria:**
+- [ ] Reducer tests: default precise, SetStickMode only on configured types, the mode survives a storage round trip, a v1 file without the field loads as precise
+- [ ] Unknown fields are still an error
+**Verification:** `make test`
+**Dependencies:** None
+**Files:** `Model.swift`, `Reducer.swift`, `Config.swift`, `SettingsFile.swift`, tests
+**Scope:** S
+
+### Task 14: Simple-mode report decoder
+**Description:** `JoyConLayout.decodeSimple(_ report:)` for report `0x3F`: pressed buttons (own bit table per side) and the hat as `StickHat` (neutral or 0–7). Right table from the 2026-10-14 measurement (byte 1: Y 08, A 01, X 02, B 04, SL 10, SR 20; byte 2: ZR 80, R 40, Plus 02, Home 10, Stick Press 08; hat in byte 3, neutral 8); the left table from the reverse-engineering notes, marked unverified in a comment.
+**Acceptance criteria:**
+- [ ] Tests for every right button bit and every hat value, taken from the measured log
+- [ ] Reports that are not `0x3F` return nil
+**Verification:** `make test`
+**Dependencies:** None
+**Files:** `JoyConDecoder.swift`, tests
+**Scope:** S
+
+### Task 15: Simple stick in the reducer and output
+**Description:** A hat value becomes stick inputs: the four cardinal values press that direction; a diagonal keeps an already pressed neighbouring direction, else the vertical; the free stick is pressed for all 8. Continuous actions get a fixed stick vector (deflection 0.5, diagonals normalised) instead of the analog one. In the core as a pure function `StickHat → (directions, free, vector)` with the hysteresis, tested; the shell uses it when the device reports simple mode.
+**Acceptance criteria:**
+- [ ] Tests for the 8 values, the diagonal rule (neighbour kept, else vertical), neutral releases everything
+- [ ] Mouse move and scroll use the fixed speed with a hat vector
+**Verification:** `make test`; manual with Bo.
+**Dependencies:** 14
+**Files:** `StickHat.swift` (new), `ActionOutput.swift`, tests
+**Scope:** M
+
+### Task 16: Mode manager in the HID shell
+**Description:** Per device: in precise mode full mode while used and for `fullModeLinger` after the last input, then simple (existing sleep); a `0x3F` report wakes it: its buttons (Task 14) and hat events flow at once, the stick (hat) is ignored until a `0x30` report confirms full mode, then the normal path takes over; the Home LED is switched off once after every switch Telekin triggers. In stick mode simple: request `0x3F` at connect and whenever a `0x30` report arrives, never full mode. A stick-mode change in Settings takes effect on the connected device at once.
+**Acceptance criteria:**
+- [ ] After idle, the first button press is processed (log shows the press and "wake → full mode")
+- [ ] The stick does nothing between the wake press and the first `0x30` report
+- [ ] Stick mode simple: the Joy-Con stays in `0x3F`, stick directions via the hat work, dead zone has no effect
+- [ ] Log shows Home LED off after each switch
+**Verification:** `make test` for the pure parts; manual with Bo (idle 2+ minutes, press, check the log).
+**Dependencies:** 13, 14, 15
+**Files:** `JoyConHID.swift`, `AppDelegate.swift`, `IdlePolicy.swift`
+**Scope:** M
+
+### Task 17: KeyCombo by character in the core
+**Description:** `KeyCombo` = `modifiers` + `key: String` (a character, or the name of a named key: F1–F20, Esc, Return, Tab, Space, Delete, Forward Delete, Up, Down, Left, Right, Home, End, Page Up, Page Down); `label` and `caps` derived. Storage v2 and a v1 → v2 migration (named keys by key code, character keys by the label's character), the v1 file copied to `settings.v1.json` first. Pure resolver `resolve(key:modifiers:layout:)` → (key code, extra modifiers)? using a layout lookup closure (base layer, then Shift, then Option).
+**Acceptance criteria:**
+- [ ] Tests: the real v1 file shape migrates (F12, Return, ⇧⌘[, ⇧⌘], ⌥⌫) and the backup is written
+- [ ] Resolver tests with fake layouts (US, German, no layer): Z, [, ], a character nobody types
+- [ ] Named keys resolve to their fixed key code
+**Verification:** `make test`
+**Dependencies:** None
+**Files:** `KeyCombo.swift`, `KeyCatalogue.swift`, `SettingsFile.swift`, `Model.swift`, tests (many touch KeyCombo)
+**Scope:** M
+
+### Task 18: KeyCombo in the shell
+**Description:** Sending resolves the key through the current layout (`UCKeyTranslate`, as in `KeyboardLayout`); recording stores the typed character (base layer) or the named key; the key menu offers characters instead of key codes; Telekin's own output events carry a marker (`eventSourceUserData`) the recording tap ignores.
+**Acceptance criteria:**
+- [ ] ⌘[ recorded and sent on the current layout works; an unresolvable character is logged and not sent
+- [ ] A mapped Joy-Con button pressed during key recording is not recorded
+**Verification:** `make test`; manual with Bo.
+**Dependencies:** 17
+**Files:** `ActionOutput.swift`, `KeyRecording.swift`, `KeyboardLayout.swift`, `KeyMenu.swift`
+**Scope:** M
+
+### Task 19: Window and row UI
+**Description:** Controller settings block (own view taking the `KnownDeviceType`): Stick Mode segmented control (Precise | Simple) with the help text, dead zone slider disabled in simple, preview. "Stick Press" label. Subtitle with the green dot. Keycaps: one menu per modifier (`modifier_menu` with Remove), one for the key (`key_menu`, no modifier section), a dashed keycap adds a modifier (hover control); `key_draft`: modifiers chosen before a key live in the device page state and complete with the key.
+**Acceptance criteria:**
+- [ ] Stick mode switches the connected Joy-Con at once; the dead zone is disabled in simple
+- [ ] Each keycap menu changes only its part; a draft turns into a combination when a key is chosen and is never stored
+- [ ] General and a device page have the same window chrome (snapshot side by side)
+**Verification:** `make app`, snapshots, manual with Bo.
+**Dependencies:** 13, 17, 18
+**Files:** `ControllerSettings.swift` (new), `StickSection.swift`, `MappingRowView.swift`, `KeyMenu.swift`, `DevicePage.swift`, `SettingsView.swift`
+**Scope:** M
+
+### Task 20: Previews, README, vault
+**Description:** Previews `key_draft` and `page_switch`; README (decisions, status); a `kind: result` for round 3 and a question for what the spec left open and the layout finding.
+**Acceptance criteria:**
+- [ ] Both previews exist and compile; snapshots show them
+- [ ] README matches the code
+**Verification:** `make test`, snapshots.
+**Dependencies:** 13–19
+**Files:** `Previews.swift`, `Snapshots.swift`, `README.md`, vault inbox
+**Scope:** S
+
+### Checkpoint R3
+- [ ] `make test` green, `make install` works
+- [ ] 👉 Bo: wake a sleeping Joy-Con, switch Stick Mode, record ⌘[ under another layout, compare General and a device page

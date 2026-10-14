@@ -1,6 +1,6 @@
 # Implementation Plan: Telekin, spec update
 
-Built from spec snapshot `apps/telekin/spec/` (vault commit `1b6857c`, Autoforge `4aa4cef`; first planned against `048aec2`, the later snapshot adds the key menu, previews and the mockup).
+Built from spec snapshot `apps/telekin/spec/` (round 3: vault commit `5dbf3dd`, Autoforge `3ab3b58`; earlier rounds `1b6857c`/`4aa4cef`, first planned against `048aec2`, the later snapshot adds the key menu, previews and the mockup).
 The previous plan (snapshot `58e89fb`) is finished and lives in git history; this one covers only what the new snapshot changes on top of the working app.
 
 ## Overview
@@ -101,3 +101,62 @@ Details, acceptance criteria and verification per task in `todo.md`.
 ## Open questions
 
 None. The Esc question (inbox file `2026-10-13 1757 Autoforge telekin Esc als Aktion`) is answered by snapshot `1b6857c`: Esc is chosen from the key menu.
+
+
+---
+
+# Round 3: spec snapshot 5dbf3dd (Autoforge 3ab3b58)
+
+The earlier rounds are finished and installed. This round adds the stick mode, the idle rule that keeps wake-up presses, KeyCombo by character, the keycap menus and window chrome (P7).
+
+## What changes
+
+| Spec change | Code |
+|---|---|
+| `StickMode precise \| simple`, `SetStickMode`, stored per device type | New enum and event in the core; settings.json gets `stickMode` (missing = precise) |
+| `config.full_mode_linger` 2 min; precise holds full mode only while used | IdlePolicy takes the linger from `Config`; the HID shell runs it |
+| Wake-up: first press must not be lost, stick ignored until full mode is confirmed | Simple-mode report decoder (buttons + hat); events flow at once; stick events dropped until a 0x30 report arrives |
+| simple stick mode: never full mode, 8 directions, fixed mouse/scroll speed, no dead zone | Hat → directions / free stick; fixed deflection; segmented control in the UI |
+| Home LED off with every report mode switch Telekin triggers | One more `0x38` send after each switch |
+| `KeyCombo.key`: a character is its character, sent as the key that types it in the current layout | `KeyCombo` = modifiers + key name; v1 → v2 settings migration with backup; resolver per layout |
+| Telekin's own output never ends up in a key recording | Output events carry a marker the recording tap ignores |
+| Keycaps are their own menus (modifier_menu, key_menu), dashed keycap adds a modifier, `key_draft` | Row UI rebuilt; draft kept in the device page state, never stored |
+| P7 same window chrome, preview `page_switch`; green dot in the subtitle; "Stick Press" | Chrome check + previews; label rename |
+
+## Decisions (open points, go into the README under *Entscheidungen*)
+
+- **Simple mode, diagonals:** a diagonal keeps the cardinal direction that is already pressed if it belongs to the diagonal, otherwise the vertical one (mirrors the hysteresis of precise mode, at most one direction). The free stick counts as pressed in all 8 values.
+- **Simple mode speeds:** fixed deflection 0.5, i.e. half of the precise maximum (mouse 800 pt/s, scroll 1200 px/s). Diagonal vectors are normalised.
+- **Left Joy-Con in simple mode:** only the right Joy-Con's bit table was measured (2026-10-14, each button three times). The left table is taken from the reverse-engineering notes and marked unverified until Bo runs the probe with the left Joy-Con.
+- **KeyCombo migration:** v1 files are read, converted (named keys by key code, character keys by their label's character) and written as v2 on the next save; the v1 file is copied to `settings.v1.json` first (reversible over irreversible).
+- **Characters without a base-layer key** (German `[`, `]`, `/`, `;` need Shift or Option): the resolver tries the base layer, then Shift, then Option and adds that modifier. A character that no layer types is not sent and logged; asked back to the vault (see layouts below).
+
+## Layout check (spec: "verify with two keyboard layouts", done before building)
+
+Read through UCKeyTranslate for each installed (not selected) layout, 2026-10-14:
+
+| Character | US | German | French | Dvorak |
+|---|---|---|---|---|
+| Z | key 6 | key 16 | key 13 | key 44 |
+| Y | 16 | 6 | 16 | 17 |
+| A | 0 | 0 | 12 | 0 |
+| `[` `]` | 33, 30 | none on the base layer (Option+5/6) | none | 27, 24 |
+| `/` | 44 | none (Shift+7) | none | 33 |
+| `;` | 41 | none (Shift+comma) | 43 | 6 |
+
+So stored key codes break across layouts (the reason for the spec change), and "the key that types this character" is not always a single plain key.
+
+## Task list (round 3)
+
+- [ ] Task 13: Stick mode in the core and storage (`StickMode`, `SetStickMode`, `full_mode_linger`)
+- [ ] Task 14: Simple-mode report decoder (buttons and hat, right measured, left unverified)
+- [ ] Task 15: Simple stick in the reducer and output (8 directions, fixed speed)
+- [ ] Task 16: Mode manager in the HID shell (linger, wake-up presses, stick ignored until full mode, Home LED, stick mode simple)
+- [ ] Task 17: KeyCombo by character in the core (type, v1 → v2 migration, layout resolver)
+- [ ] Task 18: KeyCombo in the shell (sending, recording, key menu, own output ignored)
+- [ ] Task 19: Window and row UI (stick mode control, Stick Press, subtitle dot, keycap menus, add modifier, key_draft, P7)
+- [ ] Task 20: Previews key_draft and page_switch; README; lessons and result to the vault
+
+### Checkpoint R3
+- `make test` green, `make install`
+- 👉 Bo: wake a sleeping Joy-Con (first press works, stick settles), switch Stick Mode, record ⌘[ under US and another layout, check General vs a device page chrome
