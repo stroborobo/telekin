@@ -62,11 +62,19 @@ final class ActionOutput {
 
     // MARK: Keys
 
+    /// Marks every key event Telekin posts, so the key recording never takes
+    /// them for the user's own typing.
+    static let eventMarker: Int64 = 0x54454C4B  // "TELK"
+
     private func key(_ combo: KeyCombo, down: Bool) {
+        guard let stroke = keyStroke(for: combo, character: KeyboardLayout.character) else {
+            return log("no key types \(combo.key) on the current keyboard layout; \(combo.label) not sent")
+        }
         let source = CGEventSource(stateID: .hidSystemState)
-        guard let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(combo.keyCode), keyDown: down)
+        guard let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(stroke.keyCode), keyDown: down)
         else { return log("could not create key event for \(combo.label)") }
-        event.flags = Self.flags(combo.modifiers)
+        event.flags = Self.flags(stroke.modifiers)
+        event.setIntegerValueField(.eventSourceUserData, value: Self.eventMarker)
         event.post(tap: .cghidEventTap)
     }
 

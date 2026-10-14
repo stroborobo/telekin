@@ -4,20 +4,6 @@ public enum Effect: String, Codable, CaseIterable, Sendable {
     case keyCombo, missionControl, leftClick, rightClick, middleClick, mouseMove, scroll
 }
 
-/// A key with modifier keys, as recorded in Settings. `label` is what the
-/// recorder showed (e.g. "⌘⇧F12"), kept for display only.
-public struct KeyCombo: Hashable, Codable, Sendable {
-    public var keyCode: Int
-    public var modifiers: Set<KeyModifier>
-    public var label: String
-
-    public init(keyCode: Int, modifiers: Set<KeyModifier>, label: String) {
-        self.keyCode = keyCode
-        self.modifiers = modifiers
-        self.label = label
-    }
-}
-
 /// In macOS menu order (fn first); `allCases` is that order.
 public enum KeyModifier: String, Codable, CaseIterable, Sendable { case function = "fn", control, option, shift, command }
 

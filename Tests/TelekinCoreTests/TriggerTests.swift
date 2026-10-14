@@ -6,7 +6,8 @@ let joyConR = DeviceType(name: "Joy-Con (R)")
 let t0 = Date(timeIntervalSince1970: 1_000)
 
 func key(_ label: String, _ code: Int = 111) -> Action {
-    Action(effect: .keyCombo, keys: KeyCombo(keyCode: code, modifiers: [], label: label))
+    // The key code is no longer part of a combination; the parameter stays for the existing call sites.
+    Action(effect: .keyCombo, keys: KeyCombo(modifiers: [], key: label))
 }
 
 func mapping(_ modifiers: Set<Input> = [], _ input: Input?, _ action: Action?, enabled: Bool = true) -> Mapping {

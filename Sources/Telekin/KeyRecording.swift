@@ -52,6 +52,8 @@ final class KeyRecording {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return Unmanaged.passUnretained(event)
+        case .keyDown where event.getIntegerValueField(.eventSourceUserData) == ActionOutput.eventMarker:
+            return Unmanaged.passUnretained(event)  // Telekin's own output, not the user's typing
         case .keyDown:
             let result = Self.result(for: event)
             let done = onResult
@@ -71,7 +73,9 @@ final class KeyRecording {
         guard code != 53 else { return .cancelled }  // Esc itself can't be recorded
         // Hotkeys show the unshifted key (⇧⌘], not ⇧⌘}).
         let characters = NSEvent(cgEvent: event)?.characters(byApplyingModifiers: []) ?? ""
-        return .recorded(KeyCombo.make(keyCode: code, modifiers: modifiers(of: event.flags), characters: characters))
+        guard let combo = KeyCombo.recorded(keyCode: code, modifiers: modifiers(of: event.flags), characters: characters)
+        else { return .cancelled }  // a key that is neither named nor types a character
+        return .recorded(combo)
     }
 
     static func modifiers(of flags: CGEventFlags) -> Set<KeyModifier> {

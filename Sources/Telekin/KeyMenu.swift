@@ -32,19 +32,19 @@ struct KeyMenuItems: View {
                 group(KeyboardLayout.digits)
             }
             Menu("Punctuation") { group(KeyboardLayout.punctuation) }
-            Menu("Function Keys") { group(KeyCatalogue.functionKeys) }
-            Menu("Special Keys") { group(KeyCatalogue.specialKeys) }
-            Menu("Navigation") { group(KeyCatalogue.navigationKeys) }
+            Menu("Function Keys") { group(KeyCatalogue.functionKeys.map(\.name)) }
+            Menu("Special Keys") { group(KeyCatalogue.specialKeys.map(\.name)) }
+            Menu("Navigation") { group(KeyCatalogue.navigationKeys.map(\.name)) }
         }
     }
 
     @ViewBuilder
-    private func group(_ keys: [Key]) -> some View {
-        ForEach(keys, id: \.keyCode) { key in
+    private func group(_ keys: [String]) -> some View {
+        ForEach(keys, id: \.self) { key in
             Button {
-                choose(combo?.choosing(key) ?? KeyCombo(choosing: key, modifiers: []))
+                choose(combo?.choosing(key) ?? KeyCombo(modifiers: [], key: key))
             } label: {
-                if combo?.keyCode == key.keyCode { Label(key.name, systemImage: "checkmark") } else { Text(key.name) }
+                if combo?.key == key { Label(key, systemImage: "checkmark") } else { Text(key) }
             }
         }
     }

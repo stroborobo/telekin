@@ -90,9 +90,10 @@ final class RecorderField: NSControl {
     private func local(_ event: NSEvent) {
         if event.keyCode == 53 { return finish { $0.onCancel() } }
         // Hotkeys show the unshifted key (⇧⌘], not ⇧⌘}).
-        let combo = KeyCombo.make(keyCode: Int(event.keyCode),
-                                  modifiers: KeyRecording.modifiers(of: event.cgEvent?.flags ?? []),
-                                  characters: event.characters(byApplyingModifiers: []) ?? "")
+        guard let combo = KeyCombo.recorded(keyCode: Int(event.keyCode),
+                                            modifiers: KeyRecording.modifiers(of: event.cgEvent?.flags ?? []),
+                                            characters: event.characters(byApplyingModifiers: []) ?? "")
+        else { return finish { $0.onCancel() } }
         finish { $0.onRecord(combo) }
     }
 

@@ -77,7 +77,7 @@ private func known(_ rows: [Mapping]) -> KnownDeviceType {
 }
 
 @Test func keycapsSplitModifiersAndKey() {
-    let combo = KeyCombo.make(keyCode: 30, modifiers: [.command, .shift], characters: "]")
+    let combo = KeyCombo(modifiers: [.command, .shift], key: "]")
     #expect(combo.caps == ["⇧", "⌘", "]"])
-    #expect(KeyCombo.make(keyCode: 111, modifiers: [], characters: "").caps == ["F12"])
+    #expect(KeyCombo(modifiers: [], key: "F12").caps == ["F12"])
 }

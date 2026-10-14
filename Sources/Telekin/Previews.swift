@@ -10,8 +10,8 @@ enum Sample {
     static let r = DeviceType(name: "Joy-Con (R)")
     static let l = DeviceType(name: "Joy-Con (L)")
 
-    static func key(_ code: Int, _ label: String, _ modifiers: Set<KeyModifier> = []) -> Action {
-        Action(effect: .keyCombo, keys: KeyCombo(keyCode: code, modifiers: modifiers, label: label))
+    static func key(_ key: String, _ modifiers: Set<KeyModifier> = []) -> Action {
+        Action(effect: .keyCombo, keys: KeyCombo(modifiers: modifiers, key: key))
     }
 
     static func row(_ modifiers: Set<Input> = [], _ input: Input?, _ action: Action?, enabled: Bool = true) -> Mapping {
@@ -32,10 +32,10 @@ enum Sample {
         return state
     }
 
-    static let dictation = row([], .button("ZR"), key(111, "F12"))
+    static let dictation = row([], .button("ZR"), key("F12"))
     static let populated = device([
         dictation,
-        row([.button("ZR")], .button("A"), key(36, "↩")),
+        row([.button("ZR")], .button("A"), key("Return")),
         row([.button("ZR")], .freeStick, Action(effect: .scroll, keys: nil)),
         row([], .freeStick, Action(effect: .mouseMove, keys: nil)),
         row([], .button("B"), Action(effect: .leftClick, keys: nil)),
@@ -43,13 +43,13 @@ enum Sample {
         row([], nil, nil),
     ])
     static let statuses: KnownDeviceType = {
-        let duplicate = key(51, "⌫")
+        let duplicate = key("Delete")
         return device([
-            row([], .button("A"), key(111, "F12")),
+            row([], .button("A"), key("F12")),
             row([], .button("B"), nil),
             row([], .button("X"), Action(effect: .mouseMove, keys: nil)),
-            row([], .button("Y"), duplicate), row([], .button("Y"), key(36, "↩")),
-            row([], .button("R"), key(53, "⎋"), enabled: false),
+            row([], .button("Y"), duplicate), row([], .button("Y"), key("Return")),
+            row([], .button("R"), key("Esc"), enabled: false),
             row([], .button("SL"), Action(effect: .keyCombo, keys: nil)),
         ])
     }()

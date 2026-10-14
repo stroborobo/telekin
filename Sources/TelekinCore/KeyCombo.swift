@@ -1,59 +1,60 @@
-extension KeyCombo {
-    /// A recorded key press: the key code, the modifier keys held, and the
-    /// characters the key types without modifiers (for the label).
-    public static func make(keyCode: Int, modifiers: Set<KeyModifier>, characters: String) -> KeyCombo {
-        // macOS sets the fn flag on these keys itself; it only means fn on the rest.
-        let modifiers = impliesFn(keyCode) ? modifiers.subtracting([.function]) : modifiers
-        let name = keyNames[keyCode] ?? (characters.isEmpty ? "Key \(keyCode)" : characters.uppercased())
-        return KeyCombo(keyCode: keyCode, modifiers: modifiers, name: name)
+/// A key combination: any set of modifier keys plus one other key. A character
+/// key (letters, digits, punctuation) is its character, upper case, because
+/// shortcuts in macOS follow the character: when sent, the key that types it on
+/// the current keyboard layout is used. A named key (F1–F20, Esc, Return, Tab,
+/// Space, Delete, Forward Delete, arrows, navigation) is that key.
+public struct KeyCombo: Hashable, Codable, Sendable {
+    public var modifiers: Set<KeyModifier>
+    public var key: String
+
+    public init(modifiers: Set<KeyModifier>, key: String) {
+        self.modifiers = modifiers
+        self.key = key
     }
 
-    /// A key chosen from the key menu, with the given modifiers.
-    public init(choosing key: Key, modifiers: Set<KeyModifier>) {
-        self.init(keyCode: key.keyCode, modifiers: modifiers, name: key.name)
-    }
-
-    private init(keyCode: Int, modifiers: Set<KeyModifier>, name: String) {
-        let prefix = KeyModifier.allCases.filter(modifiers.contains).map(\.symbol).joined()
-        self.init(keyCode: keyCode, modifiers: modifiers, label: prefix + (Self.keyNames[keyCode] ?? name))
-    }
-
-    /// The key part of the label: what the caps show after the modifiers.
-    var keyName: String { String(label.dropFirst(KeyModifier.allCases.filter(modifiers.contains).map(\.symbol).joined().count)) }
-
-    /// The same key with another key chosen; the modifiers stay.
-    public func choosing(_ key: Key) -> KeyCombo { KeyCombo(choosing: key, modifiers: modifiers) }
+    /// A key chosen from the key menu: a character or a named key's name.
+    public func choosing(_ key: String) -> KeyCombo { KeyCombo(modifiers: modifiers, key: key) }
 
     /// The same key with one modifier switched on or off.
     public func toggling(_ modifier: KeyModifier) -> KeyCombo {
         var next = modifiers
         if next.contains(modifier) { next.remove(modifier) } else { next.insert(modifier) }
-        return KeyCombo(keyCode: keyCode, modifiers: next, name: keyName)
+        return KeyCombo(modifiers: next, key: key)
     }
 
-    /// Arrow, navigation and function keys (HIToolbox Events.h).
-    static func impliesFn(_ keyCode: Int) -> Bool {
-        keyNames.keys.contains(keyCode) && ![36, 48, 49, 51, 53, 76].contains(keyCode)
-    }
+    /// What the keycap of the key shows: the symbol of a named key, else its character.
+    public var keyCap: String { Self.symbols[key] ?? key }
 
-    /// Keys whose characters don't name them, by virtual key code (HIToolbox
-    /// Events.h).
-    static let keyNames: [Int: String] = [
-        36: "↩", 48: "⇥", 49: "Space", 51: "⌫", 53: "⎋", 76: "⌤", 117: "⌦",
-        115: "↖", 119: "↘", 116: "⇞", 121: "⇟",
-        123: "←", 124: "→", 125: "↓", 126: "↑",
-        122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8",
-        101: "F9", 109: "F10", 103: "F11", 111: "F12", 105: "F13", 107: "F14", 113: "F15",
-        106: "F16", 64: "F17", 79: "F18", 80: "F19", 90: "F20",
-    ]
-}
-
-extension KeyCombo {
     /// One keycap per modifier (macOS menu order), then the key.
-    public var caps: [String] {
-        let modifierCaps = KeyModifier.allCases.filter(modifiers.contains).map(\.symbol)
-        return modifierCaps + [keyName]
+    public var caps: [String] { KeyModifier.allCases.filter(modifiers.contains).map(\.symbol) + [keyCap] }
+
+    /// E.g. "⇧⌘]", for tooltips and accessibility.
+    public var label: String { caps.joined() }
+
+    /// A recorded key press: the key code, the modifier keys held, and the
+    /// character the key types without modifiers. nil when the key is neither
+    /// a named key nor types a character.
+    public static func recorded(keyCode: Int, modifiers: Set<KeyModifier>, characters: String) -> KeyCombo? {
+        if let named = KeyCatalogue.named(keyCode: keyCode) {
+            // macOS sets the fn flag on these keys itself; it only means fn on the rest.
+            let kept = impliesFn(named.name) ? modifiers.subtracting([.function]) : modifiers
+            return KeyCombo(modifiers: kept, key: named.name)
+        }
+        guard let character = characters.first, !character.isWhitespace, !character.isNewline else { return nil }
+        return KeyCombo(modifiers: modifiers, key: String(character).uppercased())
     }
+
+    /// Arrow, navigation and function keys.
+    static func impliesFn(_ name: String) -> Bool {
+        !["Esc", "Return", "Tab", "Space", "Delete"].contains(name)
+    }
+
+    /// Keycaps of the named keys that are not their own name.
+    static let symbols: [String: String] = [
+        "Return": "↩", "Tab": "⇥", "Delete": "⌫", "Esc": "⎋", "Forward Delete": "⌦",
+        "Up": "↑", "Down": "↓", "Left": "←", "Right": "→",
+        "Home": "↖", "End": "↘", "Page Up": "⇞", "Page Down": "⇟",
+    ]
 }
 
 extension KeyModifier {
@@ -65,5 +66,43 @@ extension KeyModifier {
         case .shift: "⇧"
         case .command: "⌘"
         }
+    }
+}
+
+/// Which character of a physical key is asked for.
+public enum KeyLayer: Sendable { case base, shift, option }
+
+/// The physical key to press and the modifiers to hold for it.
+public struct KeyStroke: Equatable, Sendable {
+    public let keyCode: Int
+    public let modifiers: Set<KeyModifier>
+}
+
+/// The key that sends `combo` on the current keyboard layout. A named key is
+/// itself. A character is looked up in the layout (`character(keyCode, layer)`
+/// is what the key types): on the base layer first, then with Shift, then with
+/// Option, which are added to the modifiers. nil when no layer types it.
+public func keyStroke(for combo: KeyCombo, character: (Int, KeyLayer) -> String?) -> KeyStroke? {
+    if let named = KeyCatalogue.named(combo.key) { return KeyStroke(keyCode: named.keyCode, modifiers: combo.modifiers) }
+    let named = Set(KeyCatalogue.all.map(\.keyCode))
+    let candidates = (0...50).filter { !named.contains($0) }
+    let layers: [(KeyLayer, KeyModifier?)] = [(.base, nil), (.shift, .shift), (.option, .option)]
+    for (layer, extra) in layers {
+        if let code = candidates.first(where: { character($0, layer)?.uppercased() == combo.key }) {
+            return KeyStroke(keyCode: code, modifiers: combo.modifiers.union(extra.map { [$0] } ?? []))
+        }
+    }
+    return nil
+}
+
+extension KeyCombo {
+    /// A key combination as written before characters were stored: a key code,
+    /// and a label like "⇧⌘]" or "F12" whose end is the key.
+    static func migrated(keyCode: Int, modifiers: Set<KeyModifier>, label: String) -> KeyCombo {
+        if let named = KeyCatalogue.named(keyCode: keyCode) { return KeyCombo(modifiers: modifiers, key: named.name) }
+        let prefix = Set(KeyModifier.allCases.map(\.symbol))
+        var rest = Substring(label)
+        while let next = prefix.first(where: { rest.hasPrefix($0) }) { rest = rest.dropFirst(next.count) }
+        return KeyCombo(modifiers: modifiers, key: rest.uppercased())
     }
 }

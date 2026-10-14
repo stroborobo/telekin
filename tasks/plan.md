@@ -152,8 +152,8 @@ So stored key codes break across layouts (the reason for the spec change), and "
 - [x] Task 14: Simple-mode report decoder (buttons and hat, right measured, left unverified)
 - [x] Task 15: Simple stick in the reducer and output (8 directions, fixed speed)
 - [x] Task 16 (needs Bo: wake test and stick mode switch): Mode manager in the HID shell (linger, wake-up presses, stick ignored until full mode, Home LED, stick mode simple)
-- [ ] Task 17: KeyCombo by character in the core (type, v1 → v2 migration, layout resolver)
-- [ ] Task 18: KeyCombo in the shell (sending, recording, key menu, own output ignored)
+- [x] Task 17: KeyCombo by character in the core (type, v1 → v2 migration, layout resolver)
+- [x] Task 18 (needs Bo: record and send keys on another layout): KeyCombo in the shell (sending, recording, key menu, own output ignored)
 - [ ] Task 19: Window and row UI (stick mode control, Stick Press, subtitle dot, keycap menus, add modifier, key_draft, P7)
 - [ ] Task 20: Previews key_draft and page_switch; README; lessons and result to the vault
 
