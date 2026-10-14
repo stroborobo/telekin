@@ -82,15 +82,19 @@ value Action {
     kind: if effect in {mouse_move, scroll}: continuous else: trigger
 }
 
+-- A key combination: any set of modifier keys plus one other key.
+-- A character key (letters, digits, punctuation) is its character, as
+-- shortcuts in macOS follow the character: when sent, Telekin uses the key
+-- that types this character in the current keyboard layout. A named key
+-- (F1-F20, Esc, Return, Tab, Space, Delete, arrows, navigation) is that key.
+value KeyCombo {
+    modifiers: Set<KeyModifier>
+    key: String            -- the character, or the name of a named key
+}
+
 ------------------------------------------------------------
 -- Enumerations
 ------------------------------------------------------------
-
--- A key combination: any set of modifier keys plus one other key.
-value KeyCombo {
-    modifiers: Set<KeyModifier>
-    key: String            -- one non-modifier key, as macOS names it
-}
 
 enum KeyModifier { command | option | control | shift | fn }
 
@@ -102,6 +106,11 @@ enum Effect {
 }
 
 enum StickPart { none | direction | free }
+
+-- precise: the full report mode with the analog stick (dead zone, speed
+-- by deflection). simple: the Joy-Con's simple mode, all buttons but the
+-- stick only as 8 directions, fixed mouse and scroll speed.
+enum StickMode { precise | simple }
 
 enum CancelReason { escape | button | timeout | device_disconnected }
 
@@ -122,6 +131,7 @@ entity KnownDeviceType {
     configured: Boolean
     connected_count: Integer
     dead_zone_percent: Integer
+    stick_mode: StickMode
 
     mappings: Mapping with owner = this
     held: HeldInput with owner = this
@@ -224,6 +234,7 @@ config {
     default_dead_zone_percent: Integer = 15
     tap_duration: Duration = 0.3.seconds
     recording_timeout: Duration = 10.seconds
+    full_mode_linger: Duration = 2.minutes
 }
 
 ------------------------------------------------------------
@@ -243,13 +254,15 @@ rule DeviceConnects {
                 device_type: device_type,
                 configured: false,
                 connected_count: 1,
-                dead_zone_percent: config.default_dead_zone_percent
+                dead_zone_percent: config.default_dead_zone_percent,
+                stick_mode: precise
             )
 
-    -- Configured device types, their mappings and dead zones survive a
+    -- Configured device types, their mappings, dead zones and stick modes survive a
     -- restart; device types that are only detected are not stored.
-    -- After every connect Telekin switches the right Joy-Con's Home LED off
-    -- (macOS switches it on around connecting; the left Joy-Con has none).
+    -- After every connect, and with every report mode switch Telekin
+    -- triggers, it switches the right Joy-Con's Home LED off (macOS and
+    -- other apps switch it on; the left Joy-Con has none).
 
     @guidance
         -- Translation from macOS device notifications; the reason for a
@@ -277,15 +290,22 @@ rule DeviceDisconnects {
             if not known.configured:
                 not exists known
 
-    -- An unused Joy-Con goes to sleep as it would without Telekin: macOS
-    -- disconnects an idle controller after about 15 minutes, and Telekin
-    -- must not keep it awake. A setting for the idle time comes later.
+    -- Telekin never keeps macOS from seeing an unused Joy-Con as idle:
+    -- macOS manages idle controllers and their sleep itself. Telekin
+    -- doesn't imitate macOS's timing and doesn't disconnect on its own.
+    -- In stick_mode precise, Telekin holds the full report mode only while
+    -- the Joy-Con is used and for config.full_mode_linger after the last
+    -- input, then switches to the simple mode so macOS can count it as
+    -- idle. On the next input it switches back: buttons work right away
+    -- (the first press after a pause is never lost), the stick is ignored
+    -- until the full mode is confirmed.
+    -- In stick_mode simple, Telekin never switches to the full mode.
 
     @guidance
-        -- Today Telekin keeps the Joy-Con in full report mode, so macOS never
-        -- sees it idle. Options: back to the simple mode when idle, or
-        -- disconnect it yourself; let macOS finish its own setup before
-        -- Telekin sends commands.
+        -- In full report mode (0x30) macOS's idle counter stays at 0; in the
+        -- simple mode (0x3F) it rises (measured 2026-10-13). The simple mode
+        -- carries all buttons, with a different bit table, and the stick
+        -- only as an 8-way hat.
 }
 
 -- Setting up mappings --------------------------------------
@@ -357,6 +377,14 @@ rule SetDeadZone {
     requires: known.configured
     requires: percent >= 0 and percent <= 100
     ensures: known.dead_zone_percent = percent
+
+    -- Only used in stick_mode precise.
+}
+
+rule SetStickMode {
+    when: SetStickMode(user, known, mode)
+    requires: known.configured
+    ensures: known.stick_mode = mode
 }
 
 -- Recording an input chain --------------------------------
@@ -475,11 +503,16 @@ rule InputPressedAsTrigger {
     -- away from the hand, for direction names and for the free stick. Stick
     -- up scrolls content up (like the arrow-up key), independent of the
     -- system's natural scrolling.
-    -- A stick direction counts as pressed once the stick leaves the dead
-    -- zone in that direction; pushed diagonally, only the stronger axis
-    -- counts, so at most one direction is pressed. The free stick counts as
-    -- pressed outside the dead zone in any direction. Continuous actions
-    -- then stream the stick position, faster the further it is pushed.
+    -- In stick_mode precise, a stick direction counts as pressed once the
+    -- stick leaves the dead zone in that direction; pushed diagonally, only
+    -- the stronger axis counts, so at most one direction is pressed. The
+    -- free stick counts as pressed outside the dead zone in any direction.
+    -- Continuous actions then stream the stick position, faster the
+    -- further it is pushed.
+    -- In stick_mode simple, the stick reports 8 directions and no
+    -- deflection: up, down, left and right count as those directions; the
+    -- free stick counts as pressed in any of the 8. Continuous actions move
+    -- at a fixed speed in that direction.
     -- A held input holds the key or mouse button, so dragging works.
     -- mission_control opens Mission Control directly, not through its
     -- shortcut, which can be changed in the system.
@@ -487,6 +520,8 @@ rule InputPressedAsTrigger {
     @guidance
         -- Translation out: ActionStarted is key down (or mouse button down, or
         -- the start of a mouse or scroll stream), ActionEnded is key up.
+        -- In stick_mode simple: which direction a diagonal counts as, and the
+        -- fixed mouse and scroll speeds, are open.
 }
 
 rule InputReleased {
@@ -544,9 +579,10 @@ rule AppStarts {
         if first_start or not granted:
             SettingsOpened(with_permission_prompt: not granted)
 
-    -- The prompt explains how to grant "send events" (System Settings >
-    -- Privacy & Security > Accessibility) and offers a button to that pane;
-    -- it can be dismissed and the settings stay usable.
+    -- Without the permission the settings show a banner that explains how
+    -- to grant "send events" (System Settings > Privacy & Security >
+    -- Accessibility) and offers a button to that pane. It stays while the
+    -- permission is missing and blocks nothing; no pop-up.
 
     @guidance
         -- Deep link
@@ -641,6 +677,7 @@ surface DeviceSettings {
         known.configured
         known.connected
         known.dead_zone_percent
+        known.stick_mode
         app.permission_granted
         for m in known.mappings:
             m.enabled
@@ -654,6 +691,7 @@ surface DeviceSettings {
         AddMapping(user, known)
         RemoveDeviceType(user, known) when known.configured
         SetDeadZone(user, known, percent) when known.configured
+        SetStickMode(user, known, mode) when known.configured
         for m in known.mappings:
             SetChain(user, m, modifiers, input?)
             AssignAction(user, m, action)
@@ -671,6 +709,10 @@ surface DeviceSettings {
         -- recording can't take (F13–F20, combinations macOS intercepts).
         -- Example: pressing ⌥⇥ sets the action to ⌥⇥, and the window
         -- doesn't switch.
+        -- macOS sets fn by itself on arrow, navigation and function keys;
+        -- the recording drops it there, so ← stays ←. fn with those keys is
+        -- chosen from the key menu. Telekin's own output never ends up in a
+        -- recording.
 
     @guidance
         -- Layout and controls: Telekin - UI.yaml, which replaces this guidance.

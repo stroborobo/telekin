@@ -31,11 +31,15 @@ principles:
   - id: P6
     name: Never lose the row
     rule: Whenever a row is created or moves, it is selected, scrolled into view and briefly highlighted.
+  - id: P7
+    name: One window chrome
+    rule: The window keeps the same chrome on every page (unified title bar and toolbar, translucent sidebar); switching pages never changes the window style or its controls' types.
 
 window:
   title: Telekin Settings
   layout: sidebar + detail
-  chrome: no separate title bar; title and toolbar share one bar; translucent sidebar
+  chrome: no separate title bar; title and toolbar share one bar; translucent sidebar; the same on every page (P7)
+  toolbar: belongs to the window, not to a page; on General its buttons are disabled
   suggestion: >
     a split view in its own window, toolbar merged into the title bar
     (unified style, title hidden). The translucent sidebar comes with the
@@ -65,7 +69,7 @@ device_page:
   header:
     title: device_type.name
     subtitle:
-      connected: { text: Connected, style: green }
+      connected: { accessory: connected_dot, text: Connected, style: secondary }   # the same green dot as in the sidebar
       disconnected: { text: Not Connected, style: secondary }
     suggestion: "the window's title and subtitle instead of custom text"
     toolbar:
@@ -89,7 +93,7 @@ device_page:
     text: "Telekin can't send input to macOS until it has Accessibility access."
     button: { label: "Grant Access…", opens: accessibility_pane_deep_link }
     suggestion: "a custom row with a tinted rounded background and a link-style button"
-  content: [layers, stick]
+  content: [layers, controller_settings]
   empty_state:
     when: no mappings
     title: No Mappings
@@ -105,7 +109,7 @@ layers:
     otherwise: "<modifier chips> held"
   row_order:
     by: canonical input order of the input
-    source: TODO – existing fixed order in the code
+    source: shoulder buttons, face buttons, Plus/Home, Stick Press, stick directions, free stick (the device layer's display order)
     rows_without_input: last in their section
   sorting: always immediate; no deferred sorting
   suggestion: >
@@ -192,16 +196,33 @@ row:
       suggestion: "a borderless menu with an SF Symbol as label"
     key_combo:
       when: action.effect = key_combo and action.keys != null
-      look: keycaps
-      menu: key_menu
-      event: AssignAction
+      look: keycaps, one per modifier plus one for the key; each keycap is its own menu, like the chips on the input side
+      modifier_keycap:
+        menu: modifier_menu
+        event: AssignAction
+      key_keycap:
+        menu: key_menu
+        event: AssignAction
       suggestion: "the same menu-with-custom-label pattern as the chips, drawn as keycaps"
     key_placeholder:
       when: action.effect = key_combo and action.keys = null
       look: dashed field
       text: Choose Keys
       menu: key_menu
+    key_draft:
+      description: >
+        Modifiers chosen before a key. Editing state of the row only: a
+        KeyCombo always has a key, so nothing reaches the spec until the key
+        is chosen. Kept while the device page is open, never stored.
+      look: the chosen modifier keycaps, then a dashed "Choose Key" keycap
+      key_placeholder_menu: key_menu
+      completes: choosing a key sends AssignAction with the modifiers and the key
     hover_controls:
+      - id: add_modifier
+        look: dashed keycap with plus
+        menu: modifier_menu without modifiers already in the combination
+        when: action.effect = key_combo
+        suggestion: "the same keycap with a dashed border"
       - id: record_keys
         symbol: record.circle
         opens: states.action_key_recording
@@ -244,7 +265,7 @@ menus:
         items:
           - { label: Direction, submenu: [Up, Down, Left, Right] }
           - Free
-          - Press
+          - Press                   # shown as "Stick Press" on chips; labels use Title Case like the other menus
   effect_menu:
     selection: single, checkmark on current
     suggestion: "same pattern as input_menu, items with SF Symbols"
@@ -260,20 +281,24 @@ menus:
           - { label: Move Mouse, symbol: arrow.up.and.down.and.arrow.left.and.right }
           - { label: Scroll, symbol: arrow.up.and.down }
     note: Incompatible effects stay selectable; the row then shows "invalid".
+  modifier_menu:
+    purpose: Change or remove one modifier of the combination, or add one (from add_modifier).
+    selection: single, checkmark on current
+    items:
+      - section: Modifier
+        items: [Command ⌘, Option ⌥, Control ⌃, Shift ⇧, fn]
+        note: modifiers already in the combination are left out, except the current one
+      - separator
+      - { label: Remove, when: opened from a modifier keycap }
   key_menu:
     purpose: >
       Mirror of input_menu for the action side. Also covers keys that can't be
       recorded: Esc, F13–F20, combinations macOS intercepts first, and setting
       keys without a keyboard at hand.
-    selection: one key with checkmark; modifiers as checkmarks, any number
-    suggestion: "toggles for the modifiers, an inline picker per key group, groups as submenus"
+    selection: single, checkmark on current
+    suggestion: "an inline picker per key group, groups as submenus"
     items:
       - { label: "Record Keys…", opens: states.action_key_recording }
-      - separator
-      - section: Modifiers
-        items: [Command ⌘, Option ⌥, Control ⌃, Shift ⇧, fn]
-        behaviour: each click toggles one modifier and closes the menu (macOS menus close after a click)
-        when: action.keys != null       # a KeyCombo needs a key; without one the section is hidden
       - separator
       - section: Key
         items:
@@ -282,7 +307,7 @@ menus:
           - { label: Function Keys, submenu: [F1–F20] }
           - { label: Special Keys, submenu: [Esc, Return, Tab, Space, Delete, Forward Delete] }
           - { label: Navigation, submenu: [Up, Down, Left, Right, Home, End, Page Up, Page Down] }
-    choosing_a_key: keeps the current modifiers; event AssignAction
+    choosing_a_key: keeps the current modifiers (also those of key_draft); event AssignAction
     not_included: Media keys (volume, playback); they aren't keys in KeyCombo and would be their own effect.
   symbols_note: SF Symbol names are suggestions; check them in the SF Symbols app.
 
@@ -340,13 +365,29 @@ states:
       a small custom view listening to local key events while active;
       SwiftUI has no built-in shortcut recorder
 
-stick:
+controller_settings:
   label: Stick
+  place: provisional - below the layers, in the same scroll view (DD-17)
+  portable: >
+    Self-contained block: it reads and writes only the device type's own
+    settings (stick mode, dead zone; later LED and speeds), never the
+    mappings. It will likely move to its own page or sub-page once more
+    controller settings arrive, so nothing else may depend on where it sits.
+  suggestion: "its own SwiftUI view taking the KnownDeviceType, so moving it later stays a small, local change"
+  mode:
+    label: Stick Mode
+    control: segmented, two options
+    options:
+      - { value: precise, label: Precise, help: "Analog stick with dead zone; speed follows how far you push" }
+      - { value: simple, label: Simple, help: "8 directions, fixed speed; lets the controller sleep when unused" }
+    event: SetStickMode
+    enabled_when: configured
+    suggestion: "a segmented picker with a short help text below for the selected option"
   dead_zone:
     control: slider 0…100, step 1
     value_label: "<n> %"
     event: SetDeadZone
-    enabled_when: configured
+    enabled_when: configured and stick_mode = precise
     suggestion: "a labelled slider"
   preview:
     look: circle with the dead zone as inner disc, scaling with the slider
@@ -381,6 +422,7 @@ previews:
     - { id: hover_and_selected, shows: "hover controls on both sides, on the hovered and the selected row" }
     - { id: new_row, shows: "layers.follow_row: selected, highlighted, focus on Choose Action" }
     - { id: action_key_recording, shows: "keycaps replaced by the recorder field" }
+    - { id: key_draft, shows: "a ⌘ keycap plus the dashed Choose Key keycap" }
     - { id: disconnected, shows: "Not Connected subtitle, record buttons disabled" }
     - { id: no_permission, shows: "banner above the list" }
     - { id: empty, shows: "empty_state" }
@@ -393,9 +435,10 @@ previews:
     - { id: sidebar_mixed, shows: "configured and detected device types, General pinned at the bottom" }
     - { id: general_granted, shows: "Open at Login, Accessibility granted" }
     - { id: general_missing, shows: "Accessibility not granted, Grant Access button" }
+    - { id: page_switch, shows: "a device page and General side by side: identical window chrome (P7)" }
   by_hand:
     note: Open menus can't be previewed; check them in the running app.
-    items: [input_menu, effect_menu, key_menu, context_menu]
+    items: [input_menu, effect_menu, modifier_menu, key_menu, context_menu]
 
 decisions:
   - id: DD-01
@@ -475,7 +518,7 @@ decisions:
     items: [free-text note per mapping, drag and drop between layers, inspector, undo]
   - id: DD-15
     topic: Choosing action keys without recording
-    chosen: Symmetric to the input side; keycaps open key_menu, recording via a hover button and a menu item
+    chosen: Symmetric to the input side; each keycap is its own menu (modifier_menu or key_menu), a dashed keycap adds a modifier, recording via a hover button and a menu item
     reason: >
       Some keys can't be recorded (Esc, F13–F20, combinations macOS
       intercepts), and the app is meant to work without reaching for the
@@ -483,3 +526,17 @@ decisions:
     rejected:
       - { option: "Click records, a chevron opens the menu", reason: "Two click targets side by side; differs from the input side" }
       - { option: Special keys only inside the recorder, reason: "Hidden; only found while already recording" }
+      - { option: One menu for all keycaps with modifier toggles, reason: "macOS menus close after each click, so several modifiers mean several trips; differs from the chips on the input side" }
+  - id: DD-17
+    topic: Place of controller settings
+    chosen: For now below the layers on the device page, as before; stick mode joins the dead zone there
+    reason: Good enough to try the stick mode; revisit when more controller settings arrive (LED, speeds)
+    rejected:
+      - { option: '"Mappings | Controller" switch in the toolbar', reason: "The toolbar belongs to the window (P7); General would carry a control it can't use" }
+  - id: DD-16
+    topic: Modifiers before the key
+    chosen: Allowed as key_draft, an editing state of the row; the spec's KeyCombo stays strict (modifiers plus a key)
+    reason: Invalid combinations can't be represented in the spec; a draft lasts seconds
+    rejected:
+      - { option: Modifiers only after a key is set, reason: "Forces an order that doesn't match how people think of a shortcut" }
+      - { option: Optional key in KeyCombo, reason: "A KeyCombo without a key isn't one" }

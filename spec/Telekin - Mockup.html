@@ -137,7 +137,7 @@ h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
 .mi.hot { background: var(--accent); color: #fff; } .mi.hot .sub { color: #fff; }
 .mh { font-size: 11px; font-weight: 600; color: var(--text3); padding: 5px 8px 2px; }
 .msep { height: .5px; background: var(--chip-border); margin: 5px 6px; }
-.menu.subm { left: auto; right: calc(100% + 4px); top: 150px; width: 120px; }
+.menu.subm { left: auto; right: calc(100% + 4px); top: 70px; width: 120px; }
 
 .stick { display: flex; align-items: center; gap: 16px; padding: 12px 14px; }
 .stickviz { width: 46px; height: 46px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--chip-border); display: grid; place-items: center; flex: none; }
@@ -216,19 +216,12 @@ const ic = (n, s = 14) => `<svg class="ic" width="${s}" height="${s}" viewBox="0
 
 const INPUT_ICON = { 'Stick': 'move', 'Stick Press': 'press' };
 const chip = (label, cls = '') => `<span class="chip ${cls}">${INPUT_ICON[label] ? ic(INPUT_ICON[label], 12) : ''}${label}</span>`;
-const keycaps = (ks, open) => `<span class="keys ${open ? 'open' : ''}">${ks.map(k => `<span class="key">${k}</span>`).join('')}${open ? KEY_MENU : ''}</span>`;
+const keycaps = (ks, open) => `<span class="keys">${ks.map((k, i) => `<span class="key"${open && i === ks.length - 1 ? ' style="box-shadow: inset 0 0 0 1.5px var(--accent)"' : ''}>${k}</span>`).join('')}${open ? KEY_MENU : ''}</span>`;
 const effBtn = sym => `<span class="effbtn" title="Effect">${ic(sym)}${ic('chev', 9)}</span>`;
 
 const KEY_MENU = `
 <div class="menu" role="menu">
   <div class="mi"><span class="ck"></span>Record Keys…</div>
-  <div class="msep"></div>
-  <div class="mh">Modifiers</div>
-  <div class="mi"><span class="ck">✓</span><span class="grow">Command</span><span class="sub">⌘</span></div>
-  <div class="mi"><span class="ck"></span><span class="grow">Option</span><span class="sub">⌥</span></div>
-  <div class="mi"><span class="ck"></span><span class="grow">Control</span><span class="sub">⌃</span></div>
-  <div class="mi"><span class="ck">✓</span><span class="grow">Shift</span><span class="sub">⇧</span></div>
-  <div class="mi"><span class="ck"></span><span class="grow">fn</span></div>
   <div class="msep"></div>
   <div class="mh">Key</div>
   <div class="mi"><span class="ck"></span><span class="grow">Letters and Digits</span><span class="sub">›</span></div>
@@ -267,7 +260,7 @@ const STATES = [
     caption: 'Your mappings in three layers. <code>R</code> carries the muted <code>tap</code> badge because R is a modifier in ZR + R. Rows without an action show <code>Choose Action</code>.',
     mut: L => L },
   { id: 'statuses', label: 'Row statuses',
-    caption: 'One row per status: invalid (<code>B → Scroll</code>, button vs. continuous), duplicate (two <code>X</code> rows), disabled (<code>Y</code>), key combination without keys (<code>+ → Choose Keys</code>). See <code>row.trailing.status</code>, <code>row.action.key_placeholder</code>.',
+    caption: 'One row per status: invalid (<code>B → Scroll</code>, button vs. continuous), duplicate (two <code>X</code> rows), disabled (<code>Y</code>), key combination without keys (<code>+ → Choose Keys</code>), modifiers chosen before the key (<code>Home → ⌘ Choose Key</code>, an editing state, not stored). See <code>row.trailing.status</code>, <code>row.action.key_placeholder</code>, <code>row.action.key_draft</code>.',
     mut: L => {
       const r0 = L[0].rows;
       r0.splice(1, 0, { in: 'B', act: { t: 'eff', name: 'Scroll', sym: 'scroll' }, status: 'invalid' });
@@ -275,10 +268,11 @@ const STATES = [
       r0.splice(3, 0, { in: 'X', act: { t: 'keys', k: ['Space'] }, status: 'dup' });
       find(L, 0, 'Y').enabled = false;
       r0.splice(r0.length - 1, 0, { in: '+', act: { t: 'keys', k: null } });
+      r0.splice(r0.length - 1, 0, { in: 'Home', act: { t: 'keys', k: null, draft: ['⌘'] } });
       return L;
     } },
   { id: 'hover', label: 'Hover and selected',
-    caption: 'Hover on <code>Y</code> shows the controls on both sides: dashed chip to add a modifier, record on controller, record keys, delete. The selected row <code>SL</code> shows them too. See <code>states.hover</code>.',
+    caption: 'Hover on <code>Y</code> shows the controls on both sides: dashed chip or keycap to add a modifier, record on controller, record keys, delete. The selected row <code>SL</code> shows them too. See <code>states.hover</code>.',
     mut: L => { find(L, 0, 'Y').hover = true; find(L, 0, 'SL').sel = true; return L; } },
   { id: 'newrow', label: 'New row',
     caption: 'After recording <code>ZR + B</code> the new row sits in its layer: selected, briefly highlighted, scrolled into view, focus ring on <code>Choose Action</code>. Click the tab again to replay. See <code>layers.follow_row</code>.',
@@ -293,7 +287,7 @@ const STATES = [
     caption: 'The keycaps of <code>X</code> became the recorder. Any combination is taken; Esc ends it without a change. See <code>states.action_key_recording</code>.',
     mut: L => { const r = find(L, 0, 'X'); r.recKeys = true; r.sel = true; return L; } },
   { id: 'keymenu', label: 'Key menu',
-    caption: 'Clicking the keycaps opens <code>key_menu</code>: record, toggle modifiers, pick a key, including keys the recorder can\'t take (Esc, F13–F20). Mirror of <code>input_menu</code> on the input side.',
+    caption: 'Each keycap is its own menu, like the chips on the input side. The key <code>]</code> opens <code>key_menu</code>: record, or pick a key, including keys the recorder can\'t take (Esc, F13–F20). The modifier keycaps open <code>modifier_menu</code>; the dashed keycap on hover adds a modifier.',
     mut: L => { const r = find(L, 0, 'SL'); r.menu = true; r.sel = true; return L; } },
   { id: 'disconnected', label: 'Disconnected',
     caption: 'Not connected: both record buttons are disabled (hovered row <code>A</code>), <code>+</code> adds an empty row right away.',
@@ -321,8 +315,9 @@ function rowHTML(r, mods, st) {
   else if (r.act.t === 'keys') {
     const keyPart = r.recKeys ? '<span class="recfield">Type Shortcut…</span>'
       : r.act.k ? keycaps(r.act.k, r.menu)
+      : r.act.draft ? `<span class="keys">${r.act.draft.map(k => `<span class="key">${k}</span>`).join('')}</span><span class="ph">Choose Key</span>`
       : '<span class="ph">Choose Keys</span>';
-    action = effBtn('keyboard') + keyPart + `<span class="icbtn hc" title="Record Keys…">${ic('record')}</span>`;
+    action = effBtn('keyboard') + keyPart + `<span class="chip add hc" title="Add Modifier">${ic('plus', 10)}</span><span class="icbtn hc" title="Record Keys…">${ic('record')}</span>`;
   } else action = effBtn(r.act.sym) + `<span class="eff">${r.act.name}</span>`;
   const status = r.status === 'invalid' ? `<span class="st-invalid" title="B and Scroll don't fit together.">${ic('xoct')}</span>`
     : r.status === 'dup' ? `<span class="st-dup" title="Fires together with the other X row. All matching rows fire.">${ic('warn')}</span>` : '';
@@ -350,7 +345,7 @@ function toolbar(st) {
   if (st.general) return `<div class="toolbar"><div class="title"><div class="t1">General</div></div></div>`;
   return `<div class="toolbar">
     <div class="title"><div class="t1">Joy-Con (R)</div>
-      <div class="t2 ${st.disconnected ? '' : 'ok'}">${st.disconnected ? 'Not Connected' : 'Connected'}</div></div>
+      <div class="t2" style="display:flex;align-items:center;gap:4px">${st.disconnected ? 'Not Connected' : '<span class="dot"></span>Connected'}</div></div>
     <span class="tbtn" title="Add Mapping (⌘N)">${ic('plus', 15)}</span>
     <span class="tbtn" title="More">${ic('more', 15)}</span>
   </div>`;
@@ -359,6 +354,10 @@ function toolbar(st) {
 const banner = `<div class="banner">${ic('warn', 15)}<span class="grow">Telekin can't send input to macOS until it has Accessibility access.</span><span class="link">Grant Access…</span></div>`;
 
 const stickSection = (pct) => `<div class="sec">Stick</div>
+  <div class="group form" style="margin-bottom:6px">
+    <div class="frow"><span>Stick Mode</span><span class="tabs"><button aria-pressed="true">Precise</button><button aria-pressed="false">Simple</button></span></div>
+    <div class="frow" style="color:var(--text2);font-size:12px">Analog stick with dead zone; speed follows how far you push.</div>
+  </div>
   <div class="group stick">
     <div class="stickviz"><div id="dz" style="width:${pct}%;height:${pct}%"></div></div>
     <label>Dead Zone<input id="dzr" type="range" min="0" max="100" step="1" value="${pct}"></label>
