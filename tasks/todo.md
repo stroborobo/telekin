@@ -171,7 +171,7 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 **Description:** README: vault path and spec commit `048aec2`, status, new *Entscheidungen* (key recorder tap, fn flag, KeyCombo representation, idle sleep, banner), open points. One `kind: result` file in the vault: what works, what's open, where it lives, the decisions the spec order settled.
 **Acceptance criteria:**
 - [ ] README matches the code; no old vault path
-- [ ] Result file in `000 Inbox/` with the AGENTS.md frontmatter
+- [ ] Result file in `000 Inbox/` with the CLAUDE.md frontmatter
 **Verification:** read-through; `make test`.
 **Dependencies:** 1–11
 **Files:** `README.md`, vault `000 Inbox/…`
