@@ -6,7 +6,7 @@ SOURCES := Package.swift $(shell find Sources -name '*.swift')
 LOG := $(CURDIR)/build/app.log
 LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
-.PHONY: test app run install stop clean
+.PHONY: test app run install stop clean probe
 
 test:
 	swift test
@@ -60,6 +60,15 @@ install: app stop
 
 stop:
 	pkill -x Telekin || true
+
+build/hidprobe: tools/hidprobe.swift
+	mkdir -p $(@D)
+	swiftc -O -o $@ $<
+
+# Logs the Joy-Con's raw input reports. Reads without exclusive access, so it
+# runs beside Telekin and sees whichever report mode Telekin has set.
+probe: build/hidprobe
+	$<
 
 clean:
 	rm -rf build .build
