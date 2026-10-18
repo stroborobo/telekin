@@ -1,8 +1,10 @@
 # Builder rules (from Autoforge)
 
-A copy of `rules/autoforge.md` in `~/src/stroborobo/autoforge`; copied, not
-imported, so an unattended run loads it without approval. Change it there and
-copy it again; this project's own rules go into its `CLAUDE.md`.
+A copy of `rules/autoforge.md` in `~/src/stroborobo/autoforge`, kept current
+by `autoforge update`; copied, not imported, so an unattended run loads it
+without approval. Don't edit it here: change the template there, with a
+changelog entry, and run `autoforge update`. This project's own rules go into
+its `CLAUDE.md`.
 
 The thinking happens in Bo's Obsidian vault "Braindump" in iCloud
 (`~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Braindump`); code
@@ -13,8 +15,12 @@ and builds live here, because builds don't belong in iCloud.
 - `README.md`: goal, status, findings. Link the vault note it came from, if
   there is one.
 - `flake.nix` and `.envrc` if it needs tools of its own.
-- `Makefile` as the single place for its commands. Use real file targets and
-  dependencies where they fit, not only phony command lists.
+- `Makefile` as the single entry point for the project's commands; Nix and
+  other tools sit behind its targets. Use real file targets and dependencies
+  where they fit, not only phony command lists.
+- A project that can be put to use by a command gets `make install` for it.
+  One that can't (a userscript that can only be pasted) gets no `install`
+  target; its README says how instead.
 
 ## Tools
 
@@ -33,9 +39,7 @@ and builds live here, because builds don't belong in iCloud.
 ## Specs from the vault
 
 - A project built from a vault spec has `spec/`: a snapshot copied from the
-  vault by `autoforge_handover.py` (plugin `braindump`,
-  `~/src/stroborobo/braindump-tools/skills/autoforge/scripts/`).
-  `spec/SOURCE.md` names the vault commit and paths. Never edit `spec/`; a
+  vault by `autoforge handover`. `spec/SOURCE.md` names the vault commit and paths. Never edit `spec/`; a
   new spec version arrives as a new snapshot commit.
 - The `build` plugin (`/estimate`, `/plan`, `/build`, from
   `~/src/stroborobo/agent-skills`) works from it. Don't run a spec-writing step here: specs are written in
