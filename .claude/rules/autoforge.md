@@ -73,8 +73,9 @@ Rules for every run:
   it showed, and are committed. Code from `probe/` reaches the real code
   only test-first.
 - Every run ends with exactly one report, committed in `reports/`. The run's
-  last message starts with the report's absolute path. Don't write into the
-  vault: the session that started the run copies the report there.
+  last message starts with the report's absolute path; if the prompt names
+  a calling session, also send it that path with SendMessage. Don't write
+  into the vault: the session that started the run copies the report there.
 
 ## Run report
 
