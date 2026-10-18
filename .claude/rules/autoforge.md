@@ -1,7 +1,8 @@
 # Builder rules (from Autoforge)
 
-Copied from Autoforge's `CLAUDE.md` when this project left the autoforge repo
-(2026-10-18). This project's own rules go into its `CLAUDE.md`, not here.
+A copy of `rules/autoforge.md` in `~/src/stroborobo/autoforge`; copied, not
+imported, so an unattended run loads it without approval. Change it there and
+copy it again; this project's own rules go into its `CLAUDE.md`.
 
 The thinking happens in Bo's Obsidian vault "Braindump" in iCloud
 (`~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Braindump`); code
