@@ -1,2 +1,5 @@
 build/
 .build/
+.DS_Store
+.direnv/
+.claude/settings.local.json
