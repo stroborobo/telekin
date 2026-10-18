@@ -36,41 +36,85 @@ and builds live here, because builds don't belong in iCloud.
   vault's `autoforge_handover.py`. `spec/SOURCE.md` names the vault commit
   and paths. Never edit `spec/`; a new spec version arrives as a new snapshot
   commit.
-- The `build` plugin (`/plan`, `/build`, from `~/src/stroborobo/agent-skills`)
-  builds from it. Don't run a spec-writing step here: specs are written in
+- The `build` plugin (`/estimate`, `/plan`, `/build`, from
+  `~/src/stroborobo/agent-skills`) works from it. Don't run a spec-writing step here: specs are written in
   the vault.
 - `spec/` always contains `Decision rules.md` and `Spec defaults.md`; they
   apply wherever the spec is silent. `Decision rules.md` holds the binding
   levels (fixed, decided, open), the order for when rules and results
   conflict, and when to ask; `Spec defaults.md` says where decisions and
   spec updates go, and holds defaults such as strict input.
-- Never decide an unclear or contradictory point of the spec in code, unless
-  the order in `Decision rules.md` settles it; then decide and report it in
-  the `kind: result` file. Otherwise ask back through the vault: write a file
-  into the vault's `000 Inbox/`, named
-  `YYYY-MM-DD HHmm Autoforge <slug> <short topic>.md` (time from `date`),
-  with this frontmatter and one point per paragraph:
-
-  ```
-  ---
-  type: capture
-  created: <ISO timestamp from date>
-  via: autoforge
-  from: <slug>
-  spec-commit: <hash from spec/SOURCE.md>
-  kind: question | result | lesson
-  ---
-  ```
-
-  Don't commit in the vault; its Inbox session processes and commits it. If
-  a Claude session named "Inbox" is listed, send it one line with the file
-  path.
-- When a project is done, write one `kind: result` file the same way: what
-  works, what's open, where it lives.
 - The project README records the spec commit it was built from.
 - Specs in `spec/` are written in German or English and may contain vault
   wikilinks (`[[...]]`). Treat those as hints; the spec is meant to be
   self-contained.
+
+## Runs
+
+A run is the work on one spec snapshot with one task, named in the prompt
+that starts it:
+
+- **estimate** (`/estimate`): try the core tools for about ten minutes and
+  report what is unclear, infeasible, or would make the build much simpler.
+  It runs while the spec is still being reviewed, like a request for
+  comments.
+- **implement** (`/plan`, then `/build auto`): plan and build the snapshot.
+
+Rules for every run:
+
+- Before anything becomes a question: decide what `spec/Decision rules.md`
+  settles, and look up missing facts yourself (docs, source code, a quick
+  probe). Ask only what needs knowledge from the vault or Bo's intent.
+  Never decide an unclear or contradictory point in code when the Decision
+  rules don't settle it; it goes under *Questions*.
+- Nothing you try is thrown away: probes, spikes and experiments live under
+  `probe/` in this repo, each with a line in `probe/README.md` saying what
+  it showed, and are committed. Code from `probe/` reaches the real code
+  only test-first.
+- Every run ends with exactly one report, committed in `reports/`. The run's
+  last message names the report's path. Don't write into the vault: the
+  session that started the run copies the report there.
+
+## Run report
+
+File: `reports/YYYY-MM-DD HHmm Autoforge <slug> <task>.md`, time from `date`.
+Nothing personal in it: the repo may become public one day. Write "None."
+under an empty section.
+
+```
+---
+type: capture
+created: <ISO timestamp from date>
+via: autoforge
+from: <slug>
+spec-commit: <hash from spec/SOURCE.md; both, oldest first, if a new snapshot arrived during the run>
+kind: run
+---
+
+# Result
+
+<first line: the release note, what a user notices; for estimate: what was tried>
+
+What works, what is open, where it lives (paths, commands, `probe/` items).
+
+# Spec proposals
+
+## <short title>
+- Where: <spec file and section or rule>
+- Proposal: <the change>
+- Reason: <why>
+
+# Questions
+
+## <short question>
+From: <spec file and section>. One or two lines of context.
+- [ ] A: <option>
+- [ ] B: <option>
+
+# Worth checking
+
+- <each decision you made yourself per the Decision rules, and why>
+```
 
 ## Commits
 
