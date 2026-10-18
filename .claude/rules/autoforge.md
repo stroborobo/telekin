@@ -34,7 +34,7 @@ and builds live here, because builds don't belong in iCloud.
 
 - A project built from a vault spec has `spec/`: a snapshot copied from the
   vault by `autoforge_handover.py` (plugin `braindump`,
-  `~/src/stroborobo/braindump-tools/skills/vault/scripts/`).
+  `~/src/stroborobo/braindump-tools/skills/autoforge/scripts/`).
   `spec/SOURCE.md` names the vault commit and paths. Never edit `spec/`; a
   new spec version arrives as a new snapshot commit.
 - The `build` plugin (`/estimate`, `/plan`, `/build`, from
