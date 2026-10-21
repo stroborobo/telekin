@@ -89,12 +89,14 @@ under an empty section.
 
 ```
 ---
-type: capture
-created: <ISO timestamp from date>
+type: report
+description: <one sentence: the release note, what a user notices; for estimate: what was tried>
+created: <ISO datetime with offset from date, unquoted, e.g. 2026-10-21T14:05:00+02:00>
 via: autoforge
-from: <slug>
+project: <slug>
+operation: <estimate | implement>
 spec-commit: <hash from spec/SOURCE.md; both, oldest first, if a new snapshot arrived during the run>
-kind: run
+agent: claude/<model id of the session, e.g. claude-opus-5-5>
 ---
 
 # Result
@@ -121,6 +123,10 @@ From: <spec file and section>. One or two lines of context.
 
 - <each decision you made yourself per the Decision rules, and why>
 ```
+
+- Quote `description` in double quotes when it contains `: ` or ` #` or
+  starts with a special character, so the YAML stays valid.
+- `operation` is `estimate` or `implement`, nothing else.
 
 ## Commits
 
