@@ -80,6 +80,14 @@ Rules for every run:
   last message starts with the report's absolute path; if the prompt names
   a calling session, also send it that path with SendMessage. Don't write
   into the vault: the session that started the run copies the report there.
+- Done is final: the run's done message (the last message and, with a
+  calling session, the SendMessage) closes the run; after it, the run's
+  report is never changed, because the vault may already hold its copy.
+- Work that follows in the same session (Bo tests and asks for a fix) is a
+  follow-up run: its own report with its own timestamp in the file name
+  and `created`, `operation` for what it did, a *Result* that names the
+  earlier report's file, its own commit, and its own done message to the
+  same calling session.
 
 ## Run report
 
