@@ -6,7 +6,7 @@ SOURCES := Package.swift $(shell find Sources -name '*.swift')
 LOG := $(CURDIR)/build/app.log
 LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
-.PHONY: test app run install stop clean probe
+.PHONY: test app run install stop clean probe battery-probe
 
 test:
 	swift test
@@ -69,6 +69,14 @@ build/hidprobe: tools/hidprobe.swift
 # runs beside Telekin and sees whichever report mode Telekin has set.
 probe: build/hidprobe
 	$<
+
+build/batteryprobe: tools/batteryprobe.swift
+	mkdir -p $(@D)
+	swiftc -O -o $@ $<
+
+# Logs the battery level of connected Joy-Cons for DURATION seconds (default 15).
+battery-probe: build/batteryprobe
+	$< $(DURATION)
 
 clean:
 	rm -rf build .build
