@@ -87,7 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showSettings() {
         if settingsWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(store: store)))
-            window.title = "Telekin Settings"
+            // No window.title here: the pages set it (navigationTitle), and a title set here won on the first opening.
             window.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
             window.toolbarStyle = .unified
             window.setContentSize(NSSize(width: 1000, height: 520))
