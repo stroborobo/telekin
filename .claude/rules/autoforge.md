@@ -93,7 +93,9 @@ Rules for every run:
 
 File: `reports/YYYY-MM-DD HHmm <slug> build - <what happened>.md`, time
 from `date`, for example `2026-10-24 1700 mudpic build - tagging built`.
-`build` is the builder's session name. The part after ` - ` is required:
+`<slug>` is the repo's directory name, the same value as `project:`
+(`telekin`, `mudpic`). `build` is the fixed word after it, so a name reads
+`<slug> build - …`, never `build build`. The part after ` - ` is required:
 a few English words on the outcome, not the operation alone
 ("implement" or "estimate" says nothing), with no `/`, `:` or `#`. A
 follow-up run names its own outcome. Nothing personal in the report: the
