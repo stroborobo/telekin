@@ -236,3 +236,13 @@ Bo found the window slower since round 5. Measured first (`probe/settings-open-t
 ## Follow-up run: Settings title stays "Untitled" (no new snapshot, spec `d5d9cb0`)
 
 - [x] Task 26: The window title is the page's `navigationTitle` from the first opening on (cause: window built with `NSWindow(contentViewController:)` and its style changed afterwards)
+
+## Follow-up run: lazy rows and faster page switching (no new snapshot, spec `d5d9cb0`)
+
+Bo found switching controllers in the sidebar slow (the detail page is rebuilt). Measured first (`probe/settings-first-open.py`, mode `switch`), then built what the measurements showed.
+
+- Measured: switch 110–140 ms at 12 rows, ~445 ms at 50, ~960 ms at 100, all of it SwiftUI building every row. The per-row `Menu` contents are only ~15 % of that (menus replaced by their labels: 110 → 92 ms), and nothing on top of lazy rows, so the menus stay as they are.
+- Decision: `LazyVStack` for the layers and for the rows of a card (`LayerList`). Keeping both pages alive (ZStack) was not tried: lazy rows already bring the switch to ~40–50 ms for any row count.
+- `follow_row` needed a change: `scrollTo(rowID)` cannot find a row inside an unbuilt lazy card, so `LayerList` first scrolls to the row's layer (a direct child of the outer lazy stack), then centres the row.
+
+- [x] Task 27: Lazy rows in `LayerList`, `follow_row` scrolling through the layer, measured before/after
