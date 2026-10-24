@@ -366,7 +366,7 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 
 ## Follow-up: Experiments on Settings speed (no spec change)
 
-Task 27 (lazy rows) was reverted (`9d41d2a`); this round is experiments plus one fix.
+Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this round is experiments plus one fix.
 
 ### Task 28: Experiments kept as patches under `probe/` ✅
 **Acceptance criteria:**

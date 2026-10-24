@@ -239,7 +239,7 @@ Bo found the window slower since round 5. Measured first (`probe/settings-open-t
 
 ## Follow-up run: experiments on Settings speed (no new snapshot, spec `d5d9cb0`)
 
-Experiments only (patches in `probe/`); the lazy-rows change of the previous round is reverted.
+Experiments only (patches in `probe/`); the lazy-rows change of the previous round was reverted by 9d41d2a and restored afterwards.
 
 - [x] Task 28: Experiments (strip probes, flat lazy list, stick footer deferral)
 - [x] Task 29: Page state resets when the controller changes (`DevicePage.swift`)
