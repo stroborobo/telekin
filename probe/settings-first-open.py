@@ -1,7 +1,8 @@
 """Instruments a telekin checkout (path as argument) to measure the first Settings opening.
 
 TELEKIN_PROBE_MODE picks what the app does 1 s after launch (the permission
-opening at launch is suppressed; settings come from TELEKIN_PROBE_SETTINGS if set):
+opening at launch is suppressed; settings must come from TELEKIN_PROBE_SETTINGS, never Bo's own file;
+HID input and event output are off in every mode):
   none        nothing (memory baseline)
   empty       first window: an empty SwiftUI view (Text), timed and shown
   sidebar     Sidebar alone in a hosting controller, timed and shown
@@ -25,6 +26,9 @@ a = a.replace("            .appendingPathComponent(\"Telekin/settings.json\")))"
               "            .appendingPathComponent(\"Telekin/settings.json\")))\n    var probeWindows: [NSWindow] = []", 1)
 a = a.replace("if case .openSettings = action { self?.showSettings() }",
               'if case .openSettings = action, ProcessInfo.processInfo.environment["TELEKIN_PROBE_MODE"] == nil { self?.showSettings() }', 1)
+# Probe instances run beside the installed app: no Joy-Con input, no posted key or mouse events.
+a = a.replace("        hid?.start()\n", '        if ProcessInfo.processInfo.environment["TELEKIN_PROBE_MODE"] == nil { hid?.start() }\n', 1)
+a = a.replace("            output.perform(action)\n", '            if ProcessInfo.processInfo.environment["TELEKIN_PROBE_MODE"] == nil { output.perform(action) }\n', 1)
 a = a.replace("        RunLoop.main.add(permissionTimer, forMode: .common)\n", """        RunLoop.main.add(permissionTimer, forMode: .common)
         if let mode = ProcessInfo.processInfo.environment["TELEKIN_PROBE_MODE"] {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in probeRun(mode) }

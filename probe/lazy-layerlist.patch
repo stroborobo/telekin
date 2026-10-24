@@ -1,0 +1,22 @@
+diff --git a/Sources/Telekin/LayerList.swift b/Sources/Telekin/LayerList.swift
+index f9613ab..be7cf4e 100644
+--- a/Sources/Telekin/LayerList.swift
++++ b/Sources/Telekin/LayerList.swift
+@@ -32,7 +32,7 @@ struct LayerList<Footer: View>: View {
+             let columns = columns(for: geometry.size.width)
+             ScrollViewReader { proxy in
+                 ScrollView {
+-                    VStack(alignment: .leading, spacing: 0) {
++                    LazyVStack(alignment: .leading, spacing: 0) {
+                         ForEach(known.layers) { layer in
+                             LayerTitle(layer: layer)
+                                 .font(.caption.weight(.semibold))
+@@ -67,7 +67,7 @@ struct LayerList<Footer: View>: View {
+     }
+ 
+     private func card(_ layer: Layer, _ columns: RowColumns) -> some View {
+-        VStack(spacing: 0) {
++        LazyVStack(spacing: 0) {
+             ForEach(Array(layer.rows.enumerated()), id: \.element.id) { index, row in
+                 if index > 0 { Divider() }
+                 MappingRowView(row: row, known: known, isSelected: selection == row.id, columns: columns,
