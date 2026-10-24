@@ -86,9 +86,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(store: store)))
-            // No window.title here: the pages set it (navigationTitle), and a title set here won on the first opening.
-            window.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
+            // The style is set at creation and the view attached after it: with NSWindow(contentViewController:) and a
+            // styleMask change afterwards the pages' navigationTitle never reached the first window ("Untitled").
+            // No window.title here: the pages set it, and a title set here would win.
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 520),
+                                  styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
+            window.contentViewController = NSHostingController(rootView: SettingsView(store: store))
             window.toolbarStyle = .unified
             window.setContentSize(NSSize(width: 1000, height: 520))
             window.isReleasedWhenClosed = false

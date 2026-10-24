@@ -232,3 +232,7 @@ None: two small tasks, nothing in the spec costs more than it gives.
 Bo found the window slower since round 5. Measured first (`probe/settings-open-timing.py`), then one fix; no new tasks beyond this.
 
 - [x] Task 25: Reopening does not rebuild the view (cause: round 5's fresh `SettingsView` per reopening, ~430 ms)
+
+## Follow-up run: Settings title stays "Untitled" (no new snapshot, spec `d5d9cb0`)
+
+- [x] Task 26: The window title is the page's `navigationTitle` from the first opening on (cause: window built with `NSWindow(contentViewController:)` and its style changed afterwards)

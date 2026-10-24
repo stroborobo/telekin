@@ -355,3 +355,11 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 - [x] Measured reopening: baseline ~10 ms, after round 5 ~430 ms, after the fix ~35 ms (`probe/settings-open-timing.py`)
 - [x] The initial rule still applies on each opening (`store.settingsReopened`)
 **Verification:** `make test`, release build probe.
+
+## Follow-up: Settings title stays "Untitled"
+
+### Task 26: Title from the first opening on ✅
+**Acceptance criteria:**
+- [x] On the real window (probe, app bundle): title is the page's on first opening, after switching to General, after reopen
+- [x] No second writer of the title in `AppDelegate`
+**Verification:** `probe/settings-title.py`; `make test`.
