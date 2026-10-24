@@ -5,6 +5,7 @@ import TelekinCore
 /// view item is told directly that it cannot collapse.
 private struct SidebarLock: NSViewRepresentable {
     final class Anchor: NSView {
+        private var observed: (item: NSSplitViewItem, observation: NSKeyValueObservation)?
         // The split view exists only after SwiftUI has built the window's view tree, hence the next run loop pass.
         override func viewDidMoveToWindow() { DispatchQueue.main.async { [weak self] in self?.lock() } }
         func lock() {
@@ -13,7 +14,10 @@ private struct SidebarLock: NSViewRepresentable {
                 if let found = (view as? NSSplitView)?.delegate as? NSSplitViewController { return found }
                 return view.subviews.lazy.compactMap(controller(in:)).first
             }
-            controller(in: root)?.splitViewItems.first?.canCollapse = false
+            guard let item = controller(in: root)?.splitViewItems.first, item !== observed?.item else { return }
+            // SwiftUI sets canCollapse back to true when the page changes, so it is held at false.
+            item.canCollapse = false
+            observed = (item, item.observe(\.canCollapse) { item, _ in if item.canCollapse { item.canCollapse = false } })
         }
     }
 
