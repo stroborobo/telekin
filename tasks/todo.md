@@ -319,3 +319,31 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 ### Checkpoint R4
 - [ ] `make test` green, `make app` builds
 - [ ] Report committed in `reports/`
+
+## Round 5: one source of truth for the selection (spec `d5d9cb0`)
+
+### Task 23: Initial selection rule in the core ✅
+**Description:** Pure `initialSelection(of:)` in `TelekinCore`: first connected configured, else first configured, else first detected, else nil (General).
+**Acceptance criteria:**
+- [ ] Tests: connected configured wins over an earlier unconnected configured; no connected → first configured; only detected → first detected; empty → nil
+- [ ] Configured-but-unplugged and detected-and-connected mixes behave as the order says
+**Verification:** tests first (red, then green): `swift test --filter InitialSelection`; `make test` green
+**Dependencies:** None
+**Files:** `Sources/TelekinCore/Selection.swift` (new), `Tests/TelekinCoreTests/InitialSelectionTests.swift` (new)
+**Scope:** XS
+
+### Task 24: One selection state in the window
+**Description:** `SettingsView` keeps one non-optional `selection` initialised from the rule; `current` is removed; sidebar highlight (devices and General), toolbar, title and page read it. A removed or unplugged-detected selected type resets via the same rule in one place. `showSettings` builds a fresh view per opening. README decisions.
+**Acceptance criteria:**
+- [ ] Opening with a connected configured type: that item is highlighted in the sidebar, titled in the window, and its page shown; same for first configured, first detected, General
+- [ ] Clicking another item or "Set Up" moves highlight, title and page together
+- [ ] Removing the selected device selects the rule's result, still in agreement
+- [ ] No second derivation of the selection remains in `SettingsView.swift`/`Sidebar` (`grep current`)
+**Verification:** `make test`; `make app`; snapshot per start case (Snapshots/Previews) shows highlight and title together; 👉 Bo: restart with a Joy-Con connected, open Settings
+**Dependencies:** 23
+**Files:** `SettingsView.swift`, `AppDelegate.swift`, `Previews.swift`, `Snapshots.swift` (if cases are added), `README.md`
+**Scope:** S
+
+### Checkpoint R5
+- [ ] `make test` green, `make app` builds
+- [ ] Report committed in `reports/`

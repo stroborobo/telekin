@@ -191,3 +191,38 @@ Dependency: 21 → 22. Hardware verification (Claude Desktop overlay stays open 
 ### Simplifications from planning
 
 None: the rule is a small, contained change.
+
+## Round 5: one source of truth for the selection (vault commit `d5d9cb0`)
+
+Rounds 1–4 above are finished; this round extends the plan in place. The snapshot changes only `Telekin - UI.yaml`: `initial_selection` is now [first connected configured, first configured, first detected, general], and a new `selection_rule` says the sidebar highlight, the window title and the page always name the same item, from the first opening on, also when the selection comes from `initial_selection` rather than a click, with one source of truth.
+
+### Cause (read in `SettingsView.swift`)
+
+`selection` (`@State`, starts `nil`, bound to the sidebar `List`) and `current` (derived: falls back to first configured / first detected / General) are two sources. With `selection == nil` the page and the title (set by the page via `navigationTitle`) show the fallback, but the sidebar `List` highlights nothing. The General button already highlights from `current`, the device rows only from `selection`. Also the fallback ignores `connected`, so the new first rule is missing.
+
+### Decisions (open points, go into the README under *Entscheidungen*)
+
+- **Pure rule in the core.** `initialSelection(of devices: [KnownDeviceType]) -> DeviceType?` in `TelekinCore` (nil = General): first connected and configured, else first configured, else first detected. Tested; the shell maps nil to `.general`. Keeps "first" as the order of `state.devices` (the sidebar's order).
+- **One state, always a value.** `selection` becomes `SidebarItem` (non-optional), initialised from the rule in `init` (an explicit `initialSelection` still wins, for previews). `current` is deleted; sidebar, toolbar, title and page read `selection` only. The sidebar `List` binds to it (via an optional adapter binding that ignores `nil`, since `List(selection:)` can emit nil on empty-space clicks), and the General button highlights from it too.
+- **Selected type disappears** (detected and unplugged, device removed): the selection is reset with the same rule in one place (`onChange` of the device list), never derived separately in the body. Reset happens in the same update, so the three never disagree for a frame beyond that update.
+- **Fresh rule on each opening.** The window object lives on (`isReleasedWhenClosed = false`), so the rule would run once per launch and a Joy-Con connected later would never be preferred. Decision: `showSettings` builds a new `SettingsView` when the window was closed (not when it is merely re-fronted), so every opening applies the rule to the current devices. Window state (size) is unaffected. Spec silent on reopening; goes under *Worth checking*.
+- **Devices connecting while the window is open** do not move the selection (the rule is for the initial selection only).
+
+### Task list (round 5)
+
+- [x] Task 23: Initial selection rule in the core (tests first)
+- [ ] Task 24: One selection state in the window (sidebar, title, page agree), fresh rule per opening, README, Checkpoint R5
+
+Dependency: 23 → 24. Verification of the visual agreement is a snapshot per start case (first connected, first configured only, first detected, General); Bo confirms on the real window after a restart.
+
+### Risks
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Non-optional selection and `List(selection:)` clash (nil on deselect) | Med | Adapter binding ignores nil; snapshot test of the four start cases |
+| Previews (`initialSelection:` parameter) change meaning | Low | Keep the parameter, nil means "apply the rule" |
+| Devices not yet populated when the view is built (HID connects after launch) | Low | Window is opened by the user after launch; rule re-runs per opening; if the list is empty at build time the result is General (acceptable, noted) |
+
+### Simplifications from planning
+
+None: two small tasks, nothing in the spec costs more than it gives.
