@@ -516,6 +516,19 @@ rule InputPressedAsTrigger {
     -- A held input holds the key or mouse button, so dragging works.
     -- mission_control opens Mission Control directly, not through its
     -- shortcut, which can be changed in the system.
+    -- Translation out of a key_combo (decided): the combo's modifiers are
+    -- sent as their own modifier key events, like a keyboard sends them,
+    -- not only as flags on the key. ActionStarted presses the modifiers
+    -- (in the order fn, control, option, shift, command), then the key;
+    -- ActionEnded releases the key, then the modifiers in reverse. A held
+    -- input therefore holds its modifiers too, and an app that waits for
+    -- the modifier's release (the session switcher of Claude Desktop, the
+    -- ⌃⇥ and ⌘⇥ switchers) stays open until the input is released and
+    -- then acts. Example: holding a button mapped to ⌃⇥ keeps ⌃ down; the
+    -- switcher stays open until the button is released. Telekin's own
+    -- modifier events are marked like its key events (never recorded).
+    -- Not decided: a modifier the user holds on a real keyboard at the
+    -- same time.
 
     @guidance
         -- Translation out: ActionStarted is key down (or mouse button down, or
