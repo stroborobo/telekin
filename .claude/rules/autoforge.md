@@ -89,11 +89,15 @@ Rules for every run:
   earlier report's file, its own commit, and its own done message to the
   same calling session.
 
-## Run report
+## Report
 
-File: `reports/YYYY-MM-DD HHmm Autoforge <slug> <task>.md`, time from `date`.
-Nothing personal in it: the repo may become public one day. Write "None."
-under an empty section.
+File: `reports/YYYY-MM-DD HHmm <slug> build - <what happened>.md`, time
+from `date`, for example `2026-10-24 1700 mudpic build - tagging built`.
+`build` is the builder's session name. The part after ` - ` is required:
+a few English words on the outcome, not the operation alone
+("implement" or "estimate" says nothing), with no `/`, `:` or `#`. A
+follow-up run names its own outcome. Nothing personal in the report: the
+repo may become public one day. Write "None." under an empty section.
 
 ```
 ---
