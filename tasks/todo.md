@@ -272,3 +272,50 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 ### Checkpoint R3
 - [ ] `make test` green, `make install` works
 - [ ] 👉 Bo: wake a sleeping Joy-Con, switch Stick Mode, record ⌘[ under another layout, compare General and a device page
+
+## Round 4: modifier key events (spec `2a4b873`)
+
+### Task 21: Modifier key events in the core
+
+**Description:** Pure function from a `KeyStroke` to the ordered key events for pressing and releasing it, with modifiers as own events.
+
+**Acceptance criteria:**
+- [ ] Press: modifiers in the order fn, control, option, shift, command, then the key; release: key, then modifiers reversed
+- [ ] Flags per event: accumulated on press, remaining on release; key event carries all modifiers
+- [ ] A stroke without modifiers yields just the key down/up
+- [ ] Modifier key codes: fn 63, control 59, option 58, shift 56, command 55
+
+**Verification:**
+- [ ] Tests first (red, then green): `swift test --filter KeyStroke` (new test file or KeyStrokeTests)
+- [ ] `make test` green
+
+**Dependencies:** None
+
+**Files likely touched:** `Sources/TelekinCore/KeyCombo.swift`, `Tests/TelekinCoreTests/KeyStrokeTests.swift`
+
+**Estimated scope:** Small
+
+### Task 22: Post the sequence in ActionOutput
+
+**Description:** `ActionOutput.key(_:down:)` posts the core's events: modifier events as `flagsChanged`, all with `eventMarker`, then README note.
+
+**Acceptance criteria:**
+- [ ] Holding an input mapped to ⌃⇥ keeps ⌃ down until release (events: ⌃ down, ⇥ down … ⇥ up, ⌃ up)
+- [ ] Every posted event, modifiers included, carries `eventMarker`; key recording ignores them
+- [ ] A tap mapping sends the full sequence in order
+- [ ] README: decision and open points recorded
+
+**Verification:**
+- [ ] `make test`, `make app` build
+- [ ] Event sequence checked by a probe or log (`probe/` if used), committed
+- [ ] 👉 Bo: ⌃⇥ on a button in Claude Desktop keeps the overlay open while held, closes on release
+
+**Dependencies:** Task 21
+
+**Files likely touched:** `Sources/Telekin/ActionOutput.swift`, `Sources/Telekin/KeyRecording.swift` (if filter needs it), `README.md`
+
+**Estimated scope:** Small
+
+### Checkpoint R4
+- [ ] `make test` green, `make app` builds
+- [ ] Report committed in `reports/`

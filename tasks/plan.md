@@ -160,3 +160,34 @@ So stored key codes break across layouts (the reason for the spec change), and "
 ### Checkpoint R3
 - `make test` green, `make install`
 - 👉 Bo: wake a sleeping Joy-Con (first press works, stick settles), switch Stick Mode, record ⌘[ under US and another layout, check General vs a device page chrome
+
+## Round 4: modifier key events (vault commit `2a4b873`)
+
+Rounds 1–3 above are finished (every task checked); this round extends the plan in place. The snapshot adds one decided rule to `InputPressedAsTrigger`: a key combo's modifiers go out as their own modifier key events (press fn, control, option, shift, command in that order, then the key; release the key, then the modifiers in reverse), so release-driven switchers (Claude Desktop session overlay, ⌃⇥, ⌘⇥) stay open while the input is held and act on release. Telekin's modifier events carry the same marker as its key events. Not decided by the spec: a modifier the user holds on a real keyboard at the same time.
+
+### Decisions (open points, go into the README under *Entscheidungen*)
+
+- **Pure sequence in the core.** `modifierEvents`-style function in `TelekinCore` (next to `keyStroke(for:character:)`): from a `KeyStroke` it returns the ordered press and release events (key code, modifier or not, down/up, flags in effect after the event). Tested; the shell only posts them. Modifier key codes: fn 63, control 59, option 58, shift 56, command 55 (left-hand codes).
+- **Flags stay on every event.** Modifier events carry the flags accumulated so far, the key event carries all of them, release events carry the remaining ones, like a real keyboard. Modifier events are posted as `flagsChanged`.
+- **Modifiers added by layout** (`keyStroke` adds shift or option when the character needs it) are sent the same way as the combo's own modifiers: they are part of `KeyStroke.modifiers`.
+- **Concurrent real-keyboard modifier:** not decided by the spec; no special handling (the flags are explicit per event, so a held real modifier is neither added to nor cleared). Goes under Questions.
+- **Held-modifier overlap between mappings** (two held inputs both sending ⌘): second release would send ⌘ up while the first still holds it. Spec silent; no reference counting in this run unless a test shows it matters (Questions).
+
+### Task list (round 4)
+
+- [ ] Task 21: Modifier key events in the core (sequence function, tests)
+- [ ] Task 22: Post the sequence in ActionOutput (marked, flagsChanged), README, Checkpoint R4
+
+Dependency: 21 → 22. Hardware verification (Claude Desktop overlay stays open while held) is Bo's.
+
+### Risks
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| `flagsChanged` posted via CGEvent with a keyboard event may be ignored by some apps | Med | Build the event with `CGEvent(keyboardEventSource:virtualKey:keyDown:)`, set `type = .flagsChanged` and flags; Bo tests ⌃⇥ in Claude Desktop |
+| Key recording (event tap) sees Telekin's modifier events as user typing | Med | Same `eventMarker` on modifier events; check the recorder's filter covers flagsChanged |
+| Tap on a mapping: modifiers down/up in the same instant | Low | Same code path as `actionTapped` (start, end); order fixed by the sequence function |
+
+### Simplifications from planning
+
+None: the rule is a small, contained change.
