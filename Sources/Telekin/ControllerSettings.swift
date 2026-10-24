@@ -60,10 +60,16 @@ struct ControllerSettings: View {
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Dead Zone")
+                // No `step`: from macOS 26 a stepped slider draws a tick per step (101 marks). The setter rounds to
+                // whole percent instead, and VoiceOver adjusts by 1 % through the action below.
                 Slider(value: Binding(get: { Double(known.deadZonePercent) }, set: { setDeadZone(Int($0.rounded())) }),
-                       in: 0...100, step: 1)
+                       in: 0...100)
                     .accessibilityLabel("Dead zone")
                     .accessibilityValue("\(known.deadZonePercent) percent")
+                    .accessibilityAdjustableAction { direction in
+                        let step = direction == .increment ? 1 : -1
+                        setDeadZone(min(100, max(0, known.deadZonePercent + step)))
+                    }
             }
             Text("\(known.deadZonePercent) %").monospacedDigit().frame(minWidth: 40, alignment: .trailing)
         }
