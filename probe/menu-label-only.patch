@@ -1,0 +1,12 @@
+Experiment only: a shadow of SwiftUI.Menu that shows its label and never builds its content.
+Add as Sources/Telekin/MenuShadow.swift in a worktree to measure what the menu contents cost
+(switch at 12 rows: 110 -> 92 ms; on top of lazy rows 38 -> 36 ms).
+
+import SwiftUI
+
+struct Menu<Content: View, Label: View>: View {
+    let label: Label
+    init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { self.label = label() }
+    init(_ title: String, @ViewBuilder content: () -> Content) where Label == Text { label = Text(title) }
+    var body: some View { label }
+}
