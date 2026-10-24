@@ -347,3 +347,11 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 ### Checkpoint R5
 - [ ] `make test` green, `make app` builds
 - [ ] Report committed in `reports/`
+
+## Follow-up: Settings opens slowly
+
+### Task 25: Reopening does not rebuild the view ✅
+**Acceptance criteria:**
+- [x] Measured reopening: baseline ~10 ms, after round 5 ~430 ms, after the fix ~35 ms (`probe/settings-open-timing.py`)
+- [x] The initial rule still applies on each opening (`store.settingsReopened`)
+**Verification:** `make test`, release build probe.

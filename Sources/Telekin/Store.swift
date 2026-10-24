@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import TelekinCore
 
@@ -20,6 +21,10 @@ final class Store: ObservableObject {
         let token = UUID()
     }
     @Published private(set) var follow: Follow?
+
+    /// Fires when a closed Settings window is opened again, so the view can apply the
+    /// initial selection anew; rebuilding the view for that costs ~0.4 s.
+    let settingsReopened = PassthroughSubject<Void, Never>()
 
     private let file: SettingsFile
     var perform: (Output) -> Void = { _ in }

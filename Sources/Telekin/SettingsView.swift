@@ -50,6 +50,7 @@ struct SettingsView: View {
                 selection = Self.rule(store.state.devices)
             }
         }
+        .onReceive(store.settingsReopened) { selection = Self.rule(store.state.devices) }
         .sheet(isPresented: Binding(
             get: { store.state.recording != nil },
             // Esc dismisses the sheet; the Cancel button has already ended the recording.

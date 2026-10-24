@@ -226,3 +226,9 @@ Dependency: 23 → 24. Verification of the visual agreement is a snapshot per st
 ### Simplifications from planning
 
 None: two small tasks, nothing in the spec costs more than it gives.
+
+## Follow-up run: Settings opens slowly (no new snapshot, spec `d5d9cb0`)
+
+Bo found the window slower since round 5. Measured first (`probe/settings-open-timing.py`), then one fix; no new tasks beyond this.
+
+- [x] Task 25: Reopening does not rebuild the view (cause: round 5's fresh `SettingsView` per reopening, ~430 ms)
