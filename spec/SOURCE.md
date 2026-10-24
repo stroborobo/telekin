@@ -3,8 +3,8 @@
 Copied from the Braindump vault; do not edit. Questions and spec
 proposals go into the report (`.claude/rules/autoforge.md`).
 
-- Vault commit: `d5d9cb0d44b91139bba65fd0f793c4a172cf0d92`
-- Handed over: 2026-10-24T19:33:18+02:00
+- Vault commit: `a72cb6b6bce8a06db7a433a50727ab3ab389f687`
+- Handed over: 2026-10-24T21:36:22+02:00
 - Files:
   - `Telekin - Spec.allium` from `200 Activities/Developer/Telekin/Spec/Telekin - Spec.allium`
   - `Telekin - UI.yaml` from `200 Activities/Developer/Telekin/Spec/Telekin - UI.yaml`
