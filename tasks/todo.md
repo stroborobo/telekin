@@ -332,7 +332,7 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 **Files:** `Sources/TelekinCore/Selection.swift` (new), `Tests/TelekinCoreTests/InitialSelectionTests.swift` (new)
 **Scope:** XS
 
-### Task 24: One selection state in the window
+### Task 24: One selection state in the window ✅
 **Description:** `SettingsView` keeps one non-optional `selection` initialised from the rule; `current` is removed; sidebar highlight (devices and General), toolbar, title and page read it. A removed or unplugged-detected selected type resets via the same rule in one place. `showSettings` builds a fresh view per opening. README decisions.
 **Acceptance criteria:**
 - [ ] Opening with a connected configured type: that item is highlighted in the sidebar, titled in the window, and its page shown; same for first configured, first detected, General

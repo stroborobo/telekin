@@ -95,6 +95,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.center()
             settingsWindow = window
         }
+        // A closed window gets a fresh view, so every opening applies the initial selection to the current devices.
+        if let window = settingsWindow, !window.isVisible {
+            let frame = window.frame
+            window.contentViewController = NSHostingController(rootView: SettingsView(store: store))
+            window.setFrame(frame, display: false)
+        }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }

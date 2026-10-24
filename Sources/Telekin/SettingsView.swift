@@ -10,12 +10,17 @@ enum SidebarItem: Hashable {
 /// bottom, the selected page on the right.
 struct SettingsView: View {
     @ObservedObject var store: Store
-    @State private var selection: SidebarItem?
+    /// The one source of truth: sidebar highlight, toolbar, title and page all read it.
+    @State private var selection: SidebarItem
     @State private var confirmingRemoval = false
 
     init(store: Store, initialSelection: SidebarItem? = nil) {
         self.store = store
-        _selection = State(initialValue: initialSelection)
+        _selection = State(initialValue: initialSelection ?? Self.rule(store.state.devices))
+    }
+
+    private static func rule(_ devices: [KnownDeviceType]) -> SidebarItem {
+        initialSelection(of: devices).map { .device($0) } ?? .general
     }
 
     var body: some View {
@@ -28,15 +33,21 @@ struct SettingsView: View {
                     .background(.red)
             }
             NavigationSplitView {
-                Sidebar(store: store, selection: $selection, current: current)
+                Sidebar(store: store, selection: $selection)
                     .navigationSplitViewColumnWidth(min: 180, ideal: 200)
             } detail: {
-                switch current {
+                switch selection {
                 case let .device(type):
                     if let known = store.known(type) { DeviceDetail(known: known, store: store) }
                 case .general:
                     GeneralPage(store: store)
                 }
+            }
+        }
+        // A selected type that has gone (detected and unplugged, removed) is replaced by the initial rule.
+        .onChange(of: store.state.devices.map(\.deviceType)) {
+            if case let .device(type) = selection, store.known(type) == nil {
+                selection = Self.rule(store.state.devices)
             }
         }
         .sheet(isPresented: Binding(
@@ -82,28 +93,17 @@ struct SettingsView: View {
     }
 
     private var currentDevice: KnownDeviceType? {
-        if case let .device(type) = current { return store.known(type) }
+        if case let .device(type) = selection { return store.known(type) }
         return nil
-    }
-
-    /// The selection, or the first configured type, the first detected one,
-    /// General: also when the selected type has gone (detected and unplugged).
-    private var current: SidebarItem {
-        if case let .device(type) = selection, store.known(type) != nil { return .device(type) }
-        if selection == .general { return .general }
-        let devices = store.state.devices
-        return (devices.first(where: \.configured) ?? devices.first(where: \.detected))
-            .map { .device($0.deviceType) } ?? .general
     }
 }
 
 struct Sidebar: View {
     @ObservedObject var store: Store
-    @Binding var selection: SidebarItem?
-    let current: SidebarItem
+    @Binding var selection: SidebarItem
 
     var body: some View {
-        List(selection: $selection) {
+        List(selection: Binding<SidebarItem?>(get: { selection }, set: { if let item = $0 { selection = item } })) {
             let configured = store.state.devices.filter(\.configured)
             let detected = store.state.devices.filter(\.detected)
             if !configured.isEmpty {
@@ -147,13 +147,13 @@ struct Sidebar: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(current == .general ? Color.accentColor.opacity(0.25) : .clear,
+                    .background(selection == .general ? Color.accentColor.opacity(0.25) : .clear,
                                 in: RoundedRectangle(cornerRadius: 6))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .padding(8)
-            .accessibilityAddTraits(current == .general ? .isSelected : [])
+            .accessibilityAddTraits(selection == .general ? .isSelected : [])
         }
     }
 }

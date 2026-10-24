@@ -23,6 +23,10 @@ enum Snapshots {
         let populated = Sample.populated
         var left = KnownDeviceType(deviceType: Sample.l, deadZonePercent: 15)
         left.connectedCount = 1
+        var unplugged = populated
+        unplugged.connectedCount = 0
+        var leftConfigured = left
+        leftConfigured.configured = true
         let fresh = Sample.row([], nil, nil)
         let draftRow = Sample.row([], .button("A"), Action(effect: .keyCombo, keys: nil))
         let page = CGSize(width: 900, height: 560)
@@ -30,6 +34,11 @@ enum Snapshots {
         return [
             Case(name: "window-populated", size: CGSize(width: 1000, height: 600),
                  view: AnyView(window(Sample.state(populated, others: [left])))),
+            // The initial selection: highlight, title and page must name the same item.
+            Case(name: "window-start-connected", size: CGSize(width: 1000, height: 600),
+                 view: AnyView(window(Sample.state(unplugged, others: [leftConfigured])))),
+            Case(name: "window-start-detected", size: CGSize(width: 1000, height: 600),
+                 view: AnyView(window(AppState(devices: [left])))),
             Case(name: "window-general", size: CGSize(width: 1000, height: 600),
                  view: AnyView(window(Sample.state(populated), selecting: .general))),
             Case(name: "device-key-draft", size: page, view: AnyView(Telekin.page(

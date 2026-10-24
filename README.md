@@ -4,7 +4,7 @@ A macOS menu bar app that turns input from Joy-Cons into actions on the Mac: key
 First use: F12 for dictation in Claude Code from a button, so work doesn't need keyboard or mouse.
 Bo sets up every mapping himself in Settings.
 
-Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `5dbf3dd`).
+Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `d5d9cb0`).
 Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
@@ -63,3 +63,4 @@ Signing needs Bo's Apple Development certificate (Personal Team in Xcode) and Ap
 - `make probe` (`tools/hidprobe.swift`) logs a Joy-Con's raw input reports: report IDs, the button bytes of full mode `0x30` and simple mode `0x3F` (including the hat), and every change of them. Use it when a bit table in `SimpleMode.swift` or the full-mode decoding looks wrong. Pressing ZR toggles the Home LED.
 - `make battery-probe` (`tools/batteryprobe.swift`, `DURATION=60` for longer) logs the battery byte of the full reports: level 8/6/4/2/0 and the charging bit. Read only; macOS itself shows no battery for a Joy-Con. Measured 2026-10-22 on the right Joy-Con: `0x6e`, level 6, not charging. Whether the charging bit flips and whether level 0 ever shows is untested.
 - Detection warns about a dropped free stick live, while the chain is still held: the overlay closes as soon as everything is released, so a warning shown only at the end would never be seen.
+- The Settings window has one selection state (`SettingsView.selection`); sidebar highlight, toolbar, window title and page all read it. The initial value is `initialSelection(of:)` in the core: first connected configured type, else first configured, else first detected, else General. A selected type that disappears (detected and unplugged, removed) is replaced by the same rule. A closed window gets a fresh view on each opening, so the rule sees the current devices; devices connecting while the window is open do not move the selection (spec silent on both).

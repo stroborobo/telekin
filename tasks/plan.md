@@ -211,7 +211,7 @@ Rounds 1–4 above are finished; this round extends the plan in place. The snaps
 ### Task list (round 5)
 
 - [x] Task 23: Initial selection rule in the core (tests first)
-- [ ] Task 24: One selection state in the window (sidebar, title, page agree), fresh rule per opening, README, Checkpoint R5
+- [x] Task 24: One selection state in the window (sidebar, title, page agree), fresh rule per opening, README, Checkpoint R5
 
 Dependency: 23 → 24. Verification of the visual agreement is a snapshot per start case (first connected, first configured only, first detected, General); Bo confirms on the real window after a restart.
 
