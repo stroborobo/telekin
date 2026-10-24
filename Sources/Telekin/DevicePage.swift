@@ -35,6 +35,13 @@ struct DeviceDetail: View {
                 }
             }
         }
+        // The page is reused for every controller (rebuilding it costs ~75 ms per switch). Selection and drafts
+        // are ids of one controller's rows: left over, Delete would remove a row of the other controller unseen.
+        .onChange(of: known.deviceType) {
+            selection = nil
+            keyRecordingRow = nil
+            keyDrafts = [:]
+        }
         .navigationTitle(known.deviceType.name)
         .navigationSubtitle(subtitle)
     }
