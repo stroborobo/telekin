@@ -80,7 +80,7 @@ struct LayerList<Footer: View>: View {
             ForEach(Array(layer.rows.enumerated()), id: \.element.id) { index, row in
                 if index > 0 { Divider() }
                 MappingRowView(row: row, known: known, isSelected: selection == row.id, columns: columns,
-                               keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store)
+                               keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store, follow: store.follow)
                     .id(row.id)
                     .contentShape(Rectangle())
                     .onTapGesture {

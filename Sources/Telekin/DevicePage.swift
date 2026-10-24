@@ -1,6 +1,17 @@
 import SwiftUI
 import TelekinCore
 
+extension KnownDeviceType {
+    /// The settings page shows nothing of the held inputs; without them an unchanged list compares equal, so a
+    /// controller press (measured: ~20 ms, every built row evaluated its body) leaves the rows alone.
+    var withoutLiveInput: KnownDeviceType {
+        var copy = self
+        copy.held = []
+        copy.taps = [:]
+        return copy
+    }
+}
+
 struct DeviceDetail: View {
     let known: KnownDeviceType
     @ObservedObject var store: Store
@@ -29,7 +40,7 @@ struct DeviceDetail: View {
                     Button("Add Mapping", action: add)
                 }
             } else {
-                LayerList(known: known, store: store, selection: $selection, keyRecordingRow: $keyRecordingRow,
+                LayerList(known: known.withoutLiveInput, store: store, selection: $selection, keyRecordingRow: $keyRecordingRow,
                           keyDrafts: $keyDrafts) {
                     stick
                 }

@@ -12,7 +12,10 @@ struct MappingRowView: View {
     @Binding var keyRecordingRow: UUID?
     /// Modifiers chosen before a key (key_draft): an editing state of the row, never stored.
     @Binding var keyDrafts: [UUID: Set<KeyModifier>]
-    @ObservedObject var store: Store
+    /// Not observed: a row that observed the store re-evaluated on every controller press. It only sends
+    /// events; `follow` comes in as a value.
+    let store: Store
+    let follow: Store.Follow?
     @State private var hovering = false
     @State private var highlighted = false
     @FocusState private var actionFocused: Bool
@@ -43,7 +46,7 @@ struct MappingRowView: View {
         .frame(minHeight: 36)
         .background(rowBackground)
         .onHover { hovering = $0 }
-        .onChange(of: store.follow) { _, follow in
+        .onChange(of: follow) { _, follow in
             guard let follow, follow.rowID == row.id else { return }
             highlighted = true
             Task {
