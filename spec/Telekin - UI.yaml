@@ -62,7 +62,13 @@ window:
         symbol: gearshape
         position: pinned_bottom
         suggestion: "pinned to the sidebar's bottom edge via a safe area inset"
-  initial_selection: [first configured, first detected, general]
+  initial_selection: [first connected configured, first configured, first detected, general]
+  selection_rule: >
+    The sidebar highlight, the window title and the page always name the
+    same item, from the first opening on, also after a restart and when the
+    selection comes from initial_selection rather than from a click. One
+    source of truth for the selection; the page and the title never derive
+    it separately from the sidebar.
 
 device_page:
   context: KnownDeviceType
