@@ -46,6 +46,7 @@ window:
     split view; on macOS 26 it gets the glass look on its own.
   sidebar:
     collapsible: false   # always visible; no sidebar toggle, no collapsing by dragging or menu command
+    resizable: false     # fixed width; the divider cannot be dragged at all
     sections:
       - id: configured
         label: Configured
