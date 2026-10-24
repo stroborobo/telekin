@@ -252,3 +252,7 @@ Bo found switching controllers in the sidebar slow (the detail page is rebuilt).
 - `follow_row` needed a change: `scrollTo(rowID)` cannot find a row inside an unbuilt lazy card, so `LayerList` first scrolls to the row's layer (a direct child of the outer lazy stack), then centres the row.
 
 - [x] Task 27: Lazy rows in `LayerList`, `follow_row` scrolling through the layer, measured before/after
+
+## Follow-up run: sidebar always visible (spec `eb56171`, vault `a72cb6b`)
+
+- [x] Task 30: `collapsible: false` (`SettingsView.swift`: fixed `columnVisibility`, toggle removed, `SidebarLock`)

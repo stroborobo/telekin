@@ -1,0 +1,38 @@
+extension AppDelegate {
+    func probeSidebar() {
+        let host = NSHostingController(rootView: SettingsView(store: store))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 520),
+                              styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.contentViewController = host
+        window.toolbarStyle = .unified
+        window.center()
+        probeWindows.append(window)
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.orderFront(nil)
+        window.displayIfNeeded()
+        func splits(_ v: NSView) -> [NSSplitView] { (v as? NSSplitView).map { [$0] } ?? v.subviews.flatMap(splits) }
+        func report(_ what: String) {
+            host.view.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+            let sp = splits(window.contentView!.superview ?? window.contentView!)
+            let w = sp.first.map { $0.subviews.map { String(format: "%.0f%@", $0.frame.width, $0.isHidden ? "(hidden)" : "") } } ?? []
+            let items = window.toolbar?.items.map(\.itemIdentifier.rawValue) ?? []
+            log("PROBE sidebar \(what): split widths \(w) toolbar \(items)")
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            report("initial")
+            let menu = NSApp.mainMenu?.items.flatMap { ($0.submenu?.items ?? []).map { "\($0.title)[\($0.keyEquivalent)]" } }.filter { $0.lowercased().contains("sidebar") } ?? []
+            log("PROBE sidebar menu items: \(menu)")
+            if let sp = splits(window.contentView!.superview ?? window.contentView!).first {
+                log("PROBE sidebar vc \(String(describing: (sp.delegate as? NSSplitViewController)?.splitViewItems.map { "canCollapse=\($0.canCollapse) min=\($0.minimumThickness)" }))")
+                sp.setPosition(0, ofDividerAt: 0)
+                report("after setPosition(0)")
+                sp.setPosition(100, ofDividerAt: 0)
+                report("after setPosition(100)")
+            }
+            let handled = NSApp.sendAction(#selector(NSSplitViewController.toggleSidebar(_:)), to: nil, from: nil)
+            report("after toggleSidebar (handled \(handled))")
+        }
+    }
+}

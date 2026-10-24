@@ -385,3 +385,12 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 - [x] P6 / follow_row on the real window: a new row at 100 rows is selected, scrolled into view and highlighted; a row moved to the last layer of 50 and 100 rows is scrolled into view and selected
 - [x] Layer cards and stick section look the same (screenshots)
 **Verification:** `make test`; probe modes `switch` and `follow` (app bundle, copies of the settings).
+
+## Follow-up: Sidebar always visible (spec `eb56171`, vault `a72cb6b`)
+
+### Task 30: Sidebar cannot be collapsed ✅
+**Acceptance criteria:**
+- [x] No sidebar toggle in the toolbar; the same two toolbar items on every page
+- [x] Dragging the divider to the left stops at the minimum width (probe: `setPosition(0)` leaves 180 pt)
+- [x] The `toggleSidebar` action is not handled (no View menu entry exists in this menu bar app)
+**Verification:** `make test`; `probe/sidebar-probe.swift.txt` on the app bundle.
