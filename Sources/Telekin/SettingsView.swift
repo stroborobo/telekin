@@ -52,13 +52,13 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.red)
             }
-            // Always visible (UI.yaml window.sidebar.collapsible: false): a fixed visibility, no toggle in the
-            // toolbar, and a minimum width equal to the ideal one so the divider cannot be dragged shut.
+            // Always visible and fixed in width (UI.yaml window.sidebar.collapsible: false): fixed visibility, no
+            // toolbar toggle, and one width so the divider can neither be dragged shut nor moved.
             NavigationSplitView(columnVisibility: .constant(.all)) {
                 Sidebar(store: store, selection: $selection)
                     .toolbar(removing: .sidebarToggle)
                     .background(SidebarLock())
-                    .navigationSplitViewColumnWidth(min: 180, ideal: 200)
+                    .navigationSplitViewColumnWidth(200)
             } detail: {
                 switch selection {
                 case let .device(type):
