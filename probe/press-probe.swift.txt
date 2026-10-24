@@ -1,0 +1,42 @@
+var probeRowBodies = 0, probeListBodies = 0
+func probeRow() -> Int { probeRowBodies += 1; return 0 }
+func probeList() -> Int { probeListBodies += 1; return 0 }
+
+extension AppDelegate {
+    func probePress() {
+        let host = NSHostingController(rootView: SettingsView(store: store))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 520),
+                              styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.contentViewController = host
+        window.toolbarStyle = .unified
+        window.center()
+        probeWindows.append(window)
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.orderFront(nil)
+        window.displayIfNeeded()
+        let type = store.state.devices.first(where: \.configured)!.deviceType
+        store.send(.deviceConnected(type))
+        var times: [Double] = []
+        var rows: [Int] = [], lists: [Int] = []
+        func change(_ i: Int) {
+            if i >= 40 {
+                let sorted = times.sorted()
+                log(String(format: "PROBE press n %d median %.1f ms max %.1f ms rows/change %.1f list/change %.1f", times.count, sorted[sorted.count / 2], sorted.last!, Double(rows.reduce(0, +)) / Double(rows.count), Double(lists.reduce(0, +)) / Double(lists.count)))
+                return
+            }
+            let r0 = probeRowBodies, l0 = probeListBodies
+            let t = CFAbsoluteTimeGetCurrent()
+            self.store.send(i % 2 == 0 ? .inputPressed(type, .button("A")) : .inputReleased(type, .button("A")))
+            host.view.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            DispatchQueue.main.async {
+                times.append((CFAbsoluteTimeGetCurrent() - t) * 1000)
+                rows.append(probeRowBodies - r0); lists.append(probeListBodies - l0)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { change(i + 1) }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { change(0) }
+    }
+}
