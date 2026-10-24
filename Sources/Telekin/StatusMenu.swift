@@ -14,10 +14,10 @@ final class StatusMenu: NSObject {
         super.init()
         let menu = NSMenu()
         menu.addItem(warning)
-        menu.addItem(entry("Settings…", #selector(settings), key: ","))
+        menu.addItem(entry("Settings…", #selector(settings)))
         menu.addItem(entry("About Telekin", #selector(about)))
         menu.addItem(.separator())
-        menu.addItem(entry("Quit Telekin", #selector(quit), key: "q"))
+        menu.addItem(entry("Quit Telekin", #selector(quit)))
         item.menu = menu
         show(permissionGranted: true)
     }
@@ -43,8 +43,8 @@ final class StatusMenu: NSObject {
 
     @objc private func grant() { Permission.openSystemSettings() }
 
-    private func entry(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
-        let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
+    private func entry(_ title: String, _ action: Selector) -> NSMenuItem {
+        let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
         entry.target = self
         return entry
     }

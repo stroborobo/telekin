@@ -94,9 +94,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.isReleasedWhenClosed = false
             window.center()
             settingsWindow = window
-        }
-        // A closed window gets a fresh view, so every opening applies the initial selection to the current devices.
-        if let window = settingsWindow, !window.isVisible {
+        } else if let window = settingsWindow, !window.isVisible {
+            // A closed window gets a fresh view, so every opening applies the initial selection to the current
+            // devices. A new window already has one: building it twice made the first opening slow.
             let frame = window.frame
             window.contentViewController = NSHostingController(rootView: SettingsView(store: store))
             window.setFrame(frame, display: false)
