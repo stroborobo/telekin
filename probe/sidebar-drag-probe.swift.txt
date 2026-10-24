@@ -1,0 +1,72 @@
+extension AppDelegate {
+    func probeDrag() {
+        let host = NSHostingController(rootView: SettingsView(store: store))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 520),
+                              styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.contentViewController = host
+        window.toolbarStyle = .unified
+        window.center()
+        probeWindows.append(window)
+        window.alphaValue = 0
+        window.orderFront(nil)
+        window.displayIfNeeded()
+        func splits(_ v: NSView) -> [NSSplitView] { (v as? NSSplitView).map { [$0] } ?? v.subviews.flatMap(splits) }
+        func sp() -> NSSplitView { splits(window.contentView!.superview ?? window.contentView!).first! }
+        func widths() -> String {
+            host.view.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+            return sp().subviews.prefix(3).map { String(format: "%.0f%@", $0.frame.width, $0.isHidden ? "(hidden)" : "") }.joined(separator: ",")
+        }
+        func event(_ type: NSEvent.EventType, _ p: NSPoint) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        func drag(from x: CGFloat, by dx: CGFloat) {
+            let s = sp()
+            let y = s.bounds.midY
+            let start = s.convert(NSPoint(x: x, y: y), to: nil)
+            let steps = 12
+            log("PROBE drag cursor-rect-hit \(String(describing: window.contentView?.hitTest(window.contentView!.convert(start, from: nil))))")
+            for i in 1...steps {
+                NSApp.postEvent(event(.leftMouseDragged, NSPoint(x: start.x + dx * CGFloat(i) / CGFloat(steps), y: start.y)), atStart: false)
+            }
+            NSApp.postEvent(event(.leftMouseUp, NSPoint(x: start.x + dx, y: start.y)), atStart: false)
+            window.sendEvent(event(.leftMouseDown, start))
+        }
+        window.makeKey()
+        var cases: [(CGFloat, CGFloat)] = []
+        for dx in [-4, -2, -1, 0, 1, 2, 4] as [CGFloat] { for fy in [0.05, 0.5, 0.95] as [CGFloat] { cases.append((dx, fy)) } }
+        func run(_ i: Int) {
+            guard i < cases.count else { return }
+            let (dx, fy) = cases[i]
+            let s = sp()
+            let sidebar = s.subviews.first { !$0.isHidden && $0.frame.width < 300 && $0.frame.width > 1 } ?? s.subviews[0]
+            let start = s.convert(NSPoint(x: sidebar.frame.maxX + dx, y: s.bounds.height * fy), to: nil)
+            for k in 1...12 { NSApp.postEvent(event(.leftMouseDragged, NSPoint(x: start.x - 300 * CGFloat(k) / 12, y: start.y)), atStart: false) }
+            NSApp.postEvent(event(.leftMouseUp, NSPoint(x: start.x - 300, y: start.y)), atStart: false)
+            window.sendEvent(event(.leftMouseDown, start))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                log("PROBE drag dx \(dx) fy \(fy): \(widths())")
+                run(i + 1)
+            }
+        }
+        cases = [(1, 0.5)]
+        func state(_ what: String) {
+            let item = (sp().delegate as? NSSplitViewController)?.splitViewItems.first
+            log("PROBE drag state \(what): canCollapse \(String(describing: item?.canCollapse)) min \(String(describing: item?.minimumThickness)) max \(String(describing: item?.maximumThickness))")
+        }
+        let names = store.state.devices.filter(\.configured).map(\.deviceType.name)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            state("initial")
+            NotificationCenter.default.post(name: Notification.Name("probe.select"), object: "General")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                state("after General")
+                NotificationCenter.default.post(name: Notification.Name("probe.select"), object: names[0])
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    state("after device")
+                    run(0)
+                }
+            }
+        }
+    }
+}
