@@ -1,0 +1,29 @@
+diff --git a/Sources/Telekin/DevicePage.swift b/Sources/Telekin/DevicePage.swift
+index 9edf1f1..46c87f8 100644
+--- a/Sources/Telekin/DevicePage.swift
++++ b/Sources/Telekin/DevicePage.swift
+@@ -40,9 +40,9 @@ struct DeviceDetail: View {
+     }
+ 
+     private var stick: some View {
+-        ControllerSettings(known: known,
++        DeferredView { ControllerSettings(known: known,
+                            setStickMode: { store.send(.setStickMode(known.deviceType, $0)) },
+-                           setDeadZone: { store.send(.setDeadZone(known.deviceType, $0)) })
++                           setDeadZone: { store.send(.setDeadZone(known.deviceType, $0)) }) }
+     }
+ 
+     /// Connected with the green dot of the sidebar, or Not Connected.
+@@ -54,3 +54,12 @@ struct DeviceDetail: View {
+ 
+     private func add() { store.addMapping(to: known) }
+ }
++
++struct DeferredView<Content: View>: View {
++    @State private var ready = false
++    @ViewBuilder let content: () -> Content
++    var body: some View {
++        Group { if ready { content() } else { Color.clear.frame(height: 190) } }
++            .task { ready = true }
++    }
++}

@@ -1,0 +1,16 @@
+diff --git a/Sources/Telekin/ControllerSettings.swift b/Sources/Telekin/ControllerSettings.swift
+index a220209..6b09c67 100644
+--- a/Sources/Telekin/ControllerSettings.swift
++++ b/Sources/Telekin/ControllerSettings.swift
+@@ -60,10 +60,7 @@ struct ControllerSettings: View {
+             .accessibilityHidden(true)
+             VStack(alignment: .leading, spacing: 4) {
+                 Text("Dead Zone")
+-                Slider(value: Binding(get: { Double(known.deadZonePercent) }, set: { setDeadZone(Int($0.rounded())) }),
+-                       in: 0...100, step: 1)
+-                    .accessibilityLabel("Dead zone")
+-                    .accessibilityValue("\(known.deadZonePercent) percent")
++                Text("x")
+             }
+             Text("\(known.deadZonePercent) %").monospacedDigit().frame(minWidth: 40, alignment: .trailing)
+         }

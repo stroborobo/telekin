@@ -20,6 +20,7 @@ HID input and event output are off in every mode):
 Each timed step logs "PROBE <mode> <step> <ms>": hosting = view + controller,
 window = NSWindow created and controller attached, layout = view layout
 before showing, show = makeKeyAndOrderFront, draw = displayIfNeeded.
+Windows are invisible (alpha 0, no mouse events) and never activate the app, so they stay out of the way.
 Usage: python3 probe/settings-first-open.py <checkout>
 """
 import sys
@@ -66,8 +67,9 @@ extension AppDelegate {
         window.setContentSize(NSSize(width: 1000, height: 560))
         window.center()
         probeWindows.append(window)
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.orderFront(nil)
         let type = store.state.devices.first(where: \\.configured)!.deviceType
         func shot(_ name: String) {
             guard let view = window.contentView.flatMap({ $0.superview ?? $0 }),
@@ -99,8 +101,9 @@ extension AppDelegate {
         window.toolbarStyle = .unified
         window.center()
         probeWindows.append(window)
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.orderFront(nil)
         window.displayIfNeeded()
         let names = store.state.devices.filter(\\.configured).map(\\.deviceType.name)
         let sequence = [names[1], names[0], names[1], names[0], names[1], names[0], "General", names[0], "General", names[1]]
@@ -159,8 +162,9 @@ extension AppDelegate {
         if mode == "hidden" { return }
         func show() {
             var t = CFAbsoluteTimeGetCurrent()
-            NSApp.activate(ignoringOtherApps: true)
-            window.makeKeyAndOrderFront(nil)
+            window.alphaValue = 0
+            window.ignoresMouseEvents = true
+            window.orderFront(nil)
             step("show", t)
             t = CFAbsoluteTimeGetCurrent()
             window.displayIfNeeded()
