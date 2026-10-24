@@ -71,11 +71,14 @@ final class ActionOutput {
             return log("no key types \(combo.key) on the current keyboard layout; \(combo.label) not sent")
         }
         let source = CGEventSource(stateID: .hidSystemState)
-        guard let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(stroke.keyCode), keyDown: down)
-        else { return log("could not create key event for \(combo.label)") }
-        event.flags = Self.flags(stroke.modifiers)
-        event.setIntegerValueField(.eventSourceUserData, value: Self.eventMarker)
-        event.post(tap: .cghidEventTap)
+        for step in stroke.events(down: down) {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(step.keyCode), keyDown: step.down)
+            else { return log("could not create key event for \(combo.label)") }
+            if step.isModifier { event.type = .flagsChanged }
+            event.flags = Self.flags(step.flags)
+            event.setIntegerValueField(.eventSourceUserData, value: Self.eventMarker)
+            event.post(tap: .cghidEventTap)
+        }
     }
 
     static func flags(_ modifiers: Set<KeyModifier>) -> CGEventFlags {

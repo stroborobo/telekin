@@ -46,3 +46,32 @@ private let german = layout([.base: [16: "z", 6: "y"], .shift: [26: "/"], .optio
 @Test func matchingIgnoresCase() {
     #expect(keyStroke(for: KeyCombo(modifiers: [], key: "Y"), character: us)?.keyCode == 16)
 }
+
+// MARK: Modifier key events
+
+@Test func modifiersArePressedInOrderThenTheKeyAndReleasedInReverse() {
+    let stroke = KeyStroke(keyCode: 48, modifiers: [.command, .control, .shift])
+    #expect(stroke.events(down: true) == [
+        KeyEvent(keyCode: 59, down: true, isModifier: true, flags: [.control]),
+        KeyEvent(keyCode: 56, down: true, isModifier: true, flags: [.control, .shift]),
+        KeyEvent(keyCode: 55, down: true, isModifier: true, flags: [.control, .shift, .command]),
+        KeyEvent(keyCode: 48, down: true, isModifier: false, flags: [.control, .shift, .command]),
+    ])
+    #expect(stroke.events(down: false) == [
+        KeyEvent(keyCode: 48, down: false, isModifier: false, flags: [.control, .shift, .command]),
+        KeyEvent(keyCode: 55, down: false, isModifier: true, flags: [.control, .shift]),
+        KeyEvent(keyCode: 56, down: false, isModifier: true, flags: [.control]),
+        KeyEvent(keyCode: 59, down: false, isModifier: true, flags: []),
+    ])
+}
+
+@Test func aStrokeWithoutModifiersIsJustTheKey() {
+    let stroke = KeyStroke(keyCode: 111, modifiers: [])
+    #expect(stroke.events(down: true) == [KeyEvent(keyCode: 111, down: true, isModifier: false, flags: [])])
+    #expect(stroke.events(down: false) == [KeyEvent(keyCode: 111, down: false, isModifier: false, flags: [])])
+}
+
+@Test func theModifierKeyCodes() {
+    let all = KeyStroke(keyCode: 0, modifiers: Set(KeyModifier.allCases))
+    #expect(all.events(down: true).dropLast().map(\.keyCode) == [63, 59, 58, 56, 55])
+}

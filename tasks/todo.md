@@ -275,7 +275,7 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 
 ## Round 4: modifier key events (spec `2a4b873`)
 
-### Task 21: Modifier key events in the core
+### Task 21: Modifier key events in the core ✅
 
 **Description:** Pure function from a `KeyStroke` to the ordered key events for pressing and releasing it, with modifiers as own events.
 
@@ -295,7 +295,7 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 
 **Estimated scope:** Small
 
-### Task 22: Post the sequence in ActionOutput
+### Task 22: Post the sequence in ActionOutput ✅
 
 **Description:** `ActionOutput.key(_:down:)` posts the core's events: modifier events as `flagsChanged`, all with `eventMarker`, then README note.
 

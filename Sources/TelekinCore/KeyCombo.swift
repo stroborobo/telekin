@@ -78,6 +78,33 @@ public struct KeyStroke: Equatable, Sendable {
     public let modifiers: Set<KeyModifier>
 }
 
+/// One key event of a stroke. `flags` are the modifiers in effect after it.
+public struct KeyEvent: Equatable, Sendable {
+    public let keyCode: Int
+    public let down: Bool
+    public let isModifier: Bool
+    public let flags: Set<KeyModifier>
+}
+
+extension KeyStroke {
+    /// Modifiers go out as their own key events, like a keyboard sends them:
+    /// pressed in the order fn, control, option, shift, command, then the key;
+    /// released as the key, then the modifiers in reverse. An app that waits
+    /// for the modifier's release (a switcher) so stays open while the input is held.
+    public func events(down: Bool) -> [KeyEvent] {
+        let order: [(KeyModifier, Int)] = [(.function, 63), (.control, 59), (.option, 58), (.shift, 56), (.command, 55)]
+        let held = order.filter { modifiers.contains($0.0) }
+        let keyEvent = KeyEvent(keyCode: keyCode, down: down, isModifier: false, flags: modifiers)
+        func modifierEvent(_ index: Int) -> KeyEvent {
+            // Pressing: the flags include this modifier; releasing: they no longer do.
+            let upTo = down ? index + 1 : index
+            return KeyEvent(keyCode: held[index].1, down: down, isModifier: true, flags: Set(held[..<upTo].map(\.0)))
+        }
+        let modifierEvents = held.indices.map(modifierEvent)
+        return down ? modifierEvents + [keyEvent] : [keyEvent] + modifierEvents.reversed()
+    }
+}
+
 /// The key that sends `combo` on the current keyboard layout. A named key is
 /// itself. A character is looked up in the layout (`character(keyCode, layer)`
 /// is what the key types): on the base layer first, then with Shift, then with

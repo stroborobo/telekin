@@ -175,8 +175,8 @@ Rounds 1–3 above are finished (every task checked); this round extends the pla
 
 ### Task list (round 4)
 
-- [ ] Task 21: Modifier key events in the core (sequence function, tests)
-- [ ] Task 22: Post the sequence in ActionOutput (marked, flagsChanged), README, Checkpoint R4
+- [x] Task 21: Modifier key events in the core (sequence function, tests)
+- [x] Task 22: Post the sequence in ActionOutput (marked, flagsChanged), README, Checkpoint R4
 
 Dependency: 21 → 22. Hardware verification (Claude Desktop overlay stays open while held) is Bo's.
 
