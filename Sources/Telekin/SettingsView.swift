@@ -1,6 +1,26 @@
 import SwiftUI
 import TelekinCore
 
+/// SwiftUI offers no way to stop dragging the divider shut or the View menu command, so the sidebar's split
+/// view item is told directly that it cannot collapse.
+private struct SidebarLock: NSViewRepresentable {
+    final class Anchor: NSView {
+        // The split view exists only after SwiftUI has built the window's view tree, hence the next run loop pass.
+        override func viewDidMoveToWindow() { DispatchQueue.main.async { [weak self] in self?.lock() } }
+        func lock() {
+            guard let root = window?.contentView?.superview ?? window?.contentView else { return }
+            func controller(in view: NSView) -> NSSplitViewController? {
+                if let found = (view as? NSSplitView)?.delegate as? NSSplitViewController { return found }
+                return view.subviews.lazy.compactMap(controller(in:)).first
+            }
+            controller(in: root)?.splitViewItems.first?.canCollapse = false
+        }
+    }
+
+    func makeNSView(context: Context) -> Anchor { Anchor() }
+    func updateNSView(_ view: Anchor, context: Context) { view.lock() }
+}
+
 enum SidebarItem: Hashable {
     case device(DeviceType)
     case general
@@ -32,8 +52,12 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.red)
             }
-            NavigationSplitView {
+            // Always visible (UI.yaml window.sidebar.collapsible: false): a fixed visibility, no toggle in the
+            // toolbar, and a minimum width equal to the ideal one so the divider cannot be dragged shut.
+            NavigationSplitView(columnVisibility: .constant(.all)) {
                 Sidebar(store: store, selection: $selection)
+                    .toolbar(removing: .sidebarToggle)
+                    .background(SidebarLock())
                     .navigationSplitViewColumnWidth(min: 180, ideal: 200)
             } detail: {
                 switch selection {
