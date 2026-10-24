@@ -236,3 +236,10 @@ Bo found the window slower since round 5. Measured first (`probe/settings-open-t
 ## Follow-up run: Settings title stays "Untitled" (no new snapshot, spec `d5d9cb0`)
 
 - [x] Task 26: The window title is the page's `navigationTitle` from the first opening on (cause: window built with `NSWindow(contentViewController:)` and its style changed afterwards)
+
+## Follow-up run: experiments on Settings speed (no new snapshot, spec `d5d9cb0`)
+
+Experiments only (patches in `probe/`); the lazy-rows change of the previous round is reverted.
+
+- [x] Task 28: Experiments (strip probes, flat lazy list, stick footer deferral)
+- [x] Task 29: Page state resets when the controller changes (`DevicePage.swift`)

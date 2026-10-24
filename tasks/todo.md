@@ -363,3 +363,17 @@ The previous task list (snapshot 58e89fb) is finished; see git history.
 - [x] On the real window (probe, app bundle): title is the page's on first opening, after switching to General, after reopen
 - [x] No second writer of the title in `AppDelegate`
 **Verification:** `probe/settings-title.py`; `make test`.
+
+## Follow-up: Experiments on Settings speed (no spec change)
+
+Task 27 (lazy rows) was reverted (`9d41d2a`); this round is experiments plus one fix.
+
+### Task 28: Experiments kept as patches under `probe/` ✅
+**Acceptance criteria:**
+- [x] Strip probes, flat against nested lazy list, scroll test, stick footer deferral measured; nothing of it in `Sources/`
+**Verification:** `probe/README.md`, the run report.
+
+### Task 29: Switching controllers resets the page's row selection ✅
+**Acceptance criteria:**
+- [x] `selection`, `keyRecordingRow`, `keyDrafts` reset when `known.deviceType` changes; switching time unchanged (~110 ms at 12 rows; `.id(type)` would cost +75 ms)
+**Verification:** `make test`; switch probe.
