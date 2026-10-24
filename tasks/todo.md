@@ -377,3 +377,11 @@ Task 27 (lazy rows) was reverted (`9d41d2a`); this round is experiments plus one
 **Acceptance criteria:**
 - [x] `selection`, `keyRecordingRow`, `keyDrafts` reset when `known.deviceType` changes; switching time unchanged (~110 ms at 12 rows; `.id(type)` would cost +75 ms)
 **Verification:** `make test`; switch probe.
+## Follow-up: lazy rows and faster page switching
+
+### Task 27: Lazy rows ✅
+**Acceptance criteria:**
+- [x] Switching between controllers and the first opening no longer grow with the number of rows (12/50/100: switch 40/50/48 ms, window step 240/236/233 ms)
+- [x] P6 / follow_row on the real window: a new row at 100 rows is selected, scrolled into view and highlighted; a row moved to the last layer of 50 and 100 rows is scrolled into view and selected
+- [x] Layer cards and stick section look the same (screenshots)
+**Verification:** `make test`; probe modes `switch` and `follow` (app bundle, copies of the settings).
