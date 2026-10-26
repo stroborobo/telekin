@@ -1,0 +1,13 @@
+diff --git a/Sources/Telekin/KeyRecording.swift b/Sources/Telekin/KeyRecording.swift
+index 0c59df4..d6c895f 100644
+--- a/Sources/Telekin/KeyRecording.swift
++++ b/Sources/Telekin/KeyRecording.swift
+@@ -27,7 +27,7 @@ final class KeyRecording {
+             | CGEventMask(1 << CGEventType.rightMouseDown.rawValue)
+         let context = Unmanaged.passUnretained(self).toOpaque()
+         guard let tap = CGEvent.tapCreate(
+-            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
++            tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
+             callback: { _, type, event, context in
+                 Unmanaged<KeyRecording>.fromOpaque(context!).takeUnretainedValue().handle(type, event)
+             }, userInfo: context)
