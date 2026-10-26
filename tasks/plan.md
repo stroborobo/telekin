@@ -256,3 +256,7 @@ Bo found switching controllers in the sidebar slow (the detail page is rebuilt).
 ## Follow-up run: sidebar always visible (spec `eb56171`, vault `a72cb6b`)
 
 - [x] Task 30: `collapsible: false` (`SettingsView.swift`: fixed `columnVisibility`, toggle removed, `SidebarLock`)
+
+## Follow-up run: 1.0 cut and pre-publish preparation
+
+- Task 31: version 1.0 with the commit count as build number (Makefile, `plutil`), copyright, ISC license, README status/sources/license, comments name dekuNukem's notes, migrated settings written at once. ⌥⇥ recording not verifiable by a builder (needs real keystrokes); the fallback is `probe/key-recording-hid-tap.patch`.

@@ -394,3 +394,14 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 - [x] Dragging the divider to the left stops at the minimum width (probe: `setPosition(0)` leaves 180 pt)
 - [x] The `toggleSidebar` action is not handled (no View menu entry exists in this menu bar app)
 **Verification:** `make test`; `probe/sidebar-probe.swift.txt` on the app bundle.
+
+## Follow-up: 1.0 cut and pre-publish preparation
+
+### Task 31: Version, copyright, license, comments, migration write ✅
+**Acceptance criteria:**
+- [x] `CFBundleShortVersionString` 1.0, `CFBundleVersion` = commit count written into the bundle by `make app`; `NSHumanReadableCopyright`
+- [x] `LICENSE` (ISC), README sections License and Sources, Status rewritten
+- [x] Protocol comments name dekuNukem's notes
+- [x] A migrated settings file is written as version 2 at once (test first)
+- [ ] 👉 Bo: ⌥⇥ and ⌥⇧⇥ recording on the real keyboard (`probe/key-recording-hid-tap.patch` if it fails)
+**Verification:** `make test`; `plutil -p build/Telekin.app/Contents/Info.plist`.
