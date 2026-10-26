@@ -14,7 +14,7 @@ Version 1.0 (the build number is the commit count), 173 unit tests green. Not pu
 **Works, tested by Bo on the real Joy-Cons:**
 - Right Joy-Con (2026-10-11): key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, input recording, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.
 - Left Joy-Con (2026-10-13): connect, calibration, the mirrored mappings; not every button one by one.
-- Later spec changes (stick mode, keys as characters, keycap menus, one window chrome, the fixed sidebar) are built and unit-tested; Bo has used the installed app since.
+- Later spec changes (stick mode, keys as characters, keycap menus, one window chrome, the fixed sidebar) are built and unit-tested; what was not tried on the device is listed below.
 
 **Never tested on the real device:**
 - Waking a sleeping Joy-Con (the first press must count, the stick settles after full mode is back).
