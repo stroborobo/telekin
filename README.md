@@ -80,4 +80,4 @@ The Joy-Con protocol facts (report formats, subcommands, button bits, calibratio
 
 ## License
 
-ISC, see `LICENSE`.
+ISC, Copyright (c) 2026 bo＠kbct.de. See `LICENSE`.
