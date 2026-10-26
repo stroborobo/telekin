@@ -31,6 +31,10 @@ public struct SettingsFile: Sendable {
             StoredDevice(deviceType: $0.deviceType, deadZonePercent: $0.deadZonePercent, stickMode: $0.stickMode,
                          mappings: $0.mappings)
         })
+        try write(stored)
+    }
+
+    private func write(_ stored: Stored) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -43,14 +47,16 @@ public struct SettingsFile: Sendable {
     public func load() -> Loaded {
         guard var data = try? Data(contentsOf: url) else { return Loaded(devices: [], error: nil) }
         do {
-            if (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["version"] as? Int == 1 {
-                data = try migrateVersionOne(data)
-            }
+            let migrated = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["version"] as? Int == 1
+            if migrated { data = try migrateVersionOne(data) }
             let stored = try JSONDecoder().decode(Stored.self, from: data)
             guard stored.version == 2 else { throw Problem("unknown version \(stored.version)") }
             if let unknown = try unknownKey(in: data, known: JSONEncoder().encode(stored)) {
                 throw Problem("unknown field \(unknown)")
             }
+            // At once, not with the next save: the file would stay version 1 until a setting changes. The
+            // backup is already in place; if this write fails the next save writes it.
+            if migrated { try? write(stored) }
             return Loaded(devices: stored.devices.map { device in
                 var known = KnownDeviceType(deviceType: device.deviceType, deadZonePercent: device.deadZonePercent)
                 known.configured = true
@@ -74,8 +80,7 @@ public struct SettingsFile: Sendable {
     /// Version 1 stored key combinations as a key code, modifiers and a label.
     /// Version 2 stores modifiers and the key (a character or a named key). The
     /// version 1 file is copied to `settings.v1.json` first (kept if it is
-    /// already there), so nothing is lost; the file itself is only rewritten by
-    /// the next save.
+    /// already there), so nothing is lost; `load` rewrites the file as version 2.
     private func migrateVersionOne(_ data: Data) throws -> Data {
         let backup = url.deletingLastPathComponent().appendingPathComponent("settings.v1.json")
         if !FileManager.default.fileExists(atPath: backup.path) { try data.write(to: backup, options: .atomic) }

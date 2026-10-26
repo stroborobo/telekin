@@ -131,6 +131,18 @@ private let versionOneFile = """
     #expect(file.load().devices[0].mappings == [row])
 }
 
+@Test func aMigratedFileIsWrittenAsVersionTwoAtOnce() throws {
+    let url = try temporaryDirectory().appendingPathComponent("settings.json")
+    try Data(versionOneFile.utf8).write(to: url)
+    let file = SettingsFile(url: url)
+
+    let loaded = file.load()
+
+    let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+    #expect(object?["version"] as? Int == 2)
+    #expect(file.load().devices[0].mappings == loaded.devices[0].mappings)
+}
+
 @Test func aBackupIsNotOverwrittenByASecondMigration() throws {
     let directory = try temporaryDirectory()
     let url = directory.appendingPathComponent("settings.json")
