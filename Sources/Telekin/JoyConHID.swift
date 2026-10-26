@@ -217,13 +217,13 @@ final class JoyConHID {
         send([0x10, UInt8(address & 0xFF), UInt8(address >> 8), 0x00, 0x00, 0x09], to: device, what: "calibration")
     }
 
-    /// Subcommand 0x38 (Home LED) with brightness 0, as hid-nintendo builds it.
+    /// Subcommand 0x38 (Home LED) with brightness 0, as dekuNukem's protocol notes describe it.
     private func switchHomeLightOff(_ device: Device) {
         send([0x38, 0x01, 0x00, 0x00, 0x11, 0x11], to: device, what: "Home LED off")
     }
 
-    /// Output report 0x01: packet counter, neutral rumble, then the
-    /// subcommand, as the Linux hid-nintendo driver builds it.
+    /// Output report 0x01: packet counter, neutral rumble (00 01 40 40, per
+    /// side), then the subcommand, as dekuNukem's protocol notes describe it.
     private func send(_ subcommand: [UInt8], to device: Device, what: String) {
         let report: [UInt8] = [0x01, device.packetCounter, 0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40] + subcommand
         device.packetCounter = (device.packetCounter + 1) & 0x0F

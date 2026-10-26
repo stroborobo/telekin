@@ -45,8 +45,8 @@ func buttonBytes(reportID: UInt32, _ report: [UInt8]) -> ArraySlice<UInt8> {
 }
 
 /// Output report 0x01 with neutral rumble data and subcommand 0x38 (set Home
-/// LED) at a brightness of 0–15, byte for byte as the Linux kernel's
-/// hid-nintendo driver builds it. Byte 1 is the packet counter.
+/// LED) at a brightness of 0–15, laid out as dekuNukem's protocol notes
+/// describe it. Byte 1 is the packet counter.
 func homeLightReport(brightness: UInt8, counter: UInt8) -> [UInt8] {
     [
         0x01, counter,
