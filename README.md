@@ -2,19 +2,27 @@
 
 A macOS menu bar app that turns input from Joy-Cons into actions on the Mac: key combinations, mouse clicks, mouse movement, scrolling and Mission Control.
 First use: F12 for dictation in Claude Code from a button, so work doesn't need keyboard or mouse.
-Bo sets up every mapping himself in Settings.
+You set up every mapping yourself in Settings.
 
 Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `8b1e75c`).
 Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
 
-Built for the 5dbf3dd spec (stick mode, wake-up presses, keys as characters, keycap menus, one window chrome), 164 unit tests green. **Not yet tried by Bo on the real Joy-Con and screen:** waking a sleeping Joy-Con (the first press must count, the stick settles after full mode is back), switching Stick Mode live, a character shortcut like ⌘[ recorded and sent on a second keyboard layout, General versus a device page (same window chrome). **Observed 2026-10-14:** an idle right Joy-Con was disconnected after 903 s in simple mode (last input 13:29:00, simple mode 13:31:01, `disconnected` 13:46:04 in the system log). Telekin logs no disconnect of its own, so macOS did it; the idle counter itself is not logged.
+Version 1.0 (the build number is the commit count), 173 unit tests green. Not published yet.
 
-Before that, the previous build worked with the right Joy-Con, tested by Bo on 2026-10-11: key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, input recording, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.
+**Works, tested by Bo on the real Joy-Cons:**
+- Right Joy-Con (2026-10-11): key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, input recording, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.
+- Left Joy-Con (2026-10-13): connect, calibration, the mirrored mappings; not every button one by one.
+- Later spec changes (stick mode, keys as characters, keycap menus, one window chrome, the fixed sidebar) are built and unit-tested; Bo has used the installed app since.
 
-Open:
-- Left Joy-Con: works (Bo, 2026-10-13: connect, calibration, the mirrored mappings); not every button tested one by one.
+**Never tested on the real device:**
+- Waking a sleeping Joy-Con (the first press must count, the stick settles after full mode is back).
+- Switching Stick Mode live.
+- A character shortcut like ⌘[ recorded and sent on a second keyboard layout.
+- Recording ⌥⇥ and ⌥⇧⇥: they may still switch windows instead of being recorded (see `probe/key-recording-hid-tap.patch`).
+
+**Observed 2026-10-14:** an idle right Joy-Con was disconnected after 903 s in simple mode (last input 13:29:00, simple mode 13:31:01, `disconnected` 13:46:04 in the system log). Telekin logs no disconnect of its own, so macOS did it; the idle counter itself is not logged.
 
 ## Commands
 
@@ -65,3 +73,11 @@ Signing needs Bo's Apple Development certificate (Personal Team in Xcode) and Ap
 - Detection warns about a dropped free stick live, while the chain is still held: the overlay closes as soon as everything is released, so a warning shown only at the end would never be seen.
 - The Settings sidebar is always visible (UI.yaml `window.sidebar.collapsible: false`): `NavigationSplitView` with a fixed `columnVisibility`, the toolbar toggle removed, and a small `NSViewRepresentable` (`SidebarLock`) that sets `canCollapse = false` on the split view item, because SwiftUI has no API against dragging the divider shut or the View menu command. The sidebar has a fixed width of 200 pt (UI.yaml `window.sidebar.resizable: false`) (`.navigationSplitViewColumnWidth(200)`), so the divider moves nothing (`probe/sidebar-probe.swift.txt`: `setPosition` to 0 and 300 leaves 200).
 - The Settings window has one selection state (`SettingsView.selection`); sidebar highlight, toolbar, window title and page all read it. The initial value is `initialSelection(of:)` in the core: first connected configured type, else first configured, else first detected, else General. A selected type that disappears (detected and unplugged, removed) is replaced by the same rule. A closed window keeps its view (a new one took ~0.4 s per opening) and gets `store.settingsReopened`, which re-applies the rule to the current devices; devices connecting while the window is open do not move the selection (spec silent on both).
+
+## Sources
+
+The Joy-Con protocol facts (report formats, subcommands, button bits, calibration) come from dekuNukem's notes: dekuNukem/Nintendo_Switch_Reverse_Engineering, cross-checked with the Linux hid-nintendo driver and SDL. No third-party code is included.
+
+## License
+
+ISC, see `LICENSE`.
