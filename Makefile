@@ -18,9 +18,20 @@ $(APP)/Contents/MacOS/Telekin: $(BIN)
 	mkdir -p $(@D)
 	cp $(BIN) $@
 
-$(APP)/Contents/Info.plist: Info.plist
+# The build number is the commit count, written into the bundle's copy only, so
+# the source Info.plist stays stable. The stamp changes only with the count, so
+# an unchanged tree is not signed again.
+.PHONY: FORCE
+FORCE:
+
+build/build-number: FORCE
+	mkdir -p $(@D)
+	echo "$$(git rev-list --count HEAD)" | cmp -s - $@ || git rev-list --count HEAD > $@
+
+$(APP)/Contents/Info.plist: Info.plist build/build-number
 	mkdir -p $(@D)
 	cp Info.plist $@
+	plutil -replace CFBundleVersion -string "$$(cat build/build-number)" $@
 
 build/AppIcon.icns: Resources/telekin-icon-fullbleed.svg tools/makeicon.swift
 	rm -rf build/AppIcon.iconset
