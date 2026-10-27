@@ -27,10 +27,26 @@ import sys
 
 root = sys.argv[1] + "/Sources/Telekin/"
 a = open(root + "AppDelegate.swift").read()
-a = a.replace("    private let store = Store(file: SettingsFile(url: FileManager.default",
-              "    let store = Store(file: SettingsFile(url: ProcessInfo.processInfo.environment[\"TELEKIN_PROBE_SETTINGS\"].map { URL(fileURLWithPath: $0) } ?? FileManager.default", 1)
-a = a.replace("            .appendingPathComponent(\"Telekin/settings.json\")))",
-              "            .appendingPathComponent(\"Telekin/settings.json\")))\n    var probeWindows: [NSWindow] = []", 1)
+# A probe never touches Bo's real settings file: the path is required and must not be the real one.
+a = a.replace("""    private let store = Store(file: SettingsFile(url: FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Telekin/settings.json")))""",
+              """    let store = Store(file: SettingsFile(url: probeSettingsURL()))
+    var probeWindows: [NSWindow] = []""", 1)
+a += """
+
+private func probeSettingsURL() -> URL {
+    guard let path = ProcessInfo.processInfo.environment["TELEKIN_PROBE_SETTINGS"] else {
+        fatalError("TELEKIN_PROBE_SETTINGS missing: a probe never uses the real settings file")
+    }
+    let real = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Telekin")
+    guard !URL(fileURLWithPath: path).resolvingSymlinksInPath().path.hasPrefix(real.resolvingSymlinksInPath().path) else {
+        fatalError("TELEKIN_PROBE_SETTINGS points into the real settings folder")
+    }
+    return URL(fileURLWithPath: path)
+}
+"""
 a = a.replace("if case .openSettings = action { self?.showSettings() }",
               'if case .openSettings = action, ProcessInfo.processInfo.environment["TELEKIN_PROBE_MODE"] == nil { self?.showSettings() }', 1)
 # Probe instances run beside the installed app: no Joy-Con input, no posted key or mouse events.
