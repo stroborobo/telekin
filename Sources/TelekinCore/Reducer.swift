@@ -144,7 +144,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         next.permissionGranted = granted
 
     case let .setDeadZone(type, percent):
-        guard (0...100).contains(percent),
+        guard (0...config.maxDeadZonePercent).contains(percent),
               let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
         next.devices[index].deadZonePercent = percent
 

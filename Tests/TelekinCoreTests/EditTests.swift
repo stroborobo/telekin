@@ -54,11 +54,16 @@ import Testing
     #expect(outputs.first == .actionStarted(state.mapping(a.id)!))
 }
 
-@Test func theDeadZoneIsSetWithinZeroToHundred() {
+@Test func theDeadZoneIsSetWithinZeroToTheCap() {
     let (state, _) = run(connected([]), [(.setDeadZone(joyConR, 30), t0)])
     #expect(state.devices[0].deadZonePercent == 30)
-    let (outOfRange, _) = run(state, [(.setDeadZone(joyConR, 101), t0), (.setDeadZone(joyConR, -1), t0)])
+    let (outOfRange, _) = run(state, [(.setDeadZone(joyConR, 91), t0), (.setDeadZone(joyConR, 100), t0),
+                                      (.setDeadZone(joyConR, -1), t0)])
     #expect(outOfRange.devices[0].deadZonePercent == 30)
+    let (edges, _) = run(state, [(.setDeadZone(joyConR, 90), t0)])
+    #expect(edges.devices[0].deadZonePercent == 90)
+    let (zero, _) = run(state, [(.setDeadZone(joyConR, 0), t0)])
+    #expect(zero.devices[0].deadZonePercent == 0)
 }
 
 @Test func theDeadZoneOfAnUnconfiguredTypeCantBeSet() {

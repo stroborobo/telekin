@@ -3,6 +3,9 @@ import Foundation
 /// The spec's `config` block.
 public struct Config: Equatable, Sendable {
     public var defaultDeadZonePercent: Int
+    /// At 100 % the stick never leaves the dead zone and every stick mapping goes silently dead.
+    public var maxDeadZonePercent = 90
+    public var deadZoneStepPercent = 5
     public var tapDuration: TimeInterval
     public var recordingTimeout: TimeInterval
     /// How long precise stick mode keeps the full report mode after the last input.

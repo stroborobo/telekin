@@ -58,7 +58,8 @@ public struct SettingsFile: Sendable {
             // backup is already in place; if this write fails the next save writes it.
             if migrated { try? write(stored) }
             return Loaded(devices: stored.devices.map { device in
-                var known = KnownDeviceType(deviceType: device.deviceType, deadZonePercent: device.deadZonePercent)
+                var known = KnownDeviceType(deviceType: device.deviceType,
+                                        deadZonePercent: min(device.deadZonePercent, Config.standard.maxDeadZonePercent))
                 known.configured = true
                 known.stickMode = device.stickMode ?? .precise
                 known.mappings = device.mappings

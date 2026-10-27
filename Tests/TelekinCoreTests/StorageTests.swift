@@ -154,3 +154,17 @@ private let versionOneFile = """
 
     #expect(String(decoding: try Data(contentsOf: backup), as: UTF8.self) == "older backup")
 }
+
+@Test func aStoredDeadZoneAboveTheCapLoadsAsTheCap() throws {
+    let url = try temporaryDirectory().appendingPathComponent("settings.json")
+    let json = #"{"version": 1, "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 100, "mappings": []}]}"#
+    try Data(json.utf8).write(to: url)
+    #expect(SettingsFile(url: url).load().devices[0].deadZonePercent == 90)
+}
+
+@Test func aStoredDeadZoneBetweenTwoStepsStaysAsItIs() throws {
+    let url = try temporaryDirectory().appendingPathComponent("settings.json")
+    let json = #"{"version": 1, "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 17, "mappings": []}]}"#
+    try Data(json.utf8).write(to: url)
+    #expect(SettingsFile(url: url).load().devices[0].deadZonePercent == 17)
+}
