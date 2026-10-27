@@ -4,7 +4,7 @@ A macOS menu bar app that turns input from Joy-Cons into actions on the Mac: key
 First use: F12 for dictation in Claude Code from a button, so work doesn't need keyboard or mouse.
 You set up every mapping yourself in Settings.
 
-Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `8b1e75c`).
+Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `a446b16`).
 Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
@@ -60,6 +60,7 @@ Signing needs Bo's Apple Development certificate (Personal Team in Xcode) and Ap
 - The app always puts a Joy-Con into full report mode `0x30` (subcommand `0x03`) on connect and whenever it falls back to simple mode `0x3F`: only full mode has analog stick values, which the dead zone and "faster the further it is pushed" need. Likely costs some battery on the Joy-Con (unmeasured).
 - Stick values are scaled with the Joy-Con's factory calibration (SPI flash, read on connect); Bo's right stick sits at 2218/1898 instead of the nominal 2048/2048.
 - Dead zone: radial. A pressed stick is released only 5 points inside the dead zone, and keeps its direction until the other axis is 25 % stronger; without that, it flickered every report (~11 ms) at both boundaries.
+- Dead zone: capped at 90 % (`Config.maxDeadZonePercent`; at 100 % the stick never leaves the dead zone and every stick mapping goes silently dead), in steps of 5. A stored value above the cap is clamped to 90 when the settings file is loaded (the file is rewritten at the next save); a value between two steps stays until the slider is touched. The slider has no `step` (macOS 26 would draw a tick per step); its setter snaps to the step and VoiceOver moves by one step (`Config.snappedDeadZone`, `steppedDeadZone`).
 - Settings live in `~/Library/Application Support/Telekin/settings.json`, written atomically after every change. A file that can't be read (broken JSON, unknown field, unknown version) is moved aside as `settings.broken-<timestamp>.json` and reported in Settings; the app starts empty instead of overwriting it.
 - The permission is probed every 2 s by creating an active event tap (needs the Accessibility grant), not with `CGPreflightPostEventAccess`, which can answer stale. "Open Accessibility Settings" first calls `CGRequestPostEventAccess`, so Telekin already appears in the list and only needs switching on.
 - Mouse movement and scrolling run on a 60 Hz timer while a continuous action is active; speed grows with the square of the stick deflection (precise near the centre), up to 1600 points per second at full deflection (about a screen width per second). Clicks pressed close together count up, so double clicks work; a held button turns movement into drag events.
