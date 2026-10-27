@@ -405,3 +405,40 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 - [x] A migrated settings file is written as version 2 at once (test first)
 - [ ] 👉 Bo: ⌥⇥ and ⌥⇧⇥ recording on the real keyboard (`probe/key-recording-hid-tap.patch` if it fails)
 **Verification:** `make test`; `plutil -p build/Telekin.app/Contents/Info.plist`.
+
+## Follow-up: dead zone capped at 90 %, 5 % steps (snapshot a446b16)
+
+### Task 32: Cap and clamp in the core
+**Description:** `Config.maxDeadZonePercent = 90`, `Config.deadZoneStepPercent = 5`. `setDeadZone` accepts `0…max` only; loading a settings file clamps a stored value above the cap to the cap; values between steps load unchanged.
+**Acceptance criteria:**
+- [ ] Test first: `setDeadZone(…, 91)` and `100` change nothing; `90` and `0` work
+- [ ] Test first: file with `deadZonePercent: 100` loads as 90; `17` loads as 17
+- [ ] No other `100` cap on the dead zone left in `Sources/`
+**Verification:** `make test`
+**Dependencies:** None
+**Files:** `Config.swift`, `Reducer.swift`, `SettingsFile.swift`, `Tests/TelekinCoreTests/StorageTests.swift`, a reducer test file
+**Scope:** S
+
+### Task 33: Slider 0…90 in steps of 5, also for VoiceOver
+**Description:** `ControllerSettings` uses the config constants: range `0…90`, setter snaps to the nearest 5 (no `step`, to avoid ticks), VoiceOver moves by 5, clamped to `0…90`.
+**Acceptance criteria:**
+- [ ] Slider range ends at 90; dragging lands on multiples of 5
+- [ ] VoiceOver increment/decrement moves by 5 and stops at 0 and 90
+- [ ] No tick marks; label and "N percent" value unchanged
+**Verification:** `make test`; `make app`; render the Stick block and look at it.
+**Dependencies:** 32
+**Files:** `Sources/Telekin/ControllerSettings.swift`
+**Scope:** XS
+
+### Checkpoint: after 32–33
+- [ ] `make test` green, `make app` builds, Stick block looks right
+
+### Task 34: README and report
+**Description:** README: dead zone range/step, the clamp and the slider decision; record spec commit `a446b16`; run report in `reports/`.
+**Acceptance criteria:**
+- [ ] README *Entscheidungen* lists the three decisions from the plan
+- [ ] Report committed, with 👉 Bo: VoiceOver check
+**Verification:** `git status` clean.
+**Dependencies:** 33
+**Files:** `README.md`, `reports/…`
+**Scope:** XS

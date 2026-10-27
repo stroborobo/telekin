@@ -260,3 +260,45 @@ Bo found switching controllers in the sidebar slow (the detail page is rebuilt).
 ## Follow-up run: 1.0 cut and pre-publish preparation
 
 - Task 31: version 1.0 with the commit count as build number (Makefile, `plutil`), copyright, ISC license, README status/sources/license, comments name dekuNukem's notes, migrated settings written at once. ⌥⇥ recording not verifiable by a builder (needs real keystrokes); the fallback is `probe/key-recording-hid-tap.patch`.
+
+---
+
+# Follow-up plan: dead zone capped at 90 %, 5 % steps (snapshot `a446b16`)
+
+The earlier plan above is built and shipped (1.0); tasks 6–20 there lack a ✅ mark only because their headings were never updated. This section is appended, nothing above was changed.
+
+## Overview
+
+`config.max_dead_zone_percent = 90`, `config.dead_zone_step_percent = 5`. `SetDeadZone` requires `0…90`; a stored value above 90 reads as 90; a stored value between two steps stays until the user changes it. UI.yaml DD-18: slider `0…90`, step 5, also for VoiceOver.
+
+## Dependency graph
+
+Config constants → reducer guard + loader clamp (core) → slider range/step/VoiceOver (view) → README + report. The core part is independent of the view part except for using the same constants.
+
+## Decisions (open points, go into README *Entscheidungen*)
+
+- **Clamp at load, in `SettingsFile`.** One place covers HID reader, UI and previews; the file is rewritten with 90 on the next save. Not clamped in `KnownDeviceType.init`, so tests and previews can still build any value.
+- **Slider without `step`, setter snaps to the nearest 5.** Earlier finding (report "dead zone slider without tick marks"): a `step` on macOS 26 draws a tick per step; with 5 it would be 19 ticks. Snapping in the setter gives the spec's behaviour (5 % steps) and keeps the tick-free look. VoiceOver adjusts by 5, clamped to `0…90`. The getter shows the stored value, so a between-step value stays until touched.
+- **Dead zone preview circle** keeps `percent / 100` scaling; at 90 % it stays inside the ring.
+
+## Tasks
+
+- Task 32: core, cap and clamp (Config, Reducer, SettingsFile, tests first).
+- Task 33: slider range, step and VoiceOver (ControllerSettings).
+- Checkpoint: `make test`, `make app`, render check of the Stick block.
+- Task 34: README and report.
+
+## Risks
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| `Slider` range change not visually checked | Low | Render the Stick block with the existing snapshot/probe tooling |
+| VoiceOver not testable here | Low | Listed in *Worth checking* |
+
+## Open Questions
+
+None.
+
+## Simplifications from planning
+
+None.
