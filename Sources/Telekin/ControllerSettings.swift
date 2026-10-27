@@ -10,6 +10,7 @@ struct ControllerSettings: View {
     let setStickMode: (StickMode) -> Void
     let setDeadZone: (Int) -> Void
 
+    private let config = Config.standard
     private var precise: Bool { known.stickMode == .precise }
 
     var body: some View {
@@ -60,15 +61,14 @@ struct ControllerSettings: View {
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Dead Zone")
-                // No `step`: from macOS 26 a stepped slider draws a tick per step (101 marks). The setter rounds to
-                // whole percent instead, and VoiceOver adjusts by 1 % through the action below.
-                Slider(value: Binding(get: { Double(known.deadZonePercent) }, set: { setDeadZone(Int($0.rounded())) }),
-                       in: 0...100)
+                // No `step`: from macOS 26 a stepped slider draws a tick per step. The setter snaps to the step
+                // instead, and VoiceOver adjusts by one step through the action below.
+                Slider(value: Binding(get: { Double(known.deadZonePercent) }, set: { setDeadZone(config.snappedDeadZone($0)) }),
+                       in: 0...Double(config.maxDeadZonePercent))
                     .accessibilityLabel("Dead zone")
                     .accessibilityValue("\(known.deadZonePercent) percent")
                     .accessibilityAdjustableAction { direction in
-                        let step = direction == .increment ? 1 : -1
-                        setDeadZone(min(100, max(0, known.deadZonePercent + step)))
+                        setDeadZone(config.steppedDeadZone(known.deadZonePercent, up: direction == .increment))
                     }
             }
             Text("\(known.deadZonePercent) %").monospacedDigit().frame(minWidth: 40, alignment: .trailing)

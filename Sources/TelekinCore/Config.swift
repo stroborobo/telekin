@@ -15,6 +15,19 @@ public struct Config: Equatable, Sendable {
     /// wobble (e.g. clicking the stick) doesn't end up in the chain.
     public var recordingStickPercent = 50
 
+    /// The nearest step within `0…maxDeadZonePercent`; the slider sets only these.
+    public func snappedDeadZone(_ value: Double) -> Int {
+        let step = Double(deadZoneStepPercent)
+        return min(maxDeadZonePercent, max(0, Int((value / step).rounded() * step)))
+    }
+
+    /// One step up or down from `percent` (a stored value between steps moves to the next step in that direction).
+    public func steppedDeadZone(_ percent: Int, up: Bool) -> Int {
+        let step = deadZoneStepPercent
+        let next = up ? (percent / step + 1) * step : ((percent + step - 1) / step - 1) * step
+        return min(maxDeadZonePercent, max(0, next))
+    }
+
     public func recordingDeadZone(_ deadZonePercent: Int) -> Int { max(deadZonePercent, recordingStickPercent) }
 
     public static let standard = Config(
