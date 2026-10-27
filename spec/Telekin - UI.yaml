@@ -392,7 +392,7 @@ controller_settings:
     enabled_when: configured
     suggestion: "a segmented picker with a short help text below for the selected option"
   dead_zone:
-    control: slider 0…100, step 1
+    control: slider 0…config.max_dead_zone_percent (90), step config.dead_zone_step_percent (5)
     value_label: "<n> %"
     event: SetDeadZone
     enabled_when: configured and stick_mode = precise
@@ -548,3 +548,9 @@ decisions:
     rejected:
       - { option: Modifiers only after a key is set, reason: "Forces an order that doesn't match how people think of a shortcut" }
       - { option: Optional key in KeyCombo, reason: "A KeyCombo without a key isn't one" }
+  - id: DD-18
+    topic: Upper end of the dead zone slider
+    chosen: The slider ends at config.max_dead_zone_percent (90 %) and moves in steps of config.dead_zone_step_percent (5 %), also for VoiceOver
+    reason: At 100 % the stick never leaves the dead zone and every stick mapping goes silently dead; it happened by accident while dragging the sidebar divider (2026-10-24); 1 % steps are finer than anyone can feel on the stick
+    rejected:
+      - { option: "0…100 with a warning above a threshold", reason: "Still lets the stick go dead; a cap is simpler and nobody needs more than 90 %" }

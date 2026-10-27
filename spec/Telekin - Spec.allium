@@ -232,6 +232,8 @@ entity RunningAction {
 
 config {
     default_dead_zone_percent: Integer = 15
+    max_dead_zone_percent: Integer = 90
+    dead_zone_step_percent: Integer = 5
     tap_duration: Duration = 0.3.seconds
     recording_timeout: Duration = 10.seconds
     full_mode_linger: Duration = 2.minutes
@@ -375,10 +377,15 @@ rule RemoveDeviceType {
 rule SetDeadZone {
     when: SetDeadZone(user, known, percent)
     requires: known.configured
-    requires: percent >= 0 and percent <= 100
+    requires: percent >= 0 and percent <= config.max_dead_zone_percent
     ensures: known.dead_zone_percent = percent
 
     -- Only used in stick_mode precise.
+    -- The cap keeps the stick from going silently dead: at 100 % it never
+    -- leaves the dead zone (Bo set it by accident on 2026-10-24). A stored
+    -- value above the cap is read as the cap.
+    -- The user sets it in steps of config.dead_zone_step_percent; a stored
+    -- value between two steps stays as it is until the user changes it.
 }
 
 rule SetStickMode {
