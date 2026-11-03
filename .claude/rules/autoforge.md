@@ -1,19 +1,15 @@
 # Builder rules (from Autoforge)
 
-A copy of `rules/autoforge.md` in `~/src/stroborobo/autoforge`, kept current
-by `autoforge update`; copied, not imported, so an unattended run loads it
-without approval. Don't edit it here: change the template there, with a
-changelog entry, and run `autoforge update`. This project's own rules go into
-its `CLAUDE.md`.
+Kept current by `autoforge update`. Don't edit it here: a change is
+overwritten by the next update. This project's own rules go into its
+`CLAUDE.md`.
 
-The thinking happens in Bo's Obsidian vault "Braindump" in iCloud
-(`~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Braindump`); code
-and builds live here, because builds don't belong in iCloud.
+Specs are written at the spec source and arrive here as snapshots in `spec/`;
+code and builds live in this repo.
 
 ## Project
 
-- `README.md`: goal, status, findings. Link the vault note it came from, if
-  there is one.
+- `README.md`: goal, status, findings.
 - `flake.nix` and `.envrc` if it needs tools of its own.
 - `Makefile` as the single entry point for the project's commands; Nix and
   other tools sit behind its targets. Use real file targets and dependencies
@@ -36,22 +32,22 @@ and builds live here, because builds don't belong in iCloud.
   implicit entry points such as Swift's `@main`. In Swift, a program built
   from several files keeps that call in `main.swift`.
 
-## Specs from the vault
+## Specs from the spec source
 
-- A project built from a vault spec has `spec/`: a snapshot copied from the
-  vault by `autoforge handover`. `spec/SOURCE.md` names the vault commit and paths. Never edit `spec/`; a
-  new spec version arrives as a new snapshot commit.
-- The `build` plugin (`/estimate`, `/plan`, `/build`, from
-  `~/src/stroborobo/agent-skills`) works from it. Don't run a spec-writing step here: specs are written in
-  the vault.
+- A project built from a spec has `spec/`: a snapshot copied from the spec
+  source by `autoforge handover`. `spec/SOURCE.md` names the source commit and
+  the files. Never edit `spec/`; a new spec version arrives as a new snapshot
+  commit.
+- The `build` plugin the settings enable (`/estimate`, `/plan`, `/build`)
+  works from it. Don't run a spec-writing step here: specs are written at the
+  spec source.
 - `spec/` always contains `Decision rules.md` and `Spec defaults.md`; they
   apply wherever the spec is silent. `Decision rules.md` holds the binding
   levels (fixed, decided, open), the order for when rules and results
   conflict, and when to ask; `Spec defaults.md` says where decisions and
   spec updates go, and holds defaults such as strict input.
 - The project README records the spec commit it was built from.
-- Specs in `spec/` are written in German or English and may contain vault
-  wikilinks (`[[...]]`). Treat those as hints; the spec is meant to be
+- Specs in `spec/` are written in German or English; the spec is meant to be
   self-contained.
 
 ## Runs
@@ -69,7 +65,7 @@ Rules for every run:
 
 - Before anything becomes a question: decide what `spec/Decision rules.md`
   settles, and look up missing facts yourself (docs, source code, a quick
-  probe). Ask only what needs knowledge from the vault or Bo's intent.
+  probe). Ask only what needs knowledge from the spec source or Bo's intent.
   Never decide an unclear or contradictory point in code when the Decision
   rules don't settle it; it goes under *Questions*.
 - Nothing you try is thrown away: probes, spikes and experiments live under
@@ -78,11 +74,12 @@ Rules for every run:
   only test-first.
 - Every run ends with exactly one report, committed in `reports/`. The run's
   last message starts with the report's absolute path; if the prompt names
-  a calling session, also send it that path with SendMessage. Don't write
-  into the vault: the session that started the run copies the report there.
+  a calling session, also send it that path with SendMessage. Write nothing
+  outside this repo: the session that started the run takes the report from
+  here.
 - Done is final: the run's done message (the last message and, with a
   calling session, the SendMessage) closes the run; after it, the run's
-  report is never changed, because the vault may already hold its copy.
+  report is never changed, because a copy may already exist elsewhere.
 - Work that follows in the same session (Bo tests and asks for a fix) is a
   follow-up run: its own report with its own timestamp in the file name
   and `created`, `operation` for what it did, a *Result* that names the
