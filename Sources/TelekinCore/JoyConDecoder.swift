@@ -13,6 +13,14 @@ public struct JoyConSample: Equatable, Sendable {
     public var stick: StickVector
 }
 
+/// The battery state a full report carries: level 0, 2, 4, 6 or 8 (empty to
+/// full) and whether it charges.
+public struct BatteryReading: Equatable, Sendable {
+    public var level: Int
+    public var charging: Bool
+    public init(level: Int, charging: Bool) { self.level = level; self.charging = charging }
+}
+
 /// One Joy-Con model: where its buttons and stick sit in the full input report
 /// 0x30. Offsets count the report ID as byte 0. Bit layout from community
 /// reverse engineering (dekuNukem/Nintendo_Switch_Reverse_Engineering), right
@@ -89,6 +97,14 @@ public struct JoyConLayout: Equatable, Sendable {
         guard magnitude > deadZone, deadZone < 1 else { return JoyConSample(pressed: pressed, stick: .zero) }
         let scale = (magnitude - deadZone) / (1 - deadZone) / magnitude
         return JoyConSample(pressed: pressed, stick: StickVector(x: x * scale, y: y * scale))
+    }
+
+    /// The battery byte (byte 2: level in the high nibble, bit 0x10 charging, per
+    /// dekuNukem's notes) of a full report; nil for any other report, since the
+    /// simple mode carries no battery.
+    public func decodeBattery(_ report: [UInt8]) -> BatteryReading? {
+        guard report.count > 2, report[0] == 0x30 else { return nil }
+        return BatteryReading(level: Int(report[2] >> 5) * 2, charging: report[2] & 0x10 != 0)
     }
 
     /// How far inside the dead zone a pressed stick still counts as pressed.

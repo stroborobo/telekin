@@ -445,12 +445,12 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 
 ## Follow-up: battery log (snapshot 087a1ed)
 
-### Task 35: Battery reading from a full report (core)
+### Task 35: Battery reading from a full report (core) ✅
 **Description:** `BatteryReading { level: Int, charging: Bool }` and `JoyConLayout.decodeBattery(_:)`: level `(byte2 >> 5) * 2` (0, 2, 4, 6, 8), charging `byte2 & 0x10`; nil unless the report is a full report 0x30 of sufficient length.
 **Acceptance criteria:**
-- [ ] Test first: byte `0x6e` gives level 6, not charging (value measured 2026-10-22); `0x8e`-style bytes give level 8; each of 0, 2, 4, 6, 8 decodes; `0x10` bit gives charging yes
-- [ ] Test first: a 0x3F report and a short report give nil
-- [ ] Works for both layouts (right and left)
+- [x] Test first: byte `0x6e` gives level 6, not charging (value measured 2026-10-22); `0x8e`-style bytes give level 8; each of 0, 2, 4, 6, 8 decodes; `0x10` bit gives charging yes
+- [x] Test first: a 0x3F report and a short report give nil
+- [x] Works for both layouts (right and left)
 **Verification:** `make test`
 **Dependencies:** None
 **Files:** `Sources/TelekinCore/JoyConDecoder.swift`, `Tests/TelekinCoreTests/BatteryTests.swift`
