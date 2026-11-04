@@ -442,3 +442,54 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 **Dependencies:** 33
 **Files:** `README.md`, `reports/…`
 **Scope:** XS
+
+## Follow-up: battery log (snapshot 087a1ed)
+
+### Task 35: Battery reading from a full report (core)
+**Description:** `BatteryReading { level: Int, charging: Bool }` and `JoyConLayout.decodeBattery(_:)`: level `(byte2 >> 5) * 2` (0, 2, 4, 6, 8), charging `byte2 & 0x10`; nil unless the report is a full report 0x30 of sufficient length.
+**Acceptance criteria:**
+- [ ] Test first: byte `0x6e` gives level 6, not charging (value measured 2026-10-22); `0x8e`-style bytes give level 8; each of 0, 2, 4, 6, 8 decodes; `0x10` bit gives charging yes
+- [ ] Test first: a 0x3F report and a short report give nil
+- [ ] Works for both layouts (right and left)
+**Verification:** `make test`
+**Dependencies:** None
+**Files:** `Sources/TelekinCore/JoyConDecoder.swift`, `Tests/TelekinCoreTests/BatteryTests.swift`
+**Scope:** XS
+
+### Task 36: Pure log rule (core)
+**Description:** `BatteryLog` value type: `mutating func record(_ entry: BatteryEntry, for: DeviceType) -> String?`-style pure rule. Entry is `.reading(BatteryReading)` or `.disconnected`. Returns the line body (`level 6, charging no` / `disconnected`) when it differs from the last entry of that device type, else nil; the caller adds time and type.
+**Acceptance criteria:**
+- [ ] Test first: first full report after start logs; the same reading again logs nothing
+- [ ] Test first: a changed level, and a changed charging flag, each log once
+- [ ] Test first: disconnect logs; a reading after reconnect logs again even if equal to the one before the disconnect
+- [ ] Test first: two device types keep separate last entries
+**Verification:** `make test`
+**Dependencies:** 35
+**Files:** `Sources/TelekinCore/BatteryLog.swift`, `Tests/TelekinCoreTests/BatteryTests.swift`
+**Scope:** S
+
+### Task 37: Write the file from the HID shell
+**Description:** `JoyConHID` passes every full report's `BatteryReading` and each disconnect through `BatteryLog`; a small appender writes `date  type  body` to `~/Library/Logs/Telekin/battery.log` (directory created on demand, file only appended to, URL a parameter, errors to `log()`).
+**Acceptance criteria:**
+- [ ] Test first (appender): appends a line to a temp file, creates directory and file when missing, a second call appends and keeps the first line
+- [ ] Simple reports (0x3F) produce no call to the log
+- [ ] `make app` builds; no reducer, `AppState` or settings-file change
+- [ ] 👉 Bo: with a Joy-Con connected, `~/Library/Logs/Telekin/battery.log` gets one line on connect, none while the level holds, one on disconnect (`tail -f` it)
+**Verification:** `make test`; `make app`; `make run`, connect/disconnect a Joy-Con and read the file (use the real path only for the shipped app: this feature never touches `settings.json`).
+**Dependencies:** 36
+**Files:** `Sources/Telekin/JoyConHID.swift`, `Sources/Telekin/BatteryLogFile.swift`, `Tests/` (appender test target: if the shell has none, the appender sits in the core with a plain `URL` parameter)
+**Scope:** S
+
+### Checkpoint: after 35–37
+- [ ] `make test` green, `make app` builds
+- [ ] Nothing outside the log file, `JoyConHID`, the decoder and tests changed
+
+### Task 38: README and report
+**Description:** README: battery log (path, when a line is written, format, never rotated or read), record spec commit `087a1ed`; run report in `reports/`.
+**Acceptance criteria:**
+- [ ] README states path, line format and the two decisions (format, per-type state)
+- [ ] Report committed with the spec proposals/questions sections ("None." where empty)
+**Verification:** `git status` clean.
+**Dependencies:** 37
+**Files:** `README.md`, `reports/…`
+**Scope:** XS

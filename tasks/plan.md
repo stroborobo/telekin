@@ -302,3 +302,53 @@ None.
 ## Simplifications from planning
 
 None.
+
+---
+
+# Follow-up plan: battery log for diagnostics (snapshot `087a1ed`)
+
+The earlier plans above are finished (their open boxes are Bo's manual checks). This one only adds the battery log from `Telekin - Spec.allium`, in the device-connect rule after the Home LED comment. Spec change: Telekin appends one line to `~/Library/Logs/Telekin/battery.log` for the first full report after each connect, for every full report whose battery level or charging flag differs from the last line of that device type, and for each disconnect. Simple reports add nothing. The file is only appended to, never rotated or read.
+
+## Dependency graph
+
+```
+JoyConDecoder: battery byte of full report 0x30  (pure, core)
+        │
+BatteryLog: last line per type + event -> line to write or nil  (pure, core)
+        │
+Shell: JoyConHID emits battery readings; a small appender writes the file
+        │
+README
+```
+
+## Architecture decisions (open points, decided here)
+
+- **Decode in the core.** `JoyConLayout.decodeBattery(_ report:) -> BatteryReading?` (level 0/2/4/6/8, charging). Same byte as `tools/batteryprobe.swift` (byte 2 of the report with the ID counted as byte 0: `level = (b >> 5) * 2`, charging = `b & 0x10`). Returns nil for any report that is not 0x30, so simple reports (0x3F) add nothing without a special case.
+- **One pure rule for "when to log".** `BatteryLog` holds the last logged entry per `DeviceType` (`reading`, `disconnected`, or none) and returns the line to write. Because a disconnect line is always the last entry before a reconnect, "first full report after each connect" and "differs from the last line" are one comparison; no connect flag. It lives in the core so it is tested without hardware.
+- **State sits in the shell, not in `AppState`.** The log is diagnostics only: it is not part of the settings model and must not touch the reducer or the settings file. `JoyConHID` (or a thin owner in `AppDelegate`) keeps one `BatteryLog` value and passes each full report and each disconnect through it.
+- **Line format** (the spec fixes the contents, not the layout): `2026-11-04 12:00:00  Joy-Con (R)  level 6, charging no` and `2026-11-04 12:00:05  Joy-Con (R)  disconnected`. Local time with seconds, via `DateFormatter` in the shell; the core takes the already formatted line parts only through a pure `format(date: String, …)`, so tests need no time zone.
+- **Appending.** Create `~/Library/Logs/Telekin/` if missing, then append with `FileHandle` (create the file if missing). Failure goes to the existing `log()` and does not stop the app (diagnostics must never block input). The file is never read; the "last line" is in memory only, so after an app restart the first report is logged once.
+- **Probes and tests never write the real log.** The appender takes the file URL as a parameter; tests use a temp directory. (The project rule on the real settings file is about settings, but the same care costs nothing.)
+- **No UI, no setting, no rotation**: spec excludes them.
+
+## Task list
+
+See `tasks/todo.md`, section "Follow-up: battery log (snapshot 087a1ed)": Tasks 35–37 and one checkpoint.
+
+## Risks and mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Battery byte offset wrong when IOKit includes/omits the report ID | Wrong levels logged | Decoder offset follows `decode`, which already counts the ID as byte 0 (`report[0] == 0x30`); test with the measured byte `0x6e` = level 6, not charging (README) |
+| Left Joy-Con layout unverified | Left reports might differ | Battery byte position is the same for both sides in the protocol notes; checked only by Bo with a left Joy-Con |
+| Two physical Joy-Cons of the same type (`connected_count > 1`) | One disconnect line per device though the type stays connected; levels of two devices interleave in one comparison | Spec keys the log by type; implement as written and list it under *Worth checking* |
+| Charging flag flickers | Many log lines | Spec says log every change; no debounce. Log is append-only; note in report if it grows |
+| Disk write failure | No log | Report via `log()`; input handling unaffected |
+
+## Open questions
+
+None that block the build. Spec does not say how the line is laid out (decided above, open) or what happens with two Joy-Cons of one type (decided above, open).
+
+## Simplifications from planning
+
+None: the feature is as small as it can be (one decoder function, one pure rule, one appender).
