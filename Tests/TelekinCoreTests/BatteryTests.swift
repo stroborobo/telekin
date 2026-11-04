@@ -30,3 +30,42 @@ func batteryReport(_ byte: UInt8, id: UInt8 = 0x30, count: Int = 49) -> [UInt8] 
     #expect(JoyConLayout.right.decodeBattery(batteryReport(0x6e, id: 0x3F)) == nil)
     #expect(JoyConLayout.right.decodeBattery(batteryReport(0x6e, count: 2)) == nil)
 }
+
+private let rightType = DeviceType(name: "Joy-Con (R)")
+private let leftType = DeviceType(name: "Joy-Con (L)")
+private func reading(_ level: Int, charging: Bool = false) -> BatteryEntry {
+    .reading(BatteryReading(level: level, charging: charging))
+}
+
+@Test func firstFullReportIsLoggedWithTimeTypeLevelAndCharging() {
+    var log = BatteryLog()
+    #expect(log.record(reading(6), for: rightType, at: "2026-11-04 12:00:00")
+            == "2026-11-04 12:00:00  Joy-Con (R)  level 6, charging no")
+}
+
+@Test func theSameReadingAgainAddsNothing() {
+    var log = BatteryLog()
+    _ = log.record(reading(6), for: rightType, at: "t")
+    #expect(log.record(reading(6), for: rightType, at: "t") == nil)
+}
+
+@Test func changedLevelAndChangedChargingFlagAreEachLoggedOnce() {
+    var log = BatteryLog()
+    _ = log.record(reading(6), for: rightType, at: "t")
+    #expect(log.record(reading(4), for: rightType, at: "t") == "t  Joy-Con (R)  level 4, charging no")
+    #expect(log.record(reading(4, charging: true), for: rightType, at: "t") == "t  Joy-Con (R)  level 4, charging yes")
+    #expect(log.record(reading(4, charging: true), for: rightType, at: "t") == nil)
+}
+
+@Test func disconnectIsLoggedAndTheNextReadingAfterReconnectIsLoggedAgain() {
+    var log = BatteryLog()
+    _ = log.record(reading(6), for: rightType, at: "t")
+    #expect(log.record(.disconnected, for: rightType, at: "t") == "t  Joy-Con (R)  disconnected")
+    #expect(log.record(reading(6), for: rightType, at: "t") == "t  Joy-Con (R)  level 6, charging no")
+}
+
+@Test func deviceTypesKeepSeparateLastLines() {
+    var log = BatteryLog()
+    _ = log.record(reading(6), for: rightType, at: "t")
+    #expect(log.record(reading(6), for: leftType, at: "t") == "t  Joy-Con (L)  level 6, charging no")
+}

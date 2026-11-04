@@ -456,13 +456,13 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 **Files:** `Sources/TelekinCore/JoyConDecoder.swift`, `Tests/TelekinCoreTests/BatteryTests.swift`
 **Scope:** XS
 
-### Task 36: Pure log rule (core)
+### Task 36: Pure log rule (core) ✅
 **Description:** `BatteryLog` value type: `mutating func record(_ entry: BatteryEntry, for: DeviceType) -> String?`-style pure rule. Entry is `.reading(BatteryReading)` or `.disconnected`. Returns the line body (`level 6, charging no` / `disconnected`) when it differs from the last entry of that device type, else nil; the caller adds time and type.
 **Acceptance criteria:**
-- [ ] Test first: first full report after start logs; the same reading again logs nothing
-- [ ] Test first: a changed level, and a changed charging flag, each log once
-- [ ] Test first: disconnect logs; a reading after reconnect logs again even if equal to the one before the disconnect
-- [ ] Test first: two device types keep separate last entries
+- [x] Test first: first full report after start logs; the same reading again logs nothing
+- [x] Test first: a changed level, and a changed charging flag, each log once
+- [x] Test first: disconnect logs; a reading after reconnect logs again even if equal to the one before the disconnect
+- [x] Test first: two device types keep separate last entries
 **Verification:** `make test`
 **Dependencies:** 35
 **Files:** `Sources/TelekinCore/BatteryLog.swift`, `Tests/TelekinCoreTests/BatteryTests.swift`
