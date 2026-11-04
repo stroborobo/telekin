@@ -484,11 +484,11 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 - [x] `make test` green, `make app` builds
 - [x] Nothing outside the log file, `JoyConHID`, the decoder and tests changed
 
-### Task 38: README and report
+### Task 38: README and report ✅
 **Description:** README: battery log (path, when a line is written, format, never rotated or read), record spec commit `087a1ed`; run report in `reports/`.
 **Acceptance criteria:**
-- [ ] README states path, line format and the two decisions (format, per-type state)
-- [ ] Report committed with the spec proposals/questions sections ("None." where empty)
+- [x] README states path, line format and the two decisions (format, per-type state)
+- [x] Report committed with the spec proposals/questions sections ("None." where empty)
 **Verification:** `git status` clean.
 **Dependencies:** 37
 **Files:** `README.md`, `reports/…`
