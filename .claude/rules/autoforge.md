@@ -35,20 +35,20 @@ code and builds live in this repo.
 ## Specs from the spec source
 
 - A project built from a spec has `spec/`: a snapshot copied from the spec
-  source by `autoforge handover`. `spec/SOURCE.md` names the source commit and
-  the files. Never edit `spec/`; a new spec version arrives as a new snapshot
-  commit.
+  source by `autoforge handover`: `spec/SOURCE.md` names the source commit
+  and the files, which are in `spec/files/`. Never edit `spec/`; a new spec
+  version arrives as a new snapshot commit.
 - The `build` plugin the settings enable (`/estimate`, `/plan`, `/build`)
   works from it. Don't run a spec-writing step here: specs are written at the
   spec source.
-- `spec/` always contains `Decision rules.md` and `Spec defaults.md`; they
-  apply wherever the spec is silent. `Decision rules.md` holds the binding
-  levels (fixed, decided, open), the order for when rules and results
+- `spec/files/` always contains `Decision rules.md` and `Spec defaults.md`;
+  they apply wherever the spec is silent. `Decision rules.md` holds the
+  binding levels (fixed, decided, open), the order for when rules and results
   conflict, and when to ask; `Spec defaults.md` says where decisions and
   spec updates go, and holds defaults such as strict input.
 - The project README records the spec commit it was built from.
-- Specs in `spec/` are written in German or English; the spec is meant to be
-  self-contained.
+- Specs in `spec/files/` are written in German or English; the spec is meant
+  to be self-contained.
 
 ## Runs
 
@@ -63,7 +63,7 @@ that starts it:
 
 Rules for every run:
 
-- Before anything becomes a question: decide what `spec/Decision rules.md`
+- Before anything becomes a question: decide what `spec/files/Decision rules.md`
   settles, and look up missing facts yourself (docs, source code, a quick
   probe). Ask only what needs knowledge from the spec source or Bo's intent.
   Never decide an unclear or contradictory point in code when the Decision
