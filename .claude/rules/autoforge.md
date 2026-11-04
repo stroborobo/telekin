@@ -72,13 +72,15 @@ Rules for every run:
   `probe/` in this repo, each with a line in `probe/README.md` saying what
   it showed, and are committed. Code from `probe/` reaches the real code
   only test-first.
-- Every run ends with exactly one report, committed in `reports/`. The run's
-  last message starts with the report's absolute path; if the prompt names
-  a calling session, also send it that path with SendMessage. Write nothing
-  outside this repo: the session that started the run takes the report from
-  here.
-- Done is final: the run's done message (the last message and, with a
-  calling session, the SendMessage) closes the run; after it, the run's
+- Every run ends with exactly one report, committed in `reports/`. If the
+  prompt names a calling session, send it the report's absolute path with
+  SendMessage. The run's last message is the report's absolute path and,
+  with a calling session, the line `Sent to <caller id> by message;
+  everything is in the report.`, nothing else: every result goes through the
+  report. Write nothing outside this repo: the session that started the run
+  takes the report from here.
+- Done is final: the run's done message (the SendMessage and the last
+  message) closes the run; after it, the run's
   report is never changed, because a copy may already exist elsewhere.
 - Work that follows in the same session (Bo tests and asks for a fix) is a
   follow-up run: its own report with its own timestamp in the file name
