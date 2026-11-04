@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import TelekinCore
 
@@ -68,4 +69,11 @@ private func reading(_ level: Int, charging: Bool = false) -> BatteryEntry {
     var log = BatteryLog()
     _ = log.record(reading(6), for: rightType, at: "t")
     #expect(log.record(reading(6), for: leftType, at: "t") == "t  Joy-Con (L)  level 6, charging no")
+}
+
+@Test func appenderCreatesDirectoryAndFileThenKeepsEarlierLines() throws {
+    let url = try temporaryDirectory().appendingPathComponent("Logs/Telekin/battery.log")
+    try appendLine("first", to: url)
+    try appendLine("second", to: url)
+    #expect(try String(contentsOf: url, encoding: .utf8) == "first\nsecond\n")
 }

@@ -2,6 +2,12 @@ import Foundation
 import IOKit.hid
 import TelekinCore
 
+private let batteryTime: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+    return formatter
+}()
+
 /// Reads Joy-Cons through raw HID: opened non-exclusively, needs no Input
 /// Monitoring. Holds each one in the report mode its stick mode needs (see
 /// ModeMachine) and turns its reports, full (0x30) or simple (0x3F), into
@@ -40,6 +46,9 @@ final class JoyConHID {
     }
 
     private var idleTimer: Timer?
+    private var batteryLog = BatteryLog()
+    private let batteryLogURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Logs/Telekin/battery.log")
     private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
     private var devices: [IOHIDDevice: Device] = [:]
     private let deadZone: (DeviceType) -> Int
@@ -142,6 +151,7 @@ final class JoyConHID {
     private func removed(_ handle: IOHIDDevice) {
         guard let device = devices.removeValue(forKey: handle) else { return }
         log("disconnected: \(device.layout.deviceType.name)")
+        logBattery(.disconnected, of: device.layout.deviceType)
         onEvent(.disconnected(device.layout.deviceType))
     }
 
@@ -162,6 +172,7 @@ final class JoyConHID {
         case 0x30:
             guard let sample = device.layout.decode(report, deadZonePercent: deadZone(type), previous: device.pressed,
                                                     calibration: device.calibration ?? .nominal) else { return }
+            if let battery = device.layout.decodeBattery(report) { logBattery(.reading(battery), of: type) }
             // Subcommands can get lost; retry the calibration read a few times.
             if device.calibration == nil, device.calibrationRequests < 10,
                now.timeIntervalSince(device.lastCalibrationRequest) > 0.5 {
@@ -189,6 +200,12 @@ final class JoyConHID {
         default:
             return
         }
+    }
+
+    /// Diagnostics only: a failed write is logged and never stops input handling.
+    private func logBattery(_ entry: BatteryEntry, of type: DeviceType) {
+        guard let line = batteryLog.record(entry, for: type, at: batteryTime.string(from: Date())) else { return }
+        do { try appendLine(line, to: batteryLogURL) } catch { log("battery log not written: \(error.localizedDescription)") }
     }
 
     /// Turns the pressed inputs and the stick into events.

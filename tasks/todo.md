@@ -468,21 +468,21 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 **Files:** `Sources/TelekinCore/BatteryLog.swift`, `Tests/TelekinCoreTests/BatteryTests.swift`
 **Scope:** S
 
-### Task 37: Write the file from the HID shell
+### Task 37: Write the file from the HID shell ✅
 **Description:** `JoyConHID` passes every full report's `BatteryReading` and each disconnect through `BatteryLog`; a small appender writes `date  type  body` to `~/Library/Logs/Telekin/battery.log` (directory created on demand, file only appended to, URL a parameter, errors to `log()`).
 **Acceptance criteria:**
-- [ ] Test first (appender): appends a line to a temp file, creates directory and file when missing, a second call appends and keeps the first line
-- [ ] Simple reports (0x3F) produce no call to the log
-- [ ] `make app` builds; no reducer, `AppState` or settings-file change
+- [x] Test first (appender): appends a line to a temp file, creates directory and file when missing, a second call appends and keeps the first line
+- [x] Simple reports (0x3F) produce no call to the log
+- [x] `make app` builds; no reducer, `AppState` or settings-file change
 - [ ] 👉 Bo: with a Joy-Con connected, `~/Library/Logs/Telekin/battery.log` gets one line on connect, none while the level holds, one on disconnect (`tail -f` it)
 **Verification:** `make test`; `make app`; `make run`, connect/disconnect a Joy-Con and read the file (use the real path only for the shipped app: this feature never touches `settings.json`).
 **Dependencies:** 36
 **Files:** `Sources/Telekin/JoyConHID.swift`, `Sources/Telekin/BatteryLogFile.swift`, `Tests/` (appender test target: if the shell has none, the appender sits in the core with a plain `URL` parameter)
 **Scope:** S
 
-### Checkpoint: after 35–37
-- [ ] `make test` green, `make app` builds
-- [ ] Nothing outside the log file, `JoyConHID`, the decoder and tests changed
+### Checkpoint: after 35–37 ✅
+- [x] `make test` green, `make app` builds
+- [x] Nothing outside the log file, `JoyConHID`, the decoder and tests changed
 
 ### Task 38: README and report
 **Description:** README: battery log (path, when a line is written, format, never rotated or read), record spec commit `087a1ed`; run report in `reports/`.

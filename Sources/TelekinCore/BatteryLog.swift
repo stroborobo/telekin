@@ -1,3 +1,5 @@
+import Foundation
+
 /// What the battery log notes about a Joy-Con: a full report's battery state,
 /// or that it disconnected.
 public enum BatteryEntry: Equatable, Sendable {
@@ -28,4 +30,17 @@ public struct BatteryLog: Sendable {
         last[type] = entry
         return "\(time)  \(type.name)  \(entry.text)"
     }
+}
+
+/// Appends `line` and a newline to the file, creating it and its directory
+/// when missing. Existing content is never read or changed.
+public func appendLine(_ line: String, to url: URL) throws {
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    if !FileManager.default.fileExists(atPath: url.path) {
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+    }
+    let handle = try FileHandle(forWritingTo: url)
+    defer { try? handle.close() }
+    try handle.seekToEnd()
+    try handle.write(contentsOf: Data((line + "\n").utf8))
 }
