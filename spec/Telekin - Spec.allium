@@ -6,13 +6,14 @@
 --   right and left, so one can charge while I use the other.
 -- Includes: device types and their connections, mappings (modifier set,
 --   input, action), input recording, triggering actions, the permission
---   to send events.
+--   to send events, a battery log for diagnostics.
 -- Excludes:
 --   - Individual devices and profiles (later; mappings belong to a type;
 --     Joy-Cons can be told apart by their serial number)
 --   - Per-app mappings (not wanted for now)
 --   - Controllers other than Joy-Con (R) and (L); they never appear
---   - A setting for the scroll direction (natural scrolling; later)
+--   - A setting for the scroll direction (natural scrolling): not
+--     wanted while I am the only user
 --   - How raw controller data and macOS events are produced (translation
 --     layers; see @guidance on the rules)
 -- Source: event model in "Telekin/Spec/Event Model" (Braindump vault); a hint
@@ -265,6 +266,15 @@ rule DeviceConnects {
     -- After every connect, and with every report mode switch Telekin
     -- triggers, it switches the right Joy-Con's Home LED off (macOS and
     -- other apps switch it on; the left Joy-Con has none).
+    -- Battery diagnostics, until a battery display is specified: Telekin
+    -- appends one line to ~/Library/Logs/Telekin/battery.log for the first
+    -- full report after each connect, whenever a full report's battery
+    -- level or charging flag differs from the last line for that device
+    -- type, and for each disconnect, so the log shows when a Joy-Con died.
+    -- A line holds local time with seconds, device type, and either level
+    -- (0, 2, 4, 6 or 8) and charging (yes or no), or "disconnected".
+    -- Simple reports carry no battery and add nothing. The file is only
+    -- appended to; Telekin never rotates or reads it.
 
     @guidance
         -- Translation from macOS device notifications; the reason for a
