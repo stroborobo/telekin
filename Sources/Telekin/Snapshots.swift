@@ -80,7 +80,8 @@ enum Snapshots {
                 window.appearance = NSAppearance(named: appearance)
                 window.contentViewController = NSHostingController(rootView: item.view)
                 window.setContentSize(item.size)
-                window.orderFrontRegardless()
+                // Never ordered front: nothing appears on screen and Bo's focus stays (UI.yaml previews.rendering).
+                window.contentView?.layoutSubtreeIfNeeded()
                 try? await Task.sleep(for: .milliseconds(900))
                 if let view = window.contentView.flatMap({ $0.superview ?? $0 }),
                    let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
