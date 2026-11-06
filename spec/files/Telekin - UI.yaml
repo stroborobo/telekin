@@ -386,7 +386,10 @@ connection_overlay:
     Bo connects a Joy-Con, sees the system pill and then Telekin's, and
     accepts the match, dark and light mode; 1.1.1 is done only then. The
     builder checks its own build against the numbers below with screenshots
-    (screencapture works on this machine) and puts them in the report
+    (screencapture works on this machine) and puts them in the report, with
+    captures of the real pill over a white, a black and a busy photo
+    background, dark and light; the concept session compares those against
+    its captures of the system pill before Bo looks
   form: capsule, 235 × 52 pt, corner radius 26 pt (fully round ends)
   place: >
     8–10 pt below the menu bar's lower edge (measured 10 pt from the menu
@@ -395,8 +398,12 @@ connection_overlay:
     belongs to (measured exactly centred under the Bluetooth icon); moved in
     only as far as needed to stay on the screen
   material: >
-    the system pill's glass: clear, the background visibly sharp-ish behind
-    it, a thin bright rim; no public API offers it. NSGlassEffectView with the
+    the system pill's glass: frosted and lifted. The background is clearly
+    blurred under it (icons and text behind it are no longer readable) and
+    veiled light grey, so the pill reads as a lighter slab over a dark
+    window and a muted, blurred patch over a bright busy photo; it is
+    visible as a pill over any background. One thin soft bright rim (not
+    doubled), at most a faint soft shadow. No public API offers it. NSGlassEffectView with the
     hidden glass variant that matches (DD-20); falls back to
     NSGlassEffectView style regular when the variant is missing, so a macOS
     update makes it plainer, never broken. Dark and light mode follow by themselves (P4)
@@ -411,7 +418,7 @@ connection_overlay:
           shadows under the stick and buttons); checked 2026-11-06, invisible at
           this size, accepted (DD-21)
     - text:
-        place: two lines, centred horizontally on the pill's centre (not between icon and ring), the block centred vertically
+        place: two lines, centred horizontally on the pill's centre (not between icon and ring), the block centred vertically, baselines 16 pt apart
         title: { text: device_type.name, font: system 12 pt semibold, colour: primary }
         subtitle:
           text: '"Battery Empty" when battery_level = 0, "Battery Low" when battery_low, else "Battery"'
@@ -651,7 +658,8 @@ decisions:
       unless its license allows. Find the variant by trying them: a contact
       sheet of every variant as the real pill, side by side over the same
       desktop, taken with screencapture without taking focus; pick the one
-      closest to the material described in connection_overlay and give its
+      closest to the material described in connection_overlay (if no variant
+      alone matches, a variant plus a light tint) and give its
       number, the sheet's path and why in the report; Bo confirms it at
       acceptance. Keep the private call in one place,
       guarded, so the fallback runs if the selector or variant is missing
