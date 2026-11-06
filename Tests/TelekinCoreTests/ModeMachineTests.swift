@@ -64,20 +64,22 @@ private func machine(_ mode: StickMode = .precise) -> ModeMachine {
     #expect(m.tick(now: t0 + linger + 31, holdingInput: false) == [])
 }
 
-@Test func simpleStickModeNeverAsksForFullMode() {
+@Test func simpleStickModeNeverAsksForFullModeOnceTheBatteryWasRead() {
     var m = machine(.simple)
+    _ = m.batteryRead()
     let (source, commands) = m.receivedSimple(now: t0 + 1)
     #expect(source == .hat)
     #expect(commands == [])
     #expect(m.tick(now: t0 + linger * 5, holdingInput: false) == [])
 }
 
-@Test func simpleStickModeGoesBackWhenTheJoyConReportsFullMode() {
+@Test func simpleStickModeGoesBackWhenTheJoyConReportsFullModeAfterTheBatteryRead() {
     var m = machine(.simple)
-    let (source, commands) = m.receivedFull(now: t0 + 1)
+    _ = m.batteryRead()
+    let (source, commands) = m.receivedFull(now: t0 + 2)
     #expect(source == .ignored)
     #expect(commands == [.requestSimple])
-    #expect(m.receivedFull(now: t0 + 1.5).commands == [])
+    #expect(m.receivedFull(now: t0 + 2.5).commands == [])
 }
 
 @Test func switchingTheStickModeSwitchesTheReportMode() {
@@ -91,4 +93,48 @@ private func machine(_ mode: StickMode = .precise) -> ModeMachine {
 @Test func switchingToTheSameModeDoesNothing() {
     var m = machine()
     #expect(m.stickModeChanged(to: .precise, now: t0 + 1) == [])
+}
+
+// MARK: Battery read
+
+@Test func theFirstFullReportAfterConnectIsNotReadForBatteryButLaterOnesAre() {
+    var m = machine()
+    #expect(m.readsBattery() == false)
+    #expect(m.readsBattery() == true)
+    #expect(m.readsBattery() == true)
+}
+
+@Test func simpleModeHoldsFullModeUntilTheBatteryWasRead() {
+    var m = machine(.simple)
+    #expect(m.receivedFull(now: t0 + 1) == (.ignored, []))
+    #expect(m.receivedFull(now: t0 + 5) == (.ignored, []))
+    _ = m.readsBattery()
+    _ = m.readsBattery()
+    #expect(m.batteryRead() == [.requestSimple])
+    #expect(m.receivedFull(now: t0 + 10).commands == [.requestSimple])
+}
+
+@Test func simpleModeRequestsSimpleOnlyOncePerReadAndPreciseNever() {
+    var simple = machine(.simple)
+    #expect(simple.batteryRead() == [.requestSimple])
+    #expect(simple.batteryRead() == [])
+    var precise = machine()
+    #expect(precise.batteryRead() == [])
+}
+
+@Test func aLostFullModeRequestInSimpleModeIsRepeatedAtMostOncePerSecond() {
+    var m = machine(.simple)
+    #expect(m.tick(now: t0 + 0.5, holdingInput: false) == [])
+    #expect(m.tick(now: t0 + 1.5, holdingInput: false) == [.requestFull])
+    #expect(m.tick(now: t0 + 2, holdingInput: false) == [])
+    #expect(m.tick(now: t0 + 2.6, holdingInput: false) == [.requestFull])
+    _ = m.batteryRead()
+    #expect(m.tick(now: t0 + 10, holdingInput: false) == [])
+}
+
+@Test func switchingTheStickModeCancelsAPendingBatteryRead() {
+    var m = machine(.simple)
+    _ = m.stickModeChanged(to: .precise, now: t0 + 1)
+    _ = m.stickModeChanged(to: .simple, now: t0 + 2)
+    #expect(m.receivedFull(now: t0 + 5).commands == [.requestSimple])
 }

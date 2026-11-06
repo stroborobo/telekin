@@ -27,12 +27,18 @@ public struct ModeMachine: Equatable, Sendable {
     private var asleep = false
     /// Woken by a simple report, waiting for the first full one.
     private var awaitingFull = false
+    /// Simple stick mode: full mode is held after connect until one battery read.
+    private var batteryPending: Bool
+    private var fullReports = 0
     private let linger: TimeInterval
     private static let retry: TimeInterval = 1
 
     public init(stickMode: StickMode, now: Date, config: Config = .standard) {
         self.stickMode = stickMode
         lastActivity = now
+        batteryPending = stickMode == .simple
+        // The shell asks for full mode on connect in that case.
+        if batteryPending { lastRequest = now }
         linger = config.fullModeLinger
     }
 
@@ -46,8 +52,22 @@ public struct ModeMachine: Equatable, Sendable {
             asleep = false
             return (.analog, [])
         case .simple:
-            return (.ignored, request(.requestSimple, now: now))
+            return (.ignored, batteryPending ? [] : request(.requestSimple, now: now))
         }
+    }
+
+    /// Whether the battery level of the full report just received counts: not the
+    /// first one after a connect, which still carries the level from before.
+    public mutating func readsBattery() -> Bool {
+        fullReports += 1
+        return fullReports > 1
+    }
+
+    /// A level was read. In simple stick mode the pending read is done: back to simple mode.
+    public mutating func batteryRead() -> [ModeCommand] {
+        guard batteryPending else { return [] }
+        batteryPending = false
+        return [.requestSimple]
     }
 
     public mutating func receivedSimple(now: Date) -> (source: StickSource, commands: [ModeCommand]) {
@@ -65,6 +85,7 @@ public struct ModeMachine: Equatable, Sendable {
 
     /// Called every few seconds.
     public mutating func tick(now: Date, holdingInput: Bool) -> [ModeCommand] {
+        if batteryPending { return request(.requestFull, now: now) }
         guard stickMode == .precise, !asleep, !awaitingFull, !holdingInput,
               now.timeIntervalSince(lastActivity) >= linger else { return [] }
         asleep = true
@@ -75,6 +96,7 @@ public struct ModeMachine: Equatable, Sendable {
     public mutating func stickModeChanged(to mode: StickMode, now: Date) -> [ModeCommand] {
         guard mode != stickMode else { return [] }
         stickMode = mode
+        batteryPending = false
         asleep = false
         lastActivity = now
         lastRequest = now
