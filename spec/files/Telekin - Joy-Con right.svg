@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Rechter Controller-Halbteil: vier Tasten oben, Stick unten">
+<defs>
+<linearGradient id="Rbody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8d8d92"/><stop offset="0.55" stop-color="#58575F"/><stop offset="1" stop-color="#3f3f44"/></linearGradient>
+<radialGradient id="Rhl" cx="0.4" cy="0.2" r="0.6"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.34"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+<linearGradient id="Redge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.6"/><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.28"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.18"/></linearGradient>
+<radialGradient id="Rwell" cx="0.5" cy="0.5" r="0.5"><stop offset="0.7" stop-color="#161618"/><stop offset="1" stop-color="#3f3f44"/></radialGradient>
+<radialGradient id="Rcap" cx="0.5" cy="0.5" r="0.5" fx="0.38" fy="0.3"><stop offset="0" stop-color="#d6d6db"/><stop offset="1" stop-color="#6f6e72"/></radialGradient>
+<radialGradient id="Rbtn" cx="0.5" cy="0.5" r="0.5" fx="0.38" fy="0.3"><stop offset="0" stop-color="#dcdbe0"/><stop offset="1" stop-color="#8d8c91"/></radialGradient>
+<radialGradient id="Rbtn2" cx="0.5" cy="0.5" r="0.5" fx="0.38" fy="0.3"><stop offset="0" stop-color="#caaeff"/><stop offset="1" stop-color="#755ba6"/></radialGradient>
+<linearGradient id="Rglow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B48CFF" stop-opacity="0"/><stop offset="0.18" stop-color="#B48CFF" stop-opacity="1"/><stop offset="0.82" stop-color="#B48CFF" stop-opacity="1"/><stop offset="1" stop-color="#B48CFF" stop-opacity="0"/></linearGradient>
+<filter id="Rblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="Rsoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<clipPath id="Rclip"><path d="M128 28H104A16 16 0 0 0 88 44V212A16 16 0 0 0 104 228H128A40 40 0 0 0 168 188V68A40 40 0 0 0 128 28Z"/></clipPath>
+</defs>
+<g transform="translate(128 132) scale(1.15) translate(-128 -132)">
+<path d="M120 22.7A46 46 0 0 1 171.2 52.3" fill="none" stroke="#8a898f" stroke-width="11" stroke-linecap="round"/>
+<path d="M128 22A44 44 0 0 1 169.5 48" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2" stroke-linecap="round"/>
+<path d="M128 28H104A16 16 0 0 0 88 44V212A16 16 0 0 0 104 228H128A40 40 0 0 0 168 188V68A40 40 0 0 0 128 28Z" fill="#353439" transform="translate(2 4)"/>
+<path d="M128 28H104A16 16 0 0 0 88 44V212A16 16 0 0 0 104 228H128A40 40 0 0 0 168 188V68A40 40 0 0 0 128 28Z" fill="url(#Rbody)"/>
+<g clip-path="url(#Rclip)">
+<ellipse cx="116" cy="44" rx="56" ry="44" fill="url(#Rhl)"/>
+<ellipse cx="140" cy="244" rx="70" ry="32" fill="#000000" opacity="0.3" filter="url(#Rblur)"/>
+</g>
+<path d="M128 28H104A16 16 0 0 0 88 44V212A16 16 0 0 0 104 228H128A40 40 0 0 0 168 188V68A40 40 0 0 0 128 28Z" fill="none" stroke="url(#Redge)" stroke-width="2.5"/>
+<rect x="91.5" y="60" width="3.5" height="136" rx="1.75" fill="url(#Rglow)" filter="url(#Rsoft)"/>
+<rect x="91.5" y="60" width="3.5" height="136" rx="1.75" fill="url(#Rglow)"/>
+<g opacity="0.5" filter="url(#Rsoft)" transform="translate(1.5 3)">
+<circle cx="128" cy="69" r="10.5" fill="#000000"/>
+<circle cx="149" cy="90" r="10.5" fill="#000000"/>
+<circle cx="128" cy="111" r="10.5" fill="#000000"/>
+<circle cx="107" cy="90" r="10.5" fill="#000000"/>
+</g>
+<circle cx="128" cy="69" r="10.5" fill="url(#Rbtn2)"/>
+<circle cx="149" cy="90" r="10.5" fill="url(#Rbtn2)"/>
+<circle cx="128" cy="111" r="10.5" fill="url(#Rbtn)"/>
+<circle cx="107" cy="90" r="10.5" fill="url(#Rbtn)"/>
+<circle cx="128" cy="160" r="24" fill="url(#Rwell)"/>
+<circle cx="128" cy="160" r="24" fill="none" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="1"/>
+<circle cx="129.5" cy="163" r="18" fill="#000000" opacity="0.5" filter="url(#Rsoft)"/>
+<circle cx="128" cy="160" r="18" fill="url(#Rcap)"/>
+<circle cx="128" cy="160" r="12" fill="none" stroke="#000000" stroke-opacity="0.3" stroke-width="2"/>
+<path d="M117.6 154A12 12 0 0 1 134 149.6" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round"/>
+</g>
+</svg>

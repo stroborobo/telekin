@@ -376,31 +376,65 @@ states:
 
 connection_overlay:
   surface: ConnectionOverlay
-  model: the pill macOS 26 shows when AirPods connect (screen recordings, dark and light, 2026-11-06)
-  form: a pill just below the menu bar, right-aligned under the status items
-  material: system material, so dark and light mode follow by themselves (P4)
+  model: >
+    the pill macOS 26 and later shows when a Bluetooth device connects
+    (AirPods; also the Joy-Con itself, then without a ring). Measurements
+    below are from screenshots of the system pill on 2026-11-06 (Retina, 2 px
+    per pt, menu bar 30 pt high); they describe the system pill, Telekin's
+    pill matches them
+  acceptance: >
+    Bo connects a Joy-Con, sees the system pill and then Telekin's, and
+    accepts the match, dark and light mode; 1.1.1 is done only then. The
+    builder checks its own build against the numbers below with screenshots
+    (screencapture works on this machine) and puts them in the report
+  form: capsule, 235 × 52 pt, corner radius 26 pt (fully round ends)
+  place: >
+    8–10 pt below the menu bar's lower edge (measured 10 pt from the menu
+    bar's bottom to the pill's top), centred horizontally on the centre of
+    Telekin's own status item, as the system pill is centred on the icon it
+    belongs to (measured exactly centred under the Bluetooth icon); moved in
+    only as far as needed to stay on the screen
+  material: >
+    the system pill's glass: clear, the background visibly sharp-ish behind
+    it, a thin bright rim; no public API offers it. NSGlassEffectView with the
+    hidden glass variant that matches (DD-20); falls back to
+    NSGlassEffectView style regular when the variant is missing, so a macOS
+    update makes it plainer, never broken. Dark and light mode follow by themselves (P4)
   content:
-    - symbol: the controller, left (SF Symbol for a game controller; check the name in the SF Symbols app)
-    - title: { text: device_type.name, style: bold }
-    - subtitle:
-        text: '"Battery Low" when battery_low, else "Connected"'
-        style: secondary
+    - icon:
+        place: left, its box 30 pt high, 18 pt from the pill's left edge, centred vertically
+        image: "Joy-Con (L): Telekin - Joy-Con left.svg; Joy-Con (R): Telekin - Joy-Con right.svg (keep the SVG's own aspect); any other device type: the SF Symbol for a game controller"
+        source: >
+          the SVG is the only source; render it to PNG at build time (as
+          tools/makeicon.swift does for the app icon) or load it at runtime
+          with NSImage. NSImage ignores the two feGaussianBlur filters (soft
+          shadows under the stick and buttons); checked 2026-11-06, invisible at
+          this size, accepted (DD-21)
+    - text:
+        place: two lines, centred horizontally on the pill's centre (not between icon and ring), the block centred vertically
+        title: { text: device_type.name, font: system 12 pt semibold, colour: primary }
+        subtitle:
+          text: '"Battery Empty" when battery_level = 0, "Battery Low" when battery_low, else "Battery"'
+          font: system 12 pt regular
+          colour: secondary
+          lines: one
     - ring:
-        place: right
-        fill: battery_level / 8 (100, 75, 50, 25, 0 %), no number inside (DD-19)
-        colour: red when battery_low, else green
-        track: the ring's colour, faint
+        place: right, 8 pt from the pill's right edge, centred vertically
+        size: 35 pt outer diameter, stroke 3.5 pt, round caps
+        fill: battery_level / 8 (100, 75, 50, 25, 0 %), clockwise from the top, no number inside (DD-19)
+        colour: NSColor.systemRed when battery_low, else NSColor.systemGreen
+        track: neutral grey, faint (the full circle under the fill)
   timing:
-    appear: fade in
+    appear: fade in, after the wait the rule passes (config.overlay_connect_delay after a connect, at once on a drop)
     stays: config.overlay_duration (4 s)
     disappear: fade out
     replaced: a new ConnectionOverlayShown swaps the content in place, the timer starts again
   input: none; clicks pass through, it never takes focus
-  menu_bar_icon: while the overlay shows, Telekin's status item may show the controller symbol (as macOS does for AirPods); optional
   suggestion: >
     a borderless, non-activating NSPanel at status-bar level that ignores
-    mouse events, hosting a SwiftUI view with .regularMaterial in a Capsule;
-    the ring a trimmed Circle stroke
+    mouse events, its content an NSGlassEffectView with cornerRadius = height / 2
+    hosting the SwiftUI content; position from the status item's
+    button.window frame; the ring a trimmed Circle stroke
 
 controller_settings:
   label: Stick
@@ -453,6 +487,13 @@ previews:
   description: >
     One SwiftUI preview per entry, each in light and dark. Doubles as the
     acceptance checklist; "Telekin - Mockup.html" shows the same states.
+  rendering: >
+    Rendering previews to image files (a snapshot mode or test) never takes
+    Bo's focus and never shows a window on screen: render off-screen (a
+    window that is never ordered front, or placed outside every screen) or
+    without a window. Bo works on the same machine while builds run.
+    Exception: the real connection overlay, which is a non-activating panel
+    and steals nothing
   device_page:
     - { id: populated, shows: "several layers, a tap_only row, rows with placeholders" }
     - { id: row_statuses, shows: "one row each: ok, incomplete, invalid, duplicate, disabled, key_combo without keys" }
@@ -594,3 +635,35 @@ decisions:
       - { option: "A percentage like macOS", reason: "Not measured; an estimate per device from the time per level is an idea for later" }
       - { option: "Red only below 20 % as macOS does", reason: "That would be level 0 only, too late to act" }
       - { option: "A notification with sound", reason: "Too loud for every connect; the overlay comes on each connect instead, so a missed one comes back" }
+
+  - id: DD-20
+    topic: Glass of the connection overlay
+    chosen: The hidden NSGlassEffectView variant that matches the system pill, with style regular as fallback
+    reason: >
+      Telekin's pill follows the system pill for the same Joy-Con, so a
+      different glass stands out; every public variant (regular, clear, in
+      SwiftUI and AppKit, key or not) looks frosted and darker (probes,
+      2026-11-06). Bo accepts the private API for this one look
+    how: >
+      The variant is set through the Objective-C runtime, as in
+      github.com/JulianWindeck/liquid-glass (its README; 20 variants). Write the
+      few lines yourself rather than adding the package; copy no code from it
+      unless its license allows. Find the variant by trying them: a contact
+      sheet of every variant as the real pill, side by side over the same
+      desktop, taken with screencapture without taking focus; pick the one
+      closest to the material described in connection_overlay and give its
+      number, the sheet's path and why in the report; Bo confirms it at
+      acceptance. Keep the private call in one place,
+      guarded, so the fallback runs if the selector or variant is missing
+    rejected:
+      - { option: "Public NSGlassEffectView regular only", reason: "Visibly not the system look next to the system pill" }
+      - { option: ".regularMaterial (1.1.0)", reason: "A blur, no glass, no rim" }
+  - id: DD-21
+    topic: Joy-Con icons from SVG
+    chosen: The designer's SVGs as the only source, rendered by NSImage
+    reason: >
+      One source of truth; NSImage drops only the soft blur shadows, which
+      don't show at the pill's size (rendered and compared with the
+      designer's PNGs, 2026-11-06)
+    rejected:
+      - { option: "The designer's PNGs", reason: "A second source that drifts from the SVG" }

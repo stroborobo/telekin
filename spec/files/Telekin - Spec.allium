@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.1.0
+-- version: 1.1.1
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -246,6 +246,7 @@ config {
     full_mode_linger: Duration = 2.minutes
     battery_low_level: Integer = 2
     overlay_duration: Duration = 4.seconds
+    overlay_connect_delay: Duration = 4.5.seconds
 }
 
 ------------------------------------------------------------
@@ -345,9 +346,9 @@ rule BatteryReads {
     ensures:
         known.battery_level = level
         if previous = null:
-            ConnectionOverlayShown(known)
+            ConnectionOverlayShown(known, config.overlay_connect_delay)
         else if level < previous and level <= config.battery_low_level:
-            ConnectionOverlayShown(known)
+            ConnectionOverlayShown(known, 0.seconds)
 
     -- The overlay comes on every connect, as soon as the level is known,
     -- whatever the level: so a low battery is seen again after a night.
@@ -356,6 +357,12 @@ rule BatteryReads {
     -- seconds before the Joy-Con switches off (measured 2026-11-05), so the
     -- overlay at 2 is the warning and the one at 0 explains why the Joy-Con
     -- stops.
+    -- On a connect macOS shows its own pill for the Joy-Con (name and
+    -- "Connected", no battery) for about 4 s (measured in a screen
+    -- recording, 2026-11-06); Telekin's pill waits config.overlay_connect_delay
+    -- so the two follow each other instead of showing together. The first
+    -- BatteryRead comes well within that time, so the wait runs from it. A
+    -- drop while connected has no system pill and shows at once.
     -- BatteryRead comes from full reports only, never from the first full
     -- report after a connect: that one still carries the level from before
     -- (measured 2026-11-04: level 4 and level 2 in the same second). Full
@@ -812,7 +819,8 @@ surface ConnectionOverlay {
         known.battery_level
         known.battery_low
 
-    -- Opened by ConnectionOverlayShown; closes by itself after
+    -- Opened by ConnectionOverlayShown(known, wait) once wait has passed;
+    -- a newer one replaces a pending one. Closes by itself after
     -- config.overlay_duration and takes no input, so it never steals focus
     -- or a click. A new ConnectionOverlayShown replaces one still showing.
 
