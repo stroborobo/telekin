@@ -124,7 +124,7 @@ enum OverlayProbe {
         }
     }
 
-    /// `--overlay-demo <name> <level> <light|dark> [white|black|photo] [variant]`: the real pill under the real
+    /// `--overlay-demo <name> <level> <light|dark> [white|black|gray|photo] [variant]`: the real pill under the real
     /// status item for 12 s, optionally over a backdrop panel just below the menu bar and with a glass variant.
     @MainActor static func demo(_ arguments: [String]) -> Bool {
         guard let flag = arguments.firstIndex(of: "--overlay-demo"), arguments.count > flag + 3 else { return false }
@@ -136,7 +136,7 @@ enum OverlayProbe {
         kept = (menu, overlay)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             if let backdrop = rest.first, let item = menu.itemFrame {
-                let view: AnyView = backdrop == "white" ? AnyView(Color.white) : backdrop == "black" ? AnyView(Color.black) : AnyView(Busy())
+                let view: AnyView = backdrop == "white" ? AnyView(Color.white) : backdrop == "black" ? AnyView(Color.black) : backdrop == "gray" ? AnyView(Color(red: 0x1a/255, green: 0x1a/255, blue: 0x1a/255)) : AnyView(Busy())
                 let panel = NSPanel(contentRect: CGRect(x: item.midX - 250, y: item.minY - 200, width: 500, height: 200),
                                     styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
                 panel.level = .mainMenu

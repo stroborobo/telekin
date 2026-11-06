@@ -38,6 +38,8 @@ private enum DeviceIcon {
 /// The glass behind it is the panel's (`Glass`); previews put their own backdrop behind this view.
 struct ConnectionOverlayView: View {
     let content: OverlayContent
+    @Environment(\.colorScheme) private var scheme
+    static let darkVeil = 0.47
 
     var body: some View {
         let colour = Color(nsColor: content.low ? .systemRed : .systemGreen)
@@ -62,6 +64,8 @@ struct ConnectionOverlayView: View {
             }
         }
         .frame(width: ConnectionOverlay.size.width, height: ConnectionOverlay.size.height)
+        // The light glass is too bright for dark mode; this veil brings it to the system pill's milky mid-grey (UI.yaml).
+        .background(scheme == .dark ? Color.black.opacity(Self.darkVeil) : .clear, in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(content.name), \(content.subtitle)")
         .accessibilityValue("Battery level \(content.level / 2) of 4")
@@ -97,6 +101,9 @@ enum Glass {
         let glass = NSGlassEffectView()
         glass.cornerRadius = cornerRadius
         if !setVariant(variant, on: glass) { glass.style = .regular }
+        // The glass is drawn in the light appearance: in dark mode the system pill is a milky mid-grey, lifted off the window.
+        glass.appearance = NSAppearance(named: .aqua)
+        content.appearance = NSApp.effectiveAppearance
         glass.contentView = content
         return glass
     }
