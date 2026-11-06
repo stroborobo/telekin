@@ -179,7 +179,7 @@ final class JoyConHID {
                 if device.machine.readsBattery() {
                     onEvent(.batteryRead(type, level: battery.level))
                     // Simple stick mode held the full mode just for this read.
-                    apply(device.machine.batteryRead(), to: device)
+                    apply(device.machine.batteryRead(now: now), to: device)
                 }
             }
             // Subcommands can get lost; retry the calibration read a few times.

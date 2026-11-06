@@ -64,9 +64,11 @@ public struct ModeMachine: Equatable, Sendable {
     }
 
     /// A level was read. In simple stick mode the pending read is done: back to simple mode.
-    public mutating func batteryRead() -> [ModeCommand] {
+    public mutating func batteryRead(now: Date) -> [ModeCommand] {
         guard batteryPending else { return [] }
         batteryPending = false
+        // Counts as the request, so a full report in the same handler doesn't send a second one.
+        lastRequest = now
         return [.requestSimple]
     }
 

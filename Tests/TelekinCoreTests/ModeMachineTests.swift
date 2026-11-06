@@ -66,7 +66,7 @@ private func machine(_ mode: StickMode = .precise) -> ModeMachine {
 
 @Test func simpleStickModeNeverAsksForFullModeOnceTheBatteryWasRead() {
     var m = machine(.simple)
-    _ = m.batteryRead()
+    _ = m.batteryRead(now: t0)
     let (source, commands) = m.receivedSimple(now: t0 + 1)
     #expect(source == .hat)
     #expect(commands == [])
@@ -75,7 +75,7 @@ private func machine(_ mode: StickMode = .precise) -> ModeMachine {
 
 @Test func simpleStickModeGoesBackWhenTheJoyConReportsFullModeAfterTheBatteryRead() {
     var m = machine(.simple)
-    _ = m.batteryRead()
+    _ = m.batteryRead(now: t0)
     let (source, commands) = m.receivedFull(now: t0 + 2)
     #expect(source == .ignored)
     #expect(commands == [.requestSimple])
@@ -110,16 +110,16 @@ private func machine(_ mode: StickMode = .precise) -> ModeMachine {
     #expect(m.receivedFull(now: t0 + 5) == (.ignored, []))
     _ = m.readsBattery()
     _ = m.readsBattery()
-    #expect(m.batteryRead() == [.requestSimple])
+    #expect(m.batteryRead(now: t0 + 2) == [.requestSimple])
     #expect(m.receivedFull(now: t0 + 10).commands == [.requestSimple])
 }
 
 @Test func simpleModeRequestsSimpleOnlyOncePerReadAndPreciseNever() {
     var simple = machine(.simple)
-    #expect(simple.batteryRead() == [.requestSimple])
-    #expect(simple.batteryRead() == [])
+    #expect(simple.batteryRead(now: t0 + 2) == [.requestSimple])
+    #expect(simple.batteryRead(now: t0 + 2) == [])
     var precise = machine()
-    #expect(precise.batteryRead() == [])
+    #expect(precise.batteryRead(now: t0) == [])
 }
 
 @Test func aLostFullModeRequestInSimpleModeIsRepeatedAtMostOncePerSecond() {
@@ -128,7 +128,7 @@ private func machine(_ mode: StickMode = .precise) -> ModeMachine {
     #expect(m.tick(now: t0 + 1.5, holdingInput: false) == [.requestFull])
     #expect(m.tick(now: t0 + 2, holdingInput: false) == [])
     #expect(m.tick(now: t0 + 2.6, holdingInput: false) == [.requestFull])
-    _ = m.batteryRead()
+    _ = m.batteryRead(now: t0 + 9)
     #expect(m.tick(now: t0 + 10, holdingInput: false) == [])
 }
 
@@ -137,4 +137,11 @@ private func machine(_ mode: StickMode = .precise) -> ModeMachine {
     _ = m.stickModeChanged(to: .precise, now: t0 + 1)
     _ = m.stickModeChanged(to: .simple, now: t0 + 2)
     #expect(m.receivedFull(now: t0 + 5).commands == [.requestSimple])
+}
+
+@Test func theReturnToSimpleModeIsSentOnceEvenWhenAFullReportFollowsInTheSameHandler() {
+    var m = machine(.simple)
+    #expect(m.batteryRead(now: t0 + 2) == [.requestSimple])
+    #expect(m.receivedFull(now: t0 + 2).commands == [])
+    #expect(m.receivedFull(now: t0 + 3.5).commands == [.requestSimple])
 }
