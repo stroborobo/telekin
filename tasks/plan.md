@@ -352,3 +352,56 @@ None that block the build. Spec does not say how the line is laid out (decided a
 ## Simplifications from planning
 
 None: the feature is as small as it can be (one decoder function, one pure rule, one appender).
+
+---
+
+# Follow-up: connection overlay with battery (snapshot 1.1.0, source `c61378d`)
+
+Previous snapshot 1.0.1 (battery log, vault `087a1ed`) is built. The earlier plans above are finished; this section covers only the 1.1.0 diff.
+
+## Overview
+
+Spec 1.1.0 adds `battery_level` to `KnownDeviceType`, the rule `BatteryReads` (event `BatteryRead(device_type, level)`), `battery_low`, the config values `battery_low_level = 2` and `overlay_duration = 4 s`, the surface `ConnectionOverlay` and `connection_overlay` in `UI.yaml` (DD-19). The overlay appears on every connect once the level is known, and while connected each time the level drops to 2 or 0.
+
+## Dependency graph
+
+```
+Config + KnownDeviceType.battery_level + reducer BatteryRead -> Output.showConnectionOverlay   (core)
+ModeMachine: skip the first full report, simple mode reads once   (core)
+        │
+JoyConHID: emits .batteryRead, requests full mode on connect in simple mode, back to simple   (shell)
+        │
+AppDelegate wiring + ConnectionOverlay panel and view + previews   (shell)
+```
+
+## Architecture decisions (open points, decided here)
+
+- The rules live in the pure core (reducer, `ModeMachine`); the shell only measures (HID) and draws (panel). Matches the existing split.
+- `battery_level` is live state, never persisted (`persistentDevices` builds fresh values already).
+- "Not the first full report after a connect" is state of the per-device `ModeMachine` (it already knows connect-time mode state), so it is testable without HID.
+- Simple stick mode: the machine stays in full mode after connect until one `BatteryRead` was delivered, then requests simple. The existing rule "full report in simple mode → request simple" is suspended only while that read is pending. The pending request is retried like other mode requests (at most once per second).
+- Overlay: borderless non-activating `NSPanel` at status-bar level, ignores mouse events, SwiftUI `Capsule` with `.regularMaterial`, ring as trimmed `Circle`; placed below the menu bar, right-aligned under the status items (right edge of the screen with the menu bar minus a margin). A new output while showing replaces the content and restarts the 4 s timer.
+- The optional `menu_bar_icon` swap is not built (spec: optional; smallest scope).
+- SF Symbol for the controller: `gamecontroller.fill`, checked by rendering in the snapshot.
+- Log line text and `BatteryLog` stay as they are (the 1.1.0 text only adds an example line and the per-type remark, both already true).
+
+## Task list
+
+See `tasks/todo.md`, Tasks 39-43.
+
+## Risks and mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Whether the first full report after a connect really carries a stale level and the second is correct on the device | Med | Spec measured it (2026-11-04); the skip is one tested rule in the core; Bo checks on the device |
+| Simple-mode connect: full mode request lost, machine stuck waiting | Med | Retry in `tick`; the wait never blocks input (simple reports still handled) |
+| Overlay position and look cannot be compared with the macOS AirPods pill here | Low | Snapshots (light and dark) in the debug build; position on the device is listed under "Never tested on the real device" |
+| Panel at status-bar level stealing focus or clicks | Med | `.nonactivatingPanel`, `ignoresMouseEvents = true`, `canBecomeKey = false` |
+
+## Open questions
+
+None so far. (The `menu_bar_icon` is optional in the spec, so not an open point.)
+
+## Simplifications from planning
+
+None: the spec's parts are cheap relative to what they give. The simple-mode battery read is the only piece that touches the mode machine; it is the smallest way to keep the rule "every connect shows the level".
