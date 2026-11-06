@@ -32,7 +32,7 @@ final class ActionOutput {
         case let .actionTapped(row):
             start(row)
             end(row)
-        case .openSettings: break
+        case .openSettings, .showConnectionOverlay: break
         }
     }
 

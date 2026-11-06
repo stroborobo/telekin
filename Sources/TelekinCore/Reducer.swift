@@ -4,6 +4,8 @@ import Foundation
 public enum Event: Equatable, Sendable {
     case deviceConnected(DeviceType)
     case deviceDisconnected(DeviceType)
+    /// A level from a full report (never the first after a connect, see `ModeMachine.readsBattery`).
+    case batteryRead(DeviceType, level: Int)
     case inputPressed(DeviceType, Input)
     case inputReleased(DeviceType, Input)
     case addMapping(DeviceType, id: UUID)
@@ -34,6 +36,8 @@ public enum Output: Equatable, Sendable {
     case actionTapped(Mapping)
     /// Show Settings, with the explanation how to grant "send events".
     case openSettings(permissionPrompt: Bool)
+    /// Show the connection overlay (it closes by itself after `Config.overlayDuration`).
+    case showConnectionOverlay(name: String, level: Int, low: Bool)
 }
 
 /// The spec's rules as one pure function. A rule whose `requires` fail leaves
@@ -46,10 +50,20 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
     case let .deviceConnected(type):
         if let index = next.devices.firstIndex(where: { $0.deviceType == type }) {
             next.devices[index].connectedCount += 1
+            next.devices[index].batteryLevel = nil
         } else {
             var known = KnownDeviceType(deviceType: type, deadZonePercent: config.defaultDeadZonePercent)
             known.connectedCount = 1
             next.devices.append(known)
+        }
+
+    case let .batteryRead(type, level):
+        guard let index = next.devices.firstIndex(where: { $0.deviceType == type }),
+              next.devices[index].connected, next.devices[index].batteryLevel != level else { break }
+        let previous = next.devices[index].batteryLevel
+        next.devices[index].batteryLevel = level
+        if previous == nil || (level < previous! && level <= config.batteryLowLevel) {
+            outputs.append(.showConnectionOverlay(name: type.name, level: level, low: level <= config.batteryLowLevel))
         }
 
     case let .deviceDisconnected(type):

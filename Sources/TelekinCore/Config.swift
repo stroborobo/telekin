@@ -10,6 +10,9 @@ public struct Config: Equatable, Sendable {
     public var recordingTimeout: TimeInterval
     /// How long precise stick mode keeps the full report mode after the last input.
     public var fullModeLinger: TimeInterval
+    /// The battery overlay also shows when the level drops to this or below.
+    public var batteryLowLevel = 2
+    public var overlayDuration: TimeInterval = 4
 
     /// While recording, the stick counts only when pushed this far, so a
     /// wobble (e.g. clicking the stick) doesn't end up in the chain.
