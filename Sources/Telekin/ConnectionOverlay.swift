@@ -42,9 +42,10 @@ struct ConnectionOverlayView: View {
     var body: some View {
         let colour = Color(nsColor: content.low ? .systemRed : .systemGreen)
         ZStack {
+            // Two 16 pt lines of the same font size: the baselines are 16 pt apart (UI.yaml).
             VStack(spacing: 0) {
-                Text(content.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(.primary)
-                Text(content.subtitle).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                Text(content.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(.primary).frame(height: 16)
+                Text(content.subtitle).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).frame(height: 16)
             }
             HStack(spacing: 0) {
                 icon.frame(height: 30).padding(.leading, 18)
@@ -79,8 +80,9 @@ struct ConnectionOverlayView: View {
 /// `NSGlassEffectView` variant that matches it is set through the runtime (DD-20); when the
 /// selector is missing the public regular style is used, so a macOS update makes it plainer, never broken.
 enum Glass {
-    /// The variant that matches the system pill, found with the contact sheet (`--glass-sheet`).
-    static let systemPillVariant = 15
+    /// The frosted variant closest to the system pill, found with the contact sheet (`--glass-sheet`) and
+    /// the backdrop captures (`--overlay-demo … <backdrop> <variant>`); 2, 5, 7, 8, 10 and 16 look the same.
+    static let systemPillVariant = 0
 
     static func view(cornerRadius: CGFloat, variant: Int = systemPillVariant, content: NSView) -> NSView {
         guard #available(macOS 26, *) else {
@@ -138,7 +140,12 @@ final class ConnectionOverlay {
     /// Telekin's own status item, so the pill sits under it as the system pill sits under its icon.
     private let anchor: () -> NSRect?
 
-    init(anchor: @escaping () -> NSRect? = { nil }) { self.anchor = anchor }
+    private let variant: Int
+
+    init(anchor: @escaping () -> NSRect? = { nil }, variant: Int = Glass.systemPillVariant) {
+        self.anchor = anchor
+        self.variant = variant
+    }
 
     /// Appears after `delay`; a newer call replaces a pending or showing one and starts the timer again.
     func show(_ content: OverlayContent, delay: TimeInterval = 0, duration: TimeInterval = Config.standard.overlayDuration) {
@@ -179,7 +186,7 @@ final class ConnectionOverlay {
         panel.alphaValue = 0
         let host = NSHostingView(rootView: OverlayHost(model: model!))
         host.frame = CGRect(origin: .zero, size: Self.size)
-        panel.contentView = Glass.view(cornerRadius: Self.size.height / 2, content: host)
+        panel.contentView = Glass.view(cornerRadius: Self.size.height / 2, variant: variant, content: host)
         self.panel = panel
         return panel
     }

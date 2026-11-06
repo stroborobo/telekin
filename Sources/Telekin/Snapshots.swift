@@ -103,16 +103,49 @@ enum Snapshots {
 enum OverlayProbe {
     /// The demo's objects must outlive `demo()`: the overlay's timers hold it weakly.
     nonisolated(unsafe) private static var kept: (StatusMenu, ConnectionOverlay)?
+    nonisolated(unsafe) private static var backdropPanel: NSPanel?
 
-    /// `--overlay-demo <name> <level> <light|dark>`: the real pill under the real status item for 12 s.
+    /// A busy photo stand-in (no photo is at hand): seeded blobs and fine lines in many colours.
+    private struct Busy: View {
+        var body: some View {
+            Canvas { context, size in
+                var seed: UInt64 = 7
+                func next() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 33) / Double(1 << 31) }
+                for _ in 0..<260 {
+                    let r = 4 + next() * 28
+                    let rect = CGRect(x: next() * size.width - r, y: next() * size.height - r, width: r * 2, height: r * 2)
+                    context.fill(Path(ellipseIn: rect), with: .color(Color(hue: next(), saturation: 0.4 + next() * 0.6, brightness: 0.2 + next() * 0.8)))
+                }
+                for i in 0..<60 {
+                    var line = Path(); line.move(to: CGPoint(x: Double(i) * size.width / 60, y: 0)); line.addLine(to: CGPoint(x: next() * size.width, y: size.height))
+                    context.stroke(line, with: .color(.white.opacity(0.5)), lineWidth: 1)
+                }
+            }
+        }
+    }
+
+    /// `--overlay-demo <name> <level> <light|dark> [white|black|photo] [variant]`: the real pill under the real
+    /// status item for 12 s, optionally over a backdrop panel just below the menu bar and with a glass variant.
     @MainActor static func demo(_ arguments: [String]) -> Bool {
         guard let flag = arguments.firstIndex(of: "--overlay-demo"), arguments.count > flag + 3 else { return false }
         let name = arguments[flag + 1], level = Int(arguments[flag + 2]) ?? 8
         NSApp.appearance = NSAppearance(named: arguments[flag + 3] == "dark" ? .darkAqua : .aqua)
         let menu = StatusMenu(onSettings: {}, onQuit: {})
-        let overlay = ConnectionOverlay(anchor: { menu.itemFrame })
+        let rest = Array(arguments.dropFirst(flag + 4))
+        let overlay = ConnectionOverlay(anchor: { menu.itemFrame }, variant: rest.dropFirst().first.flatMap { Int($0) } ?? Glass.systemPillVariant)
         kept = (menu, overlay)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            if let backdrop = rest.first, let item = menu.itemFrame {
+                let view: AnyView = backdrop == "white" ? AnyView(Color.white) : backdrop == "black" ? AnyView(Color.black) : AnyView(Busy())
+                let panel = NSPanel(contentRect: CGRect(x: item.midX - 250, y: item.minY - 200, width: 500, height: 200),
+                                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+                panel.level = .mainMenu
+                panel.ignoresMouseEvents = true
+                panel.isReleasedWhenClosed = false
+                panel.contentView = NSHostingView(rootView: view)
+                panel.orderFrontRegardless()
+                backdropPanel = panel
+            }
             overlay.show(OverlayContent(name: name, level: level, low: level <= Config.standard.batteryLowLevel), duration: 10)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 13) { NSApp.terminate(nil) }
