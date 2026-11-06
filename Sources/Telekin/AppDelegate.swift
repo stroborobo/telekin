@@ -81,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case let .pressed(type, input): store.send(.inputPressed(type, input))
         case let .released(type, input): store.send(.inputReleased(type, input))
         case let .stick(type, vector): sticks[type] = vector
+        case let .batteryRead(type, level): store.send(.batteryRead(type, level: level))
         }
     }
 

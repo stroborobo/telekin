@@ -19,6 +19,7 @@ final class JoyConHID {
         case pressed(DeviceType, Input)
         case released(DeviceType, Input)
         case stick(DeviceType, StickVector)
+        case batteryRead(DeviceType, level: Int)
     }
 
     private final class Device {
@@ -138,10 +139,10 @@ final class JoyConHID {
         }, context)
         log("connected: \(layout.deviceType.name)")
         onEvent(.connected(layout.deviceType))
-        // The mode its stick mode needs; macOS may set its own around now, so
-        // the first reports can still correct it.
-        requestMode(device.machine.stickMode == .precise ? 0x30 : 0x3F, device,
-                    what: device.machine.stickMode == .precise ? "full mode" : "simple mode")
+        // Full mode first, in simple stick mode too: the battery level comes only with full
+        // reports (the machine goes back to simple mode after one read). macOS may set its
+        // own mode around now, so the first reports can still correct it.
+        requestMode(0x30, device, what: "full mode")
         // macOS switches the Home LED on (when exactly is unknown, at least
         // around connecting); Bo wants it off. Repeated, since a send can get
         // lost and macOS may switch it on again right after connecting.
@@ -172,7 +173,15 @@ final class JoyConHID {
         case 0x30:
             guard let sample = device.layout.decode(report, deadZonePercent: deadZone(type), previous: device.pressed,
                                                     calibration: device.calibration ?? .nominal) else { return }
-            if let battery = device.layout.decodeBattery(report) { logBattery(.reading(battery), of: type) }
+            if let battery = device.layout.decodeBattery(report) {
+                logBattery(.reading(battery), of: type)
+                // Not the first full report after a connect: it still carries the old level.
+                if device.machine.readsBattery() {
+                    onEvent(.batteryRead(type, level: battery.level))
+                    // Simple stick mode held the full mode just for this read.
+                    apply(device.machine.batteryRead(), to: device)
+                }
+            }
             // Subcommands can get lost; retry the calibration read a few times.
             if device.calibration == nil, device.calibrationRequests < 10,
                now.timeIntervalSince(device.lastCalibrationRequest) > 0.5 {
