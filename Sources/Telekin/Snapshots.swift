@@ -52,9 +52,19 @@ enum Snapshots {
                  view: AnyView(Telekin.page(populated, keyRecordingRow: Sample.dictation.id))),
             Case(name: "device-no-permission", size: page, view: AnyView(Telekin.page(populated, granted: false))),
             Case(name: "device-empty", size: page, view: AnyView(Telekin.page(Sample.device([])))),
+            overlayCase("overlay-connected-8", Sample.r.name, 8, low: false),
+            overlayCase("overlay-connected-4", Sample.r.name, 4, low: false),
+            overlayCase("overlay-low-2", Sample.l.name, 2, low: true),
+            overlayCase("overlay-low-0", Sample.l.name, 0, low: true),
             Case(name: "sheet-partial", size: sheetSize, view: AnyView(sheet([.button("ZR"), .button("R")], fromAdd: true))),
             Case(name: "sheet-warning", size: sheetSize, view: AnyView(sheet([.button("A")], dropsFreeStick: true))),
         ]
+    }
+
+    private static func overlayCase(_ name: String, _ device: String, _ level: Int, low: Bool) -> Case {
+        Case(name: name, size: CGSize(width: 340, height: 100),
+             view: AnyView(ConnectionOverlayView(content: OverlayContent(name: device, level: level, low: low))
+                .frame(width: 340, height: 100)))
     }
 
     @MainActor

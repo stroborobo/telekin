@@ -107,6 +107,13 @@ func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false
     both(width: 420, height: 320) { sheet([.button("A")], dropsFreeStick: true) }
 }
 
+#Preview("overlay: connected") {
+    both(width: 340, height: 100) { ConnectionOverlayView(content: OverlayContent(name: Sample.r.name, level: 8, low: false)) }
+}
+#Preview("overlay: battery low") {
+    both(width: 340, height: 100) { ConnectionOverlayView(content: OverlayContent(name: Sample.l.name, level: 2, low: true)) }
+}
+
 func window(_ state: AppState, selecting item: SidebarItem? = nil) -> some View {
     SettingsView(store: Store(previewing: state), initialSelection: item).frame(width: 940, height: 520)
 }

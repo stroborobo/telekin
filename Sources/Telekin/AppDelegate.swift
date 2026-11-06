@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menu: StatusMenu?
     private var settingsWindow: NSWindow?
     private var hid: JoyConHID?
+    private let overlay = ConnectionOverlay()
     private var stickModeWatch: AnyCancellable?
     /// Latest stick position per device type, for continuous actions.
     private var sticks: [DeviceType: StickVector] = [:]
@@ -33,6 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log("output: \(action)")
             // The permission explanation is the banner in Settings, shown while the grant is missing.
             if case .openSettings = action { self?.showSettings() }
+            if case let .showConnectionOverlay(name, level, low) = action {
+                self?.overlay.show(OverlayContent(name: name, level: level, low: low))
+            }
             output.perform(action)
         }
         hid = JoyConHID(deadZone: { [store] type in
