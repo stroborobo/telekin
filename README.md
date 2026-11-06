@@ -4,12 +4,12 @@ A macOS menu bar app that turns input from Joy-Cons into actions on the Mac: key
 First use: F12 for dictation in Claude Code from a button, so work doesn't need keyboard or mouse.
 You set up every mapping yourself in Settings.
 
-Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `087a1ed`).
+Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `087a1ed`; later spec 1.1.0, source commit `c61378d`).
 Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
 
-Version 1.0 (the build number is the commit count), 173 unit tests green. Not published yet.
+Version 1.0 (the build number is the commit count), 200 unit tests green. Not published yet.
 
 **Works, tested by Bo on the real Joy-Cons:**
 - Right Joy-Con (2026-10-11): key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, input recording, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.
@@ -21,6 +21,8 @@ Version 1.0 (the build number is the commit count), 173 unit tests green. Not pu
 - Switching Stick Mode live.
 - A character shortcut like ⌘[ recorded and sent on a second keyboard layout.
 - Recording ⌥⇥ and ⌥⇧⇥: they may still switch windows instead of being recorded (see `probe/key-recording-hid-tap.patch`).
+
+- The 1.1.0 battery overlay (position under the status items, the skip of the first full report, the simple-mode read after connect) is built and unit-tested; snapshots checked in light and dark; not tried on a real Joy-Con.
 
 **Observed 2026-10-14:** an idle right Joy-Con was disconnected after 903 s in simple mode (last input 13:29:00, simple mode 13:31:01, `disconnected` 13:46:04 in the system log). Telekin logs no disconnect of its own, so macOS did it; the idle counter itself is not logged.
 
@@ -75,6 +77,7 @@ Signing needs Bo's Apple Development certificate (Personal Team in Xcode) and Ap
 - Detection warns about a dropped free stick live, while the chain is still held: the overlay closes as soon as everything is released, so a warning shown only at the end would never be seen.
 - The Settings sidebar is always visible (UI.yaml `window.sidebar.collapsible: false`): `NavigationSplitView` with a fixed `columnVisibility`, the toolbar toggle removed, and a small `NSViewRepresentable` (`SidebarLock`) that sets `canCollapse = false` on the split view item, because SwiftUI has no API against dragging the divider shut or the View menu command. The sidebar has a fixed width of 200 pt (UI.yaml `window.sidebar.resizable: false`) (`.navigationSplitViewColumnWidth(200)`), so the divider moves nothing (`probe/sidebar-probe.swift.txt`: `setPosition` to 0 and 300 leaves 200).
 - The Settings window has one selection state (`SettingsView.selection`); sidebar highlight, toolbar, window title and page all read it. The initial value is `initialSelection(of:)` in the core: first connected configured type, else first configured, else first detected, else General. A selected type that disappears (detected and unplugged, removed) is replaced by the same rule. A closed window keeps its view (a new one took ~0.4 s per opening) and gets `store.settingsReopened`, which re-applies the rule to the current devices; devices connecting while the window is open do not move the selection (spec silent on both).
+- Connection overlay (spec 1.1.0): a pill (`ConnectionOverlay.swift`) in a non-activating, click-through `NSPanel` at status-bar level, right-aligned below the menu bar; system material, `gamecontroller.fill`, a ring filled `level/8` without a number, red at level 2 and 0, 4 s, fade in and out, a new one replaces the content and restarts the timer. The rules (`BatteryRead`, show on every connect, again on a drop to 2 or 0) are in the reducer; `ModeMachine` keeps "not the first full report after a connect" (it still carries the old level) and, in simple stick mode, holds full mode after connect until one read, then goes back to simple. The status item does not show the controller symbol meanwhile (optional in the spec).
 
 ## Sources
 

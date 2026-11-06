@@ -496,67 +496,67 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 
 ## Follow-up: connection overlay with battery (snapshot 1.1.0, source `c61378d`)
 
-### Task 39: Battery level and overlay rule in the core
+### Task 39: Battery level and overlay rule in the core ✅
 **Description:** `Config.batteryLowLevel = 2`, `overlayDuration = 4`; `KnownDeviceType.batteryLevel: Int?` (not persisted) and `batteryLow`; reset to nil on every `deviceConnected`; event `.batteryRead(DeviceType, level: Int)` and output `.showConnectionOverlay(name:, level:, low:)` per `BatteryReads`.
 **Acceptance criteria:**
-- [ ] First read after connect (previous nil) shows the overlay whatever the level, including 8
-- [ ] Same level again: no output, no change
-- [ ] Drop to 2 or to 0 while connected shows it; drop 8→6 or a rise (2→4) does not; drop 4→2 and 2→0 do
-- [ ] Read for a type that is not connected or unknown: unchanged, no output
-- [ ] Reconnect resets the level, so the next read shows the overlay again; `batteryLow` true for 2 and 0, false for 4
-- [ ] Settings file stores no battery level
+- [x] First read after connect (previous nil) shows the overlay whatever the level, including 8
+- [x] Same level again: no output, no change
+- [x] Drop to 2 or to 0 while connected shows it; drop 8→6 or a rise (2→4) does not; drop 4→2 and 2→0 do
+- [x] Read for a type that is not connected or unknown: unchanged, no output
+- [x] Reconnect resets the level, so the next read shows the overlay again; `batteryLow` true for 2 and 0, false for 4
+- [x] Settings file stores no battery level
 **Verification:** `make test` (new `OverlayTests.swift`).
 **Dependencies:** None
 **Files:** `Config.swift`, `Model.swift`, `Reducer.swift`, `Tests/TelekinCoreTests/OverlayTests.swift`
 **Scope:** S
 
-### Task 40: ModeMachine reads the battery once, not from the first full report
+### Task 40: ModeMachine reads the battery once, not from the first full report ✅
 **Description:** Per device: the first full report after a connect never counts as a battery read; later ones do. In stick mode simple the machine holds full mode after connect until one read was delivered, then requests simple; its full-to-simple correction is suspended only while that read is pending; `tick` repeats a lost full request (≤ 1 per second).
 **Acceptance criteria:**
-- [ ] Precise: first full report not readable, second and later are
-- [ ] Simple: no `requestSimple` on full reports until the read happened; after it exactly one `requestSimple`; afterwards the old behaviour (full reports ignored, simple requested)
-- [ ] Simple, request lost: `tick` returns `requestFull` at most once per second until the read
-- [ ] Switching stick mode live cancels a pending read; existing ModeMachine tests unchanged and green
+- [x] Precise: first full report not readable, second and later are
+- [x] Simple: no `requestSimple` on full reports until the read happened; after it exactly one `requestSimple`; afterwards the old behaviour (full reports ignored, simple requested)
+- [x] Simple, request lost: `tick` returns `requestFull` at most once per second until the read
+- [x] Switching stick mode live cancels a pending read; existing ModeMachine tests unchanged and green
 **Verification:** `make test` (`ModeMachineTests.swift`).
 **Dependencies:** None (parallel to 39)
 **Files:** `ModeMachine.swift`, `Tests/TelekinCoreTests/ModeMachineTests.swift`
 **Scope:** S
 
 ### Checkpoint: after Tasks 39-40
-- [ ] `make test` green, `make app` builds
-- [ ] Core rules complete before any shell work
+- [x] `make test` green, `make app` builds
+- [x] Core rules complete before any shell work
 
-### Task 41: HID shell emits BatteryRead and runs the simple-mode read
+### Task 41: HID shell emits BatteryRead and runs the simple-mode read ✅
 **Description:** `JoyConHID.Event.batteryRead(DeviceType, level:)` from full reports when the machine allows it (next to the battery log call); on connect in simple stick mode request full mode first; apply the machine's `requestSimple` after the read; `AppDelegate.handle` sends `.batteryRead` to the store.
 **Acceptance criteria:**
-- [ ] Every full report with a battery that the machine allows yields exactly one event; the first after connect yields none
-- [ ] Simple stick mode: connect requests 0x30, one event, then 0x3F; log line still written as before
-- [ ] No change to input handling in either mode
+- [x] Every full report with a battery that the machine allows yields exactly one event; the first after connect yields none
+- [x] Simple stick mode: connect requests 0x30, one event, then 0x3F; log line still written as before
+- [x] No change to input handling in either mode
 **Verification:** `make test`; `make app`; `build/app.log` shows the mode sequence only if a Joy-Con is connected: not run without a device (state this in the report).
 **Dependencies:** 39, 40
 **Files:** `JoyConHID.swift`, `AppDelegate.swift`
 **Scope:** S
 
-### Task 42: Overlay panel and view
+### Task 42: Overlay panel and view ✅
 **Description:** `ConnectionOverlay.swift`: SwiftUI pill (controller symbol, bold name, secondary "Connected"/"Battery Low", ring filled `level/8`, red when low else green, faint track, no number) in a non-activating click-through panel below the menu bar, fade in, stay 4 s, fade out; a new output replaces content and restarts the timer. `Store.perform` shows it for `.showConnectionOverlay`. `#Preview` and snapshot cases for connected (8, 4), low (2, 0), light and dark.
 **Acceptance criteria:**
-- [ ] Snapshot PNGs show the four states, readable in light and dark
-- [ ] Ring fill 100/75/50/25/0 % for 8/6/4/2/0
-- [ ] Panel: not key, not main, ignores mouse, never activates the app (code review of the flags; run in debug build with a fake output)
-- [ ] Second output while showing swaps content and restarts the timer (one timer, no early close)
+- [x] Snapshot PNGs show the four states, readable in light and dark
+- [x] Ring fill 100/75/50/25/0 % for 8/6/4/2/0
+- [x] Panel: not key, not main, ignores mouse, never activates the app (code review of the flags; run in debug build with a fake output)
+- [x] Second output while showing swaps content and restarts the timer (one timer, no early close)
 **Verification:** `swift build` debug, `--snapshot` PNGs viewed; `make test`; `make app`.
 **Dependencies:** 39 (output type)
 **Files:** `ConnectionOverlay.swift` (new), `AppDelegate.swift`, `Previews.swift`, `Snapshots.swift`
 **Scope:** M
 
-### Task 43: README and report
+### Task 43: README and report ✅
 **Description:** README: overlay behaviour, the simple-mode read, decisions, what is untested on the device (overlay position, first-report skip, simple-mode read), spec commit `c61378d`, test count; run report in `reports/`.
 **Acceptance criteria:**
-- [ ] README updated; report committed with *Spec proposals*, *Questions*, *Worth checking* ("None." where empty)
+- [x] README updated; report committed with *Spec proposals*, *Questions*, *Worth checking* ("None." where empty)
 **Verification:** `git status` clean.
 **Dependencies:** 41, 42
 **Files:** `README.md`, `reports/…`
 **Scope:** XS
 
 ### Checkpoint: complete
-- [ ] `make test` green, `make app` builds, snapshots viewed, nothing outside the listed files changed
+- [x] `make test` green, `make app` builds, snapshots viewed, nothing outside the listed files changed
