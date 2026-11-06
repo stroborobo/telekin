@@ -8,11 +8,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menu: StatusMenu?
     private var settingsWindow: NSWindow?
     private var hid: JoyConHID?
-    private let overlay = ConnectionOverlay()
+    private lazy var overlay = ConnectionOverlay(anchor: { [weak self] in self?.menu?.itemFrame })
     private var stickModeWatch: AnyCancellable?
     /// Latest stick position per device type, for continuous actions.
     private var sticks: [DeviceType: StickVector] = [:]
-    private let store = Store(file: SettingsFile(url: FileManager.default
+    // Lazy so the debug probe modes (snapshots, overlay probes) never open Bo's real settings file.
+    private lazy var store = Store(file: SettingsFile(url: FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Telekin/settings.json")))
 
@@ -22,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in await Snapshots.run(into: directory) }
             return
         }
+        if OverlayProbe.demo(CommandLine.arguments) || OverlayProbe.sheet(CommandLine.arguments) { return }
         #endif
         menu = StatusMenu(onSettings: { [weak self] in self?.showSettings() },
                           onQuit: { NSApp.terminate(nil) })
@@ -34,8 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log("output: \(action)")
             // The permission explanation is the banner in Settings, shown while the grant is missing.
             if case .openSettings = action { self?.showSettings() }
-            if case let .showConnectionOverlay(name, level, low) = action {
-                self?.overlay.show(OverlayContent(name: name, level: level, low: low))
+            if case let .showConnectionOverlay(name, level, low, delay) = action {
+                self?.overlay.show(OverlayContent(name: name, level: level, low: low), delay: delay)
             }
             output.perform(action)
         }

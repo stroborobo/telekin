@@ -46,11 +46,21 @@ $(APP)/Contents/Resources/MenuBarIcon.svg: Resources/telekin-menubar.svg
 	mkdir -p $(@D)
 	cp $< $@
 
+# The overlay's Joy-Con pictures, straight from the spec snapshot (the only source).
+$(APP)/Contents/Resources/JoyConLeft.svg: spec/files/Telekin\ -\ Joy-Con\ left.svg
+	mkdir -p $(@D)
+	cp "spec/files/Telekin - Joy-Con left.svg" $@
+
+$(APP)/Contents/Resources/JoyConRight.svg: spec/files/Telekin\ -\ Joy-Con\ right.svg
+	mkdir -p $(@D)
+	cp "spec/files/Telekin - Joy-Con right.svg" $@
+
 # Signed with Bo's Apple Development certificate (free Personal Team, renewed
 # yearly in Xcode): the designated requirement is bundle ID + certificate
 # instead of a code hash, so the Accessibility grant survives rebuilds.
 $(APP)/Contents/_CodeSignature/CodeResources: $(APP)/Contents/MacOS/Telekin $(APP)/Contents/Info.plist \
-		$(APP)/Contents/Resources/AppIcon.icns $(APP)/Contents/Resources/MenuBarIcon.svg
+		$(APP)/Contents/Resources/AppIcon.icns $(APP)/Contents/Resources/MenuBarIcon.svg \
+		$(APP)/Contents/Resources/JoyConLeft.svg $(APP)/Contents/Resources/JoyConRight.svg
 	codesign --force --sign "Apple Development" $(APP)
 	touch $@
 

@@ -13,6 +13,8 @@ public struct Config: Equatable, Sendable {
     /// The battery overlay also shows when the level drops to this or below.
     public var batteryLowLevel = 2
     public var overlayDuration: TimeInterval = 4
+    /// macOS shows its own pill for about 4 s after a connect; Telekin's waits until it is gone.
+    public var overlayConnectDelay: TimeInterval = 4.5
 
     /// While recording, the stick counts only when pushed this far, so a
     /// wobble (e.g. clicking the stick) doesn't end up in the chain.

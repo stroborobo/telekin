@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import TelekinCore
 
-private func overlay(_ level: Int, low: Bool) -> Output {
-    .showConnectionOverlay(name: joyConR.name, level: level, low: low)
+private func overlay(_ level: Int, low: Bool, delay: TimeInterval = 0) -> Output {
+    .showConnectionOverlay(name: joyConR.name, level: level, low: low, delay: delay)
 }
 
 private func read(_ state: AppState, _ level: Int, of type: DeviceType = joyConR) -> (AppState, [Output]) {
@@ -13,7 +13,7 @@ private func read(_ state: AppState, _ level: Int, of type: DeviceType = joyConR
 @Test func theFirstReadAfterConnectShowsTheOverlayWhateverTheLevel() {
     let (state, outputs) = read(connected([]), 8)
     #expect(state.devices[0].batteryLevel == 8)
-    #expect(outputs == [overlay(8, low: false)])
+    #expect(outputs == [overlay(8, low: false, delay: 4.5)])
 }
 
 @Test func theSameLevelAgainChangesNothing() {
@@ -57,7 +57,7 @@ private func read(_ state: AppState, _ level: Int, of type: DeviceType = joyConR
     (state, _) = reduce(state, .deviceDisconnected(joyConR), now: t0)
     (state, _) = reduce(state, .deviceConnected(joyConR), now: t0)
     #expect(state.devices[0].batteryLevel == nil)
-    #expect(read(state, 4).1 == [overlay(4, low: false)])
+    #expect(read(state, 4).1 == [overlay(4, low: false, delay: 4.5)])
 }
 
 @Test func lowMeansTheLowLevelOrBelowAndNothingIsStored() {
@@ -71,4 +71,12 @@ private func read(_ state: AppState, _ level: Int, of type: DeviceType = joyConR
     known.batteryLevel = 0
     #expect(known.batteryLow())
     #expect(AppState(devices: [known]).persistentDevices[0].batteryLevel == nil)
+}
+
+@Test func aConnectWaitsForTheSystemPillButADropShowsAtOnce() {
+    #expect(Config.standard.overlayConnectDelay == 4.5)
+    var (state, outputs) = read(connected([]), 2)
+    #expect(outputs == [overlay(2, low: true, delay: 4.5)], "a low level on connect still waits")
+    (state, outputs) = read(state, 0)
+    #expect(outputs == [overlay(0, low: true, delay: 0)])
 }

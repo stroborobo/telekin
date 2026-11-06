@@ -22,6 +22,9 @@ final class StatusMenu: NSObject {
         show(permissionGranted: true)
     }
 
+    /// The status item's frame on screen, which the connection overlay centres under.
+    var itemFrame: NSRect? { item.button?.window?.frame }
+
     func show(permissionGranted: Bool) {
         warning.isHidden = permissionGranted
         item.button?.image = permissionGranted

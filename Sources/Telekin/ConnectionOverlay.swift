@@ -8,40 +8,104 @@ struct OverlayContent: Equatable {
     let level: Int
     let low: Bool
 
-    var subtitle: String { low ? "Battery Low" : "Connected" }
+    var subtitle: String { level == 0 ? "Battery Empty" : low ? "Battery Low" : "Battery" }
     /// The Joy-Con reports five levels (0, 2, 4, 6, 8), so the ring fills in five steps.
     var fill: Double { Double(level) / 8 }
 }
 
-/// The pill macOS 26 shows when AirPods connect: controller symbol, name, status, battery ring.
+/// The Joy-Con pictures from the designer's SVGs (the only source); any other device gets the controller symbol.
+/// NSImage drops the SVGs' soft blur shadows, which don't show at this size (DD-21).
+private enum DeviceIcon {
+    static func image(for name: String) -> NSImage? {
+        let file = name == "Joy-Con (L)" ? "JoyConLeft" : name == "Joy-Con (R)" ? "JoyConRight" : nil
+        guard let file, let url = resource(file) else { return nil }
+        return NSImage(contentsOf: url)
+    }
+
+    private static func resource(_ file: String) -> URL? {
+        if let url = Bundle.main.url(forResource: file, withExtension: "svg") { return url }
+        #if DEBUG
+        // Unbundled debug runs (snapshots, probes) read the spec snapshot directly.
+        let spec = URL(fileURLWithPath: "spec/files/Telekin - Joy-Con \(file == "JoyConLeft" ? "left" : "right").svg")
+        return FileManager.default.fileExists(atPath: spec.path) ? spec : nil
+        #else
+        return nil
+        #endif
+    }
+}
+
+/// The content of the pill macOS shows when a Bluetooth device connects: device picture, name, status, battery ring.
+/// The glass behind it is the panel's (`Glass`); previews put their own backdrop behind this view.
 struct ConnectionOverlayView: View {
     let content: OverlayContent
 
     var body: some View {
-        let colour: Color = content.low ? .red : .green
-        HStack(spacing: 12) {
-            Image(systemName: "gamecontroller.fill")
-                .font(.system(size: 26))
-                .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(content.name).font(.headline)
-                Text(content.subtitle).font(.subheadline).foregroundStyle(.secondary)
+        let colour = Color(nsColor: content.low ? .systemRed : .systemGreen)
+        ZStack {
+            VStack(spacing: 0) {
+                Text(content.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(.primary)
+                Text(content.subtitle).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
             }
-            Spacer(minLength: 16)
-            ZStack {
-                Circle().stroke(colour.opacity(0.25), lineWidth: 5)
-                Circle().trim(from: 0, to: content.fill)
-                    .stroke(colour, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
+            HStack(spacing: 0) {
+                icon.frame(height: 30).padding(.leading, 18)
+                Spacer(minLength: 0)
+                ZStack {
+                    Circle().stroke(Color.gray.opacity(0.3), lineWidth: 3.5)
+                    Circle().trim(from: 0, to: content.fill)
+                        .stroke(colour, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 35 - 3.5, height: 35 - 3.5)
+                .frame(width: 35, height: 35)
+                .padding(.trailing, 8)
             }
-            .frame(width: 32, height: 32)
         }
-        .padding(.horizontal, 18)
         .frame(width: ConnectionOverlay.size.width, height: ConnectionOverlay.size.height)
-        .background(.regularMaterial, in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(content.name), \(content.subtitle)")
         .accessibilityValue("Battery level \(content.level / 2) of 4")
+    }
+
+    @ViewBuilder private var icon: some View {
+        if let image = DeviceIcon.image(for: content.name) {
+            Image(nsImage: image).resizable().scaledToFit()
+        } else {
+            Image(systemName: "gamecontroller.fill").resizable().scaledToFit().foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The pill's glass. macOS 26 has no public API for the system pill's look, so the hidden
+/// `NSGlassEffectView` variant that matches it is set through the runtime (DD-20); when the
+/// selector is missing the public regular style is used, so a macOS update makes it plainer, never broken.
+enum Glass {
+    /// The variant that matches the system pill, found with the contact sheet (`--glass-sheet`).
+    static let systemPillVariant = 15
+
+    static func view(cornerRadius: CGFloat, variant: Int = systemPillVariant, content: NSView) -> NSView {
+        guard #available(macOS 26, *) else {
+            let blur = NSVisualEffectView()
+            blur.material = .hudWindow
+            blur.state = .active
+            blur.wantsLayer = true
+            blur.layer?.cornerRadius = cornerRadius
+            blur.addSubview(content)
+            return blur
+        }
+        let glass = NSGlassEffectView()
+        glass.cornerRadius = cornerRadius
+        if !setVariant(variant, on: glass) { glass.style = .regular }
+        glass.contentView = content
+        return glass
+    }
+
+    /// The one place that calls the private selector; false when it isn't there.
+    private static func setVariant(_ variant: Int, on view: NSView) -> Bool {
+        let selector = NSSelectorFromString("set_variant:")
+        guard let method = class_getInstanceMethod(object_getClass(view), selector) else { return false }
+        typealias Setter = @convention(c) (AnyObject, Selector, Int) -> Void
+        unsafeBitCast(method_getImplementation(method), to: Setter.self)(view, selector, variant)
+        return true
     }
 }
 
@@ -57,7 +121,9 @@ private struct OverlayHost: View {
 
 /// Shows the pill in a panel that never takes focus or a click.
 final class ConnectionOverlay {
-    static let size = CGSize(width: 290, height: 64)
+    static let size = CGSize(width: 235, height: 52)
+    /// Measured on the system pill: its top is 10 pt below the menu bar.
+    static let gap: CGFloat = 10
     private static let fade = 0.25
 
     private final class Panel: NSPanel {
@@ -69,15 +135,27 @@ final class ConnectionOverlay {
     private var model: OverlayModel?
     private var life = OverlayLifecycle()
 
-    /// A new call while the pill is up swaps the content and starts the timer again.
-    func show(_ content: OverlayContent, duration: TimeInterval = Config.standard.overlayDuration) {
+    /// Telekin's own status item, so the pill sits under it as the system pill sits under its icon.
+    private let anchor: () -> NSRect?
+
+    init(anchor: @escaping () -> NSRect? = { nil }) { self.anchor = anchor }
+
+    /// Appears after `delay`; a newer call replaces a pending or showing one and starts the timer again.
+    func show(_ content: OverlayContent, delay: TimeInterval = 0, duration: TimeInterval = Config.standard.overlayDuration) {
+        let ticket = life.show()
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, life.isCurrent(ticket) else { return }
+            present(content)
+            DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in self?.fadeOut(ticket) }
+        }
+    }
+
+    private func present(_ content: OverlayContent) {
         if let model { model.content = content } else { model = OverlayModel(content) }
         let panel = self.panel ?? makePanel()
         place(panel)
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { $0.duration = Self.fade; panel.animator().alphaValue = 1 }
-        let ticket = life.show()
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in self?.fadeOut(ticket) }
     }
 
     /// Does nothing when a newer show() replaced this overlay, before or during the fade.
@@ -99,15 +177,27 @@ final class ConnectionOverlay {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.alphaValue = 0
-        panel.contentView = NSHostingView(rootView: OverlayHost(model: model!))
+        let host = NSHostingView(rootView: OverlayHost(model: model!))
+        host.frame = CGRect(origin: .zero, size: Self.size)
+        panel.contentView = Glass.view(cornerRadius: Self.size.height / 2, content: host)
         self.panel = panel
         return panel
     }
 
-    /// Just below the menu bar, at the right under the status items.
+    /// Centred under the status item, `gap` below the menu bar, moved in only as far as the screen needs.
     private func place(_ panel: NSPanel) {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        panel.setFrameOrigin(CGPoint(x: screen.visibleFrame.maxX - Self.size.width - 12,
-                                     y: screen.visibleFrame.maxY - Self.size.height - 6))
+        let item = anchor()
+        let screen = item.flatMap { frame in NSScreen.screens.first { $0.frame.intersects(frame) } }
+            ?? NSScreen.main ?? NSScreen.screens.first
+        guard let screen else { return }
+        Self.origin(size: Self.size, item: item, screen: screen.frame, menuBarBottom: screen.visibleFrame.maxY)
+            .map { panel.setFrameOrigin($0) }
+    }
+
+    static func origin(size: CGSize, item: NSRect?, screen: NSRect, menuBarBottom: CGFloat) -> CGPoint? {
+        let bottom = item?.minY ?? menuBarBottom
+        let centre = item?.midX ?? screen.maxX - size.width / 2 - 12
+        let x = min(max(centre - size.width / 2, screen.minX), screen.maxX - size.width)
+        return CGPoint(x: x, y: bottom - gap - size.height)
     }
 }

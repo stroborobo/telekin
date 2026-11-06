@@ -37,7 +37,7 @@ public enum Output: Equatable, Sendable {
     /// Show Settings, with the explanation how to grant "send events".
     case openSettings(permissionPrompt: Bool)
     /// Show the connection overlay (it closes by itself after `Config.overlayDuration`).
-    case showConnectionOverlay(name: String, level: Int, low: Bool)
+    case showConnectionOverlay(name: String, level: Int, low: Bool, delay: TimeInterval)
 }
 
 /// The spec's rules as one pure function. A rule whose `requires` fail leaves
@@ -62,8 +62,11 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
               next.devices[index].connected, next.devices[index].batteryLevel != level else { break }
         let previous = next.devices[index].batteryLevel
         next.devices[index].batteryLevel = level
-        if previous == nil || (level < previous! && level <= config.batteryLowLevel) {
-            outputs.append(.showConnectionOverlay(name: type.name, level: level, low: level <= config.batteryLowLevel))
+        // After a connect macOS shows its own pill first, so ours waits; a drop has no system pill.
+        let delay: TimeInterval? = previous == nil ? config.overlayConnectDelay
+            : (level < previous! && level <= config.batteryLowLevel ? 0 : nil)
+        if let delay {
+            outputs.append(.showConnectionOverlay(name: type.name, level: level, low: level <= config.batteryLowLevel, delay: delay))
         }
 
     case let .deviceDisconnected(type):
