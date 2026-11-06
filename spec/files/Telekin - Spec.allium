@@ -1,4 +1,5 @@
 -- allium: 3
+-- version: 1.1.0
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -6,7 +7,8 @@
 --   right and left, so one can charge while I use the other.
 -- Includes: device types and their connections, mappings (modifier set,
 --   input, action), input recording, triggering actions, the permission
---   to send events, a battery log for diagnostics.
+--   to send events, the battery level shown in an overlay on connect and
+--   when it runs low, a battery log for diagnostics.
 -- Excludes:
 --   - Individual devices and profiles (later; mappings belong to a type;
 --     Joy-Cons can be told apart by their serial number)
@@ -34,7 +36,9 @@
 --   certificate so the permission survives rebuilds.
 -- Forms: behaviour in this file (checked by allium check); the settings
 --   UI in "Telekin - UI.yaml" (YAML; its spec names must exist here);
---   "Telekin - Mockup.html" shows the UI states, a visual reference only.
+--   "Telekin - Mockup.html" shows the UI states, a visual reference only;
+--   the connection overlay is modelled on the one macOS 26 shows when
+--   AirPods connect.
 -- Fixed: Purpose, Yardstick, Failure and Delivery above (a finished,
 --   signed .app is the baseline for a Mac app). Everything else is
 --   decided unless marked open; @guidance is open (Spec defaults).
@@ -133,6 +137,7 @@ entity KnownDeviceType {
     connected_count: Integer
     dead_zone_percent: Integer
     stick_mode: StickMode
+    battery_level: Integer?   -- 0, 2, 4, 6 or 8 (empty to full); null until read since the last connect
 
     mappings: Mapping with owner = this
     held: HeldInput with owner = this
@@ -144,6 +149,7 @@ entity KnownDeviceType {
     modifier_inputs: union_of(active_mappings, m => m.modifiers)
     held_inputs: held -> input
     held_modifiers: held where input in modifier_inputs -> input
+    battery_low: battery_level != null and battery_level <= config.battery_low_level
 
     invariant ConnectedCountNotNegative {
         connected_count >= 0
@@ -238,6 +244,8 @@ config {
     tap_duration: Duration = 0.3.seconds
     recording_timeout: Duration = 10.seconds
     full_mode_linger: Duration = 2.minutes
+    battery_low_level: Integer = 2
+    overlay_duration: Duration = 4.seconds
 }
 
 ------------------------------------------------------------
@@ -252,13 +260,15 @@ rule DeviceConnects {
     ensures:
         if exists known:
             known.connected_count = known.connected_count + 1
+            known.battery_level = null
         else:
             KnownDeviceType.created(
                 device_type: device_type,
                 configured: false,
                 connected_count: 1,
                 dead_zone_percent: config.default_dead_zone_percent,
-                stick_mode: precise
+                stick_mode: precise,
+                battery_level: null
             )
 
     -- Configured device types, their mappings, dead zones and stick modes survive a
@@ -266,13 +276,16 @@ rule DeviceConnects {
     -- After every connect, and with every report mode switch Telekin
     -- triggers, it switches the right Joy-Con's Home LED off (macOS and
     -- other apps switch it on; the left Joy-Con has none).
-    -- Battery diagnostics, until a battery display is specified: Telekin
+    -- Battery diagnostics, next to the battery overlay: Telekin
     -- appends one line to ~/Library/Logs/Telekin/battery.log for the first
     -- full report after each connect, whenever a full report's battery
     -- level or charging flag differs from the last line for that device
     -- type, and for each disconnect, so the log shows when a Joy-Con died.
     -- A line holds local time with seconds, device type, and either level
-    -- (0, 2, 4, 6 or 8) and charging (yes or no), or "disconnected".
+    -- (0, 2, 4, 6 or 8) and charging (yes or no), or "disconnected":
+    -- "2026-11-04 12:00:00  Joy-Con (R)  level 6, charging no". The last
+    -- line is compared per device type, since individual devices are
+    -- excluded.
     -- Simple reports carry no battery and add nothing. The file is only
     -- appended to; Telekin never rotates or reads it.
 
@@ -318,6 +331,47 @@ rule DeviceDisconnects {
         -- simple mode (0x3F) it rises (measured 2026-10-13). The simple mode
         -- carries all buttons, with a different bit table, and the stick
         -- only as an 8-way hat.
+}
+
+-- Battery --------------------------------------------------
+
+rule BatteryReads {
+    when: BatteryRead(device_type, level)
+    let known = KnownDeviceType{device_type}
+    let previous = known.battery_level
+    requires: exists known
+    requires: known.connected
+    requires: level != previous
+    ensures:
+        known.battery_level = level
+        if previous = null:
+            ConnectionOverlayShown(known)
+        else if level < previous and level <= config.battery_low_level:
+            ConnectionOverlayShown(known)
+
+    -- The overlay comes on every connect, as soon as the level is known,
+    -- whatever the level: so a low battery is seen again after a night.
+    -- While connected it comes once more each time the level drops to
+    -- config.battery_low_level or below (2, then 0). Level 0 arrives only
+    -- seconds before the Joy-Con switches off (measured 2026-11-05), so the
+    -- overlay at 2 is the warning and the one at 0 explains why the Joy-Con
+    -- stops.
+    -- BatteryRead comes from full reports only, never from the first full
+    -- report after a connect: that one still carries the level from before
+    -- (measured 2026-11-04: level 4 and level 2 in the same second). Full
+    -- reports arrive continuously, so skipping one costs nothing. Simple
+    -- reports carry no battery.
+    -- In stick_mode simple, Telekin switches to the full mode after each
+    -- connect just long enough for one BatteryRead, then back to the simple
+    -- mode; a drop while connected is then not seen. In stick_mode precise,
+    -- the level is read whenever the full mode runs.
+    -- The charging flag is not used: Joy-Cons charge on the Switch, where
+    -- Telekin doesn't see them.
+
+    @guidance
+        -- Battery in byte 2 of a full report (0x30), high nibble: level in
+        -- bits 7-5 (8, 6, 4, 2, 0), bit 4 charging; measured on Joy-Con (R),
+        -- on Joy-Con (L) only plausible (level 8 on 2026-11-06).
 }
 
 -- Setting up mappings --------------------------------------
@@ -680,6 +734,7 @@ surface SystemEvents {
         PermissionChecked(granted)
         DeviceConnected(device_type)
         DeviceDisconnected(device_type)
+        BatteryRead(device_type, level)
         InputPressed(known, input)
         InputReleased(known, input)
         for d in app.running_recording:
@@ -746,6 +801,23 @@ surface DeviceSettings {
 
     @guidance
         -- Layout and controls: Telekin - UI.yaml, which replaces this guidance.
+}
+
+surface ConnectionOverlay {
+    facing user: User
+    context known: KnownDeviceType
+
+    exposes:
+        known.device_type.name
+        known.battery_level
+        known.battery_low
+
+    -- Opened by ConnectionOverlayShown; closes by itself after
+    -- config.overlay_duration and takes no input, so it never steals focus
+    -- or a click. A new ConnectionOverlayShown replaces one still showing.
+
+    @guidance
+        -- Look and placement: Telekin - UI.yaml (connection_overlay).
 }
 
 surface GeneralSettings {

@@ -1,13 +1,3 @@
----
-type: standard
-description: How binding a spec's points are, which side wins when rules and results conflict, and when to ask instead of deciding - portable, without anything vault- or Autoforge-specific.
-created: 2026-10-15
-tags:
-  - meta
-generated: 2026-10-15T13:52:55+02:00
-agent: claude/claude-opus-5-5
----
-
 # Decision rules
 
 What holds where a spec or task is silent: how binding its points are,

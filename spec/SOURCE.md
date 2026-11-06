@@ -4,8 +4,11 @@ Handed over from the spec source; do not edit. Links into the spec
 source were removed at handover. Questions and spec proposals go into
 the report (`.claude/rules/autoforge.md`).
 
-- Source commit: `087a1edc4bba37365f650eb811971a778eeb5a66`
-- Handed over: 2026-11-04T11:34:57+01:00
+- Source commit: `c61378de1be209b657eb249291c604cd436cdd96`
+- Handed over: 2026-11-06T11:35:48+01:00
+- Standards:
+  - `Decision rules.md`
+  - `Spec defaults.md`
 - Files:
   - `Telekin - Spec.allium`
   - `Telekin - UI.yaml`

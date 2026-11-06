@@ -1,13 +1,14 @@
 # Telekin – UI
 #
-# How the settings window looks and behaves. "Telekin - Spec.allium" says
+# How Telekin's UI looks and behaves: the settings window and the connection
+# overlay. "Telekin - Spec.allium" says
 # *what* is visible and possible; this file says *how*. Names like
 # SetChain, Mapping.status or config.recording_timeout refer to the spec.
 #
 # Keys named `suggestion` are rough SwiftUI hints: open, never binding.
 
 meta:
-  surfaces: [DeviceList, DeviceSettings, GeneralSettings]
+  surfaces: [DeviceList, DeviceSettings, GeneralSettings, ConnectionOverlay]
   replaces_guidance: [DeviceSettings]
   ui_language: en
   target: macOS 26
@@ -373,6 +374,34 @@ states:
       a small custom view listening to local key events while active;
       SwiftUI has no built-in shortcut recorder
 
+connection_overlay:
+  surface: ConnectionOverlay
+  model: the pill macOS 26 shows when AirPods connect (screen recordings, dark and light, 2026-11-06)
+  form: a pill just below the menu bar, right-aligned under the status items
+  material: system material, so dark and light mode follow by themselves (P4)
+  content:
+    - symbol: the controller, left (SF Symbol for a game controller; check the name in the SF Symbols app)
+    - title: { text: device_type.name, style: bold }
+    - subtitle:
+        text: '"Battery Low" when battery_low, else "Connected"'
+        style: secondary
+    - ring:
+        place: right
+        fill: battery_level / 8 (100, 75, 50, 25, 0 %), no number inside (DD-19)
+        colour: red when battery_low, else green
+        track: the ring's colour, faint
+  timing:
+    appear: fade in
+    stays: config.overlay_duration (4 s)
+    disappear: fade out
+    replaced: a new ConnectionOverlayShown swaps the content in place, the timer starts again
+  input: none; clicks pass through, it never takes focus
+  menu_bar_icon: while the overlay shows, Telekin's status item may show the controller symbol (as macOS does for AirPods); optional
+  suggestion: >
+    a borderless, non-activating NSPanel at status-bar level that ignores
+    mouse events, hosting a SwiftUI view with .regularMaterial in a Capsule;
+    the ring a trimmed Circle stroke
+
 controller_settings:
   label: Stick
   place: provisional - below the layers, in the same scroll view (DD-17)
@@ -554,3 +583,14 @@ decisions:
     reason: At 100 % the stick never leaves the dead zone and every stick mapping goes silently dead; it happened by accident while dragging the sidebar divider (2026-10-24); 1 % steps are finer than anyone can feel on the stick
     rejected:
       - { option: "0…100 with a warning above a threshold", reason: "Still lets the stick go dead; a cap is simpler and nobody needs more than 90 %" }
+  - id: DD-19
+    topic: Battery in the connection overlay
+    chosen: A ring filled by level (five steps) without a number; red from config.battery_low_level (2) down
+    reason: >
+      The Joy-Con reports five levels, not percent, so a number would be
+      made up; level 2 is the last warning before empty (level 0 comes
+      seconds before it switches off), so it looks like a warning
+    rejected:
+      - { option: "A percentage like macOS", reason: "Not measured; an estimate per device from the time per level is an idea for later" }
+      - { option: "Red only below 20 % as macOS does", reason: "That would be level 0 only, too late to act" }
+      - { option: "A notification with sound", reason: "Too loud for every connect; the overlay comes on each connect instead, so a missed one comes back" }

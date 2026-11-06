@@ -1,13 +1,3 @@
----
-type: standard
-description: What holds where a spec handed to Autoforge is silent - the Decision rules plus where decisions and spec updates go, the Allium marking, and defaults such as strict input.
-created: 2026-10-11
-tags:
-  - meta
-generated: 2026-11-03T22:52:06+01:00
-agent: claude/claude-opus-5-5
----
-
 # Spec defaults
 
 Applies to every spec handed over to Autoforge; each snapshot (`spec/`)
