@@ -67,26 +67,24 @@ final class ConnectionOverlay {
 
     private var panel: Panel?
     private var model: OverlayModel?
-    private var closing: DispatchWorkItem?
+    private var life = OverlayLifecycle()
 
     /// A new call while the pill is up swaps the content and starts the timer again.
     func show(_ content: OverlayContent, duration: TimeInterval = Config.standard.overlayDuration) {
-        closing?.cancel()
         if let model { model.content = content } else { model = OverlayModel(content) }
         let panel = self.panel ?? makePanel()
         place(panel)
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { $0.duration = Self.fade; panel.animator().alphaValue = 1 }
-        let item = DispatchWorkItem { [weak self] in self?.fadeOut() }
-        closing = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
+        let ticket = life.show()
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in self?.fadeOut(ticket) }
     }
 
-    private func fadeOut() {
-        guard let panel else { return }
+    /// Does nothing when a newer show() replaced this overlay, before or during the fade.
+    private func fadeOut(_ ticket: Int) {
+        guard let panel, life.isCurrent(ticket) else { return }
         NSAnimationContext.runAnimationGroup({ $0.duration = Self.fade; panel.animator().alphaValue = 0 }) { [weak self] in
-            // A show() during the fade has cancelled this and keeps the panel.
-            if self?.closing?.isCancelled == false { panel.orderOut(nil) }
+            if self?.life.isCurrent(ticket) == true { panel.orderOut(nil) }
         }
     }
 
