@@ -4,13 +4,14 @@ import TelekinCore
 
 /// What the overlay shows; replaced in place while it is up.
 struct OverlayContent: Equatable {
+    /// Picks the Joy-Con picture; the name itself is not shown (the system pill says it).
     let name: String
     let level: Int
     let low: Bool
 
-    var subtitle: String { level == 0 ? "Battery Empty" : low ? "Battery Low" : "Battery" }
     /// The Joy-Con reports five levels (0, 2, 4, 6, 8), so the ring fills in five steps.
-    var fill: Double { Double(level) / 8 }
+    /// At 0 a zero-length stroke is not enough: its round caps still draw the red dot the spec wants.
+    var fill: Double { max(Double(level) / 8, 0.001) }
 }
 
 /// The Joy-Con pictures from the designer's SVGs (the only source); any other device gets the controller symbol.
@@ -34,41 +35,54 @@ private enum DeviceIcon {
     }
 }
 
-/// The content of the pill macOS shows when a Bluetooth device connects: device picture, name, status, battery ring.
-/// The glass behind it is the panel's (`Glass`); previews put their own backdrop behind this view.
+/// A small companion to the pill macOS shows when a device connects: the device picture and the battery ring.
+/// No text and no accessibility label (DD-22, DD-23). Public glass only (DD-20).
 struct ConnectionOverlayView: View {
     let content: OverlayContent
-    @Environment(\.colorScheme) private var scheme
-    static let darkVeil = 0.47
 
     var body: some View {
         let colour = Color(nsColor: content.low ? .systemRed : .systemGreen)
-        ZStack {
-            // Two 16 pt lines of the same font size: the baselines are 16 pt apart (UI.yaml).
-            VStack(spacing: 0) {
-                Text(content.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(.primary).frame(height: 16)
-                Text(content.subtitle).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).frame(height: 16)
+        let capsule = Capsule()
+        HStack(spacing: 0) {
+            icon.frame(height: 30).frame(width: ConnectionOverlay.size.height)
+            ZStack {
+                Circle().stroke(Color.gray.opacity(0.3), lineWidth: 3.5)
+                Circle().trim(from: 0, to: content.fill)
+                    .stroke(colour, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
             }
-            HStack(spacing: 0) {
-                icon.frame(height: 30).padding(.leading, 18)
-                Spacer(minLength: 0)
-                ZStack {
-                    Circle().stroke(Color.gray.opacity(0.3), lineWidth: 3.5)
-                    Circle().trim(from: 0, to: content.fill)
-                        .stroke(colour, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
-                .frame(width: 35 - 3.5, height: 35 - 3.5)
-                .frame(width: 35, height: 35)
-                .padding(.trailing, 8)
-            }
+            .frame(width: 35 - 3.5, height: 35 - 3.5)
+            .frame(width: ConnectionOverlay.size.height, height: ConnectionOverlay.size.height)
         }
         .frame(width: ConnectionOverlay.size.width, height: ConnectionOverlay.size.height)
-        // The light glass is too bright for dark mode; this veil brings it to the system pill's milky mid-grey (UI.yaml).
-        .background(scheme == .dark ? Color.black.opacity(Self.darkVeil) : .clear, in: Capsule())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(content.name), \(content.subtitle)")
-        .accessibilityValue("Battery level \(content.level / 2) of 4")
+        .background { glass }
+        .overlay { rim }
+        .clipShape(capsule)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var glass: some View {
+        if #available(macOS 26, *) {
+            Color.clear.glassEffect(.clear, in: .capsule)
+        } else {
+            Capsule().fill(.regularMaterial)
+        }
+    }
+
+    /// Three thin layers over the glass, top edge 0 to bottom edge 1 (UI.yaml `connection_overlay.material`):
+    /// a bright hairline on the top and bottom edges, a dark one round the ends, a faint glow under the top.
+    private var rim: some View {
+        func gradient(_ stops: [(Double, Color)]) -> LinearGradient {
+            LinearGradient(stops: stops.map { .init(color: $0.1, location: $0.0) }, startPoint: .top, endPoint: .bottom)
+        }
+        return ZStack {
+            Capsule().fill(gradient([(0, .white.opacity(0.06)), (0.25, .white.opacity(0)), (0.75, .white.opacity(0)), (1, .white.opacity(0.02))]))
+            Capsule().inset(by: 0.5)
+                .strokeBorder(gradient([(0, .white.opacity(0.18)), (0.5, .white.opacity(0)), (1, .white.opacity(0.15))]), lineWidth: 0.5)
+            Capsule()
+                .strokeBorder(gradient([(0, .white.opacity(0.36)), (0.5, .black.opacity(0.85)), (1, .white.opacity(0.30))]), lineWidth: 0.5)
+        }
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder private var icon: some View {
@@ -77,44 +91,6 @@ struct ConnectionOverlayView: View {
         } else {
             Image(systemName: "gamecontroller.fill").resizable().scaledToFit().foregroundStyle(.secondary)
         }
-    }
-}
-
-/// The pill's glass. macOS 26 has no public API for the system pill's look, so the hidden
-/// `NSGlassEffectView` variant that matches it is set through the runtime (DD-20); when the
-/// selector is missing the public regular style is used, so a macOS update makes it plainer, never broken.
-enum Glass {
-    /// The frosted variant closest to the system pill, found with the contact sheet (`--glass-sheet`) and
-    /// the backdrop captures (`--overlay-demo … <backdrop> <variant>`); 2, 5, 7, 8, 10 and 16 look the same.
-    static let systemPillVariant = 0
-
-    static func view(cornerRadius: CGFloat, variant: Int = systemPillVariant, content: NSView) -> NSView {
-        guard #available(macOS 26, *) else {
-            let blur = NSVisualEffectView()
-            blur.material = .hudWindow
-            blur.state = .active
-            blur.wantsLayer = true
-            blur.layer?.cornerRadius = cornerRadius
-            blur.addSubview(content)
-            return blur
-        }
-        let glass = NSGlassEffectView()
-        glass.cornerRadius = cornerRadius
-        if !setVariant(variant, on: glass) { glass.style = .regular }
-        // The glass is drawn in the light appearance: in dark mode the system pill is a milky mid-grey, lifted off the window.
-        glass.appearance = NSAppearance(named: .aqua)
-        content.appearance = NSApp.effectiveAppearance
-        glass.contentView = content
-        return glass
-    }
-
-    /// The one place that calls the private selector; false when it isn't there.
-    private static func setVariant(_ variant: Int, on view: NSView) -> Bool {
-        let selector = NSSelectorFromString("set_variant:")
-        guard let method = class_getInstanceMethod(object_getClass(view), selector) else { return false }
-        typealias Setter = @convention(c) (AnyObject, Selector, Int) -> Void
-        unsafeBitCast(method_getImplementation(method), to: Setter.self)(view, selector, variant)
-        return true
     }
 }
 
@@ -130,7 +106,7 @@ private struct OverlayHost: View {
 
 /// Shows the pill in a panel that never takes focus or a click.
 final class ConnectionOverlay {
-    static let size = CGSize(width: 235, height: 52)
+    static let size = CGSize(width: 104, height: 52)
     /// Measured on the system pill: its top is 10 pt below the menu bar.
     static let gap: CGFloat = 10
     private static let fade = 0.25
@@ -147,12 +123,7 @@ final class ConnectionOverlay {
     /// Telekin's own status item, so the pill sits under it as the system pill sits under its icon.
     private let anchor: () -> NSRect?
 
-    private let variant: Int
-
-    init(anchor: @escaping () -> NSRect? = { nil }, variant: Int = Glass.systemPillVariant) {
-        self.anchor = anchor
-        self.variant = variant
-    }
+    init(anchor: @escaping () -> NSRect? = { nil }) { self.anchor = anchor }
 
     /// Appears after `delay`; a newer call replaces a pending or showing one and starts the timer again.
     func show(_ content: OverlayContent, delay: TimeInterval = 0, duration: TimeInterval = Config.standard.overlayDuration) {
@@ -193,7 +164,7 @@ final class ConnectionOverlay {
         panel.alphaValue = 0
         let host = NSHostingView(rootView: OverlayHost(model: model!))
         host.frame = CGRect(origin: .zero, size: Self.size)
-        panel.contentView = Glass.view(cornerRadius: Self.size.height / 2, variant: variant, content: host)
+        panel.contentView = host
         self.panel = panel
         return panel
     }

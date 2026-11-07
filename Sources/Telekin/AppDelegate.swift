@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in await Snapshots.run(into: directory) }
             return
         }
-        if OverlayProbe.demo(CommandLine.arguments) || OverlayProbe.sheet(CommandLine.arguments) { return }
+        if OverlayProbe.demo(CommandLine.arguments) { return }
         #endif
         menu = StatusMenu(onSettings: { [weak self] in self?.showSettings() },
                           onQuit: { NSApp.terminate(nil) })

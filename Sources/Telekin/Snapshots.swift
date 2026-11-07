@@ -64,7 +64,6 @@ enum Snapshots {
     private static func overlayCase(_ name: String, _ device: String, _ level: Int, low: Bool) -> Case {
         Case(name: name, size: CGSize(width: 340, height: 100),
              view: AnyView(ConnectionOverlayView(content: OverlayContent(name: device, level: level, low: low))
-                .background(.regularMaterial, in: Capsule())
                 .frame(width: 340, height: 100)))
     }
 
@@ -124,15 +123,15 @@ enum OverlayProbe {
         }
     }
 
-    /// `--overlay-demo <name> <level> <light|dark> [white|black|gray|photo] [variant]`: the real pill under the real
-    /// status item for 12 s, optionally over a backdrop panel just below the menu bar and with a glass variant.
+    /// `--overlay-demo <name> <level> <light|dark> [white|black|gray|photo] `: the real pill under the real
+    /// status item for 12 s, optionally over a backdrop panel just below the menu bar.
     @MainActor static func demo(_ arguments: [String]) -> Bool {
         guard let flag = arguments.firstIndex(of: "--overlay-demo"), arguments.count > flag + 3 else { return false }
         let name = arguments[flag + 1], level = Int(arguments[flag + 2]) ?? 8
         NSApp.appearance = NSAppearance(named: arguments[flag + 3] == "dark" ? .darkAqua : .aqua)
         let menu = StatusMenu(onSettings: {}, onQuit: {})
         let rest = Array(arguments.dropFirst(flag + 4))
-        let overlay = ConnectionOverlay(anchor: { menu.itemFrame }, variant: rest.dropFirst().first.flatMap { Int($0) } ?? Glass.systemPillVariant)
+        let overlay = ConnectionOverlay(anchor: { menu.itemFrame })
         kept = (menu, overlay)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             if let backdrop = rest.first, let item = menu.itemFrame {
@@ -149,57 +148,6 @@ enum OverlayProbe {
             overlay.show(OverlayContent(name: name, level: level, low: level <= Config.standard.batteryLowLevel), duration: 10)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 13) { NSApp.terminate(nil) }
-        return true
-    }
-
-    /// `--glass-sheet`: every glass variant as the real pill, 4 columns, over a light/dark striped backdrop,
-    /// top left of the main screen, for 15 s. The number under a pill is its variant.
-    @MainActor static func sheet(_ arguments: [String]) -> Bool {
-        guard arguments.contains("--glass-sheet"), let screen = NSScreen.main else { return false }
-        let cell = CGSize(width: 260, height: 86), columns = 4, rows = 5
-        let area = CGRect(x: screen.frame.minX + 20, y: screen.visibleFrame.maxY - 20 - cell.height * CGFloat(rows),
-                          width: cell.width * CGFloat(columns), height: cell.height * CGFloat(rows))
-        func panel(_ frame: CGRect, level: NSWindow.Level, _ content: NSView) -> NSPanel {
-            let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            panel.level = level
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.ignoresMouseEvents = true
-            panel.isReleasedWhenClosed = false
-            panel.contentView = content
-            panel.orderFrontRegardless()
-            return panel
-        }
-        let backdrop = NSHostingView(rootView: HStack(spacing: 0) {
-            ForEach(0..<columns, id: \.self) { column in
-                VStack(spacing: 0) {
-                    ForEach(0..<rows, id: \.self) { row in
-                        ZStack {
-                            LinearGradient(colors: (column + row) % 2 == 0 ? [.white, .blue.opacity(0.5)] : [.black, .orange.opacity(0.7)],
-                                           startPoint: .leading, endPoint: .trailing)
-                            Text("sharp text behind the glass " + String(repeating: "Telekin ", count: 3))
-                                .font(.system(size: 9)).foregroundStyle(.gray).lineLimit(1)
-                        }
-                        .frame(width: cell.width, height: cell.height)
-                    }
-                }
-            }
-        })
-        var kept: [NSPanel] = [panel(area, level: .statusBar, backdrop)]
-        for variant in 0..<20 {
-            let origin = CGPoint(x: area.minX + CGFloat(variant % columns) * cell.width + 12,
-                                 y: area.maxY - CGFloat(variant / columns + 1) * cell.height + 28)
-            let host = NSHostingView(rootView: ConnectionOverlayView(content: OverlayContent(name: Sample.r.name, level: 8, low: false)))
-            host.frame = CGRect(origin: .zero, size: ConnectionOverlay.size)
-            let glass = Glass.view(cornerRadius: ConnectionOverlay.size.height / 2, variant: variant, content: host)
-            kept.append(panel(CGRect(origin: origin, size: ConnectionOverlay.size), level: .popUpMenu, glass))
-            let label = NSTextField(labelWithString: "variant \(variant)")
-            label.font = .systemFont(ofSize: 11, weight: .bold)
-            label.textColor = .systemRed
-            kept.append(panel(CGRect(x: origin.x, y: origin.y - 20, width: 100, height: 16), level: .popUpMenu, label))
-        }
-        objc_setAssociatedObject(NSApp as Any, "sheet", kept, .OBJC_ASSOCIATION_RETAIN)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { NSApp.terminate(nil) }
         return true
     }
 }
