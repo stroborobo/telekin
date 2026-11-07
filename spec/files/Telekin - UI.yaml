@@ -398,21 +398,28 @@ connection_overlay:
     belongs to (measured exactly centred under the Bluetooth icon); moved in
     only as far as needed to stay on the screen
   material:
-    glass: "SwiftUI .glassEffect(.clear, in: .capsule), no tint; public API only, nothing private (DD-20)"
+    glass: "SwiftUI .glassEffect(.clear.tint(.white.opacity(t)), in: .capsule), t = 0.05 in dark mode, 0.25 in light mode; public API only, nothing private (DD-20)"
     rim: >
       three layers over the glass, all clipped to the capsule, all white or
       black with the opacity given, gradients running from the pill's top
       edge (0) to its bottom edge (1):
     rim_layers:
-      - { what: "outer line: Capsule().strokeBorder, 0.5 pt", gradient: "0: white 36 %, 0.5: black 85 %, 1: white 30 %" }
+      - { what: "outer line: Capsule().strokeBorder, 0.5 pt", gradient: "dark mode: 0: white 36 %, 0.5: black 85 %, 1: white 30 %; light mode: 0: white 36 %, 0.5: white 0 %, 1: white 30 % (no dark line at the round ends)" }
       - { what: "inner line: the capsule inset by 0.5 pt, strokeBorder 0.5 pt", gradient: "0: white 18 %, 0.5: white 0 %, 1: white 15 %" }
       - { what: "glow: the capsule filled", gradient: "0: white 6 %, 0.25: white 0 %, 0.75: white 0 %, 1: white 2 %" }
     result: >
       a bright hairline along the top and bottom edges, a dark one around
-      the round ends, a barely visible glow under the top edge; measured in
-      dark mode over #1a1a1a the pill's inside is about #4a4a4a (luminance
-      74 of 255, the system pill 74). The same values in light mode; the
-      glass follows the appearance by itself (P4)
+      the round ends in dark mode only, a barely visible glow under the
+      top edge. Over the forest of Bo's screen recordings (2026-11-06,
+      12:02 and 12:03) the inside measures about 65 of 255 in dark mode
+      and 150 in light mode, as the system pill does there. Measured in
+      dark mode over a #1a1a1a window with light text behind the pill, as
+      in the system pill's screenshot: the pill's inside is about #4a4a4a
+      (luminance 74 of 255, the system pill 74); over a plain #1a1a1a with
+      nothing behind it the same glass reads about #383838, so the number
+      depends on what is behind it (both without the tint). Apart from
+      the tint and the outer line, the values are the same in both
+      modes; the glass follows the appearance by itself (P4)
   content:
     - icon:
         place: centred on the centre of the pill's left round end (26 pt from the left edge, centred vertically), its box 30 pt high
@@ -651,7 +658,10 @@ decisions:
       pill's rim; Bo dropped the private API. Plain .clear glass measures
       as light as the system pill in dark mode; it lacks only the rim, which
       three thin SwiftUI layers add, tuned against the system pill's
-      screenshot over four rounds
+      screenshot over four rounds. A faint white tint per mode matches
+      the system pill's lightness over a busy background (Bo's screen
+      recordings with the current Liquid Glass setting); without it the
+      pill was clearly too dark in light mode
     rejected:
       - { option: "Hidden NSGlassEffectView variant (variant 6, clear, grey tint 0.55 came closest)", reason: "Private API, and the rim still differed; Bo called it off" }
       - { option: "glassEffect(.regular)", reason: "Slightly lighter and more opaque than the system pill" }
