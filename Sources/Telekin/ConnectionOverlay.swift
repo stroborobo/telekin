@@ -39,6 +39,7 @@ private enum DeviceIcon {
 /// No text and no accessibility label (DD-22, DD-23). Public glass only (DD-20).
 struct ConnectionOverlayView: View {
     let content: OverlayContent
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let colour = Color(nsColor: content.low ? .systemRed : .systemGreen)
@@ -63,14 +64,15 @@ struct ConnectionOverlayView: View {
 
     @ViewBuilder private var glass: some View {
         if #available(macOS 26, *) {
-            Color.clear.glassEffect(.clear, in: .capsule)
+            // A faint white tint per mode matches the system pill's lightness over a busy background (DD-20).
+            Color.clear.glassEffect(.clear.tint(.white.opacity(scheme == .dark ? 0.05 : 0.25)), in: .capsule)
         } else {
             Capsule().fill(.regularMaterial)
         }
     }
 
     /// Three thin layers over the glass, top edge 0 to bottom edge 1 (UI.yaml `connection_overlay.material`):
-    /// a bright hairline on the top and bottom edges, a dark one round the ends, a faint glow under the top.
+    /// a bright hairline on the top and bottom edges, a dark one round the ends (dark mode only), a faint glow under the top.
     private var rim: some View {
         func gradient(_ stops: [(Double, Color)]) -> LinearGradient {
             LinearGradient(stops: stops.map { .init(color: $0.1, location: $0.0) }, startPoint: .top, endPoint: .bottom)
@@ -80,7 +82,7 @@ struct ConnectionOverlayView: View {
             Capsule().inset(by: 0.5)
                 .strokeBorder(gradient([(0, .white.opacity(0.18)), (0.5, .white.opacity(0)), (1, .white.opacity(0.15))]), lineWidth: 0.5)
             Capsule()
-                .strokeBorder(gradient([(0, .white.opacity(0.36)), (0.5, .black.opacity(0.85)), (1, .white.opacity(0.30))]), lineWidth: 0.5)
+                .strokeBorder(gradient([(0, .white.opacity(0.36)), (0.5, scheme == .dark ? .black.opacity(0.85) : .white.opacity(0)), (1, .white.opacity(0.30))]), lineWidth: 0.5)
         }
         .allowsHitTesting(false)
     }
