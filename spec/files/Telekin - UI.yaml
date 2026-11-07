@@ -377,43 +377,45 @@ states:
 connection_overlay:
   surface: ConnectionOverlay
   model: >
-    the pill macOS 26 and later shows when a Bluetooth device connects
-    (AirPods; also the Joy-Con itself, then without a ring). Measurements
-    below are from screenshots of the system pill on 2026-11-06 (Retina, 2 px
-    per pt, menu bar 30 pt high); they describe the system pill, Telekin's
-    pill matches them
+    a small companion to the pill macOS 26 and later shows when a Bluetooth
+    device connects: that pill already says which device connected, so
+    Telekin's shows only the device's icon and the battery ring, no text
+    (DD-22). Glass and rim are tuned against a screenshot of the system
+    pill (2026-11-06, dark mode, Retina 2 px per pt); the values below are
+    the result, to be used as given, not re-matched
   acceptance: >
     Bo connects a Joy-Con, sees the system pill and then Telekin's, and
-    accepts the match, dark and light mode; 1.1.1 is done only then. The
-    builder checks its own build against the numbers below with screenshots
-    (screencapture works on this machine) and puts them in the report, with
-    captures of the real pill over a white, a black and a busy photo
-    background, dark and light; the concept session compares those against
-    its captures of the system pill before Bo looks
-  form: capsule, 235 × 52 pt, corner radius 26 pt (fully round ends)
+    accepts it, dark and light mode; 1.1.1 is done only then. The builder
+    captures its real pill with screencapture (works on this machine) over
+    a white, a black and a busy photo background, dark and light, and puts
+    the paths in the report; the concept session compares them with the
+    system pill before Bo looks
+  form: capsule, 104 × 52 pt, corner radius 26 pt (fully round ends)
   place: >
     8–10 pt below the menu bar's lower edge (measured 10 pt from the menu
     bar's bottom to the pill's top), centred horizontally on the centre of
     Telekin's own status item, as the system pill is centred on the icon it
     belongs to (measured exactly centred under the Bluetooth icon); moved in
     only as far as needed to stay on the screen
-  material: >
-    the system pill's glass: frosted and lifted. The background is clearly
-    blurred under it (icons and text behind it are no longer readable) and
-    veiled light grey, so the pill reads as a lighter slab over a dark
-    window and a muted, blurred patch over a bright busy photo. Measured in
-    dark mode over a window of about #1a1a1a: the system pill is a milky
-    mid-grey of about #505050–#606060 with a faint blurred ghost of the
-    window's icons and a bright thin rim, clearly lifted; a slab only a few
-    steps lighter than the window (about #2a2a2a) is too dark. It is
-    visible as a pill over any background. One thin soft bright rim (not
-    doubled), at most a faint soft shadow. No public API offers it. NSGlassEffectView with the
-    hidden glass variant that matches (DD-20); falls back to
-    NSGlassEffectView style regular when the variant is missing, so a macOS
-    update makes it plainer, never broken. Dark and light mode follow by themselves (P4)
+  material:
+    glass: "SwiftUI .glassEffect(.clear, in: .capsule), no tint; public API only, nothing private (DD-20)"
+    rim: >
+      three layers over the glass, all clipped to the capsule, all white or
+      black with the opacity given, gradients running from the pill's top
+      edge (0) to its bottom edge (1):
+    rim_layers:
+      - { what: "outer line: Capsule().strokeBorder, 0.5 pt", gradient: "0: white 36 %, 0.5: black 85 %, 1: white 30 %" }
+      - { what: "inner line: the capsule inset by 0.5 pt, strokeBorder 0.5 pt", gradient: "0: white 18 %, 0.5: white 0 %, 1: white 15 %" }
+      - { what: "glow: the capsule filled", gradient: "0: white 6 %, 0.25: white 0 %, 0.75: white 0 %, 1: white 2 %" }
+    result: >
+      a bright hairline along the top and bottom edges, a dark one around
+      the round ends, a barely visible glow under the top edge; measured in
+      dark mode over #1a1a1a the pill's inside is about #4a4a4a (luminance
+      74 of 255, the system pill 74). The same values in light mode; the
+      glass follows the appearance by itself (P4)
   content:
     - icon:
-        place: left, its box 30 pt high, 18 pt from the pill's left edge, centred vertically
+        place: centred on the centre of the pill's left round end (26 pt from the left edge, centred vertically), its box 30 pt high
         image: "Joy-Con (L): Telekin - Joy-Con left.svg; Joy-Con (R): Telekin - Joy-Con right.svg (keep the SVG's own aspect); any other device type: the SF Symbol for a game controller"
         source: >
           the SVG is the only source; render it to PNG at build time (as
@@ -421,20 +423,14 @@ connection_overlay:
           with NSImage. NSImage ignores the two feGaussianBlur filters (soft
           shadows under the stick and buttons); checked 2026-11-06, invisible at
           this size, accepted (DD-21)
-    - text:
-        place: two lines, centred horizontally on the pill's centre (not between icon and ring), the block centred vertically, baselines 16 pt apart
-        title: { text: device_type.name, font: system 12 pt semibold, colour: primary }
-        subtitle:
-          text: '"Battery Empty" when battery_level = 0, "Battery Low" when battery_low, else "Battery"'
-          font: system 12 pt regular
-          colour: secondary
-          lines: one
     - ring:
-        place: right, 8 pt from the pill's right edge, centred vertically
+        place: concentric with the pill's right round end (its centre 26 pt from the right edge, centred vertically)
         size: 35 pt outer diameter, stroke 3.5 pt, round caps
         fill: battery_level / 8 (100, 75, 50, 25, 0 %), clockwise from the top, no number inside (DD-19)
+        empty: at battery_level = 0 the fill is a stroke of zero length at the top; its round caps draw it as a red dot as wide as the stroke, so an empty battery is still seen
         colour: NSColor.systemRed when battery_low, else NSColor.systemGreen
         track: neutral grey, faint (the full circle under the fill)
+    - accessibility: none; no VoiceOver label (DD-23)
   timing:
     appear: fade in, after the wait the rule passes (config.overlay_connect_delay after a connect, at once on a drop)
     stays: config.overlay_duration (4 s)
@@ -443,9 +439,8 @@ connection_overlay:
   input: none; clicks pass through, it never takes focus
   suggestion: >
     a borderless, non-activating NSPanel at status-bar level that ignores
-    mouse events, its content an NSGlassEffectView with cornerRadius = height / 2
-    hosting the SwiftUI content; position from the status item's
-    button.window frame; the ring a trimmed Circle stroke
+    mouse events, hosting the SwiftUI pill (NSHostingView); position from
+    the status item's button.window frame; the ring a trimmed Circle stroke
 
 controller_settings:
   label: Stick
@@ -649,27 +644,35 @@ decisions:
 
   - id: DD-20
     topic: Glass of the connection overlay
-    chosen: The hidden NSGlassEffectView variant that matches the system pill, with style regular as fallback
+    chosen: Public SwiftUI .glassEffect(.clear) with a drawn rim (connection_overlay.material), no private API
     reason: >
-      Telekin's pill follows the system pill for the same Joy-Con, so a
-      different glass stands out; every public variant (regular, clear, in
-      SwiftUI and AppKit, key or not) looks frosted and darker (probes,
-      2026-11-06). Bo accepts the private API for this one look
-    how: >
-      The variant is set through the Objective-C runtime, as in
-      github.com/JulianWindeck/liquid-glass (its README; 20 variants). Write the
-      few lines yourself rather than adding the package; copy no code from it
-      unless its license allows. Find the variant by trying them: a contact
-      sheet of every variant as the real pill, side by side over the same
-      desktop, taken with screencapture without taking focus; pick the one
-      closest to the material described in connection_overlay (if no variant
-      alone matches, a variant plus a light tint) and give its
-      number, the sheet's path and why in the report; Bo confirms it at
-      acceptance. Keep the private call in one place,
-      guarded, so the fallback runs if the selector or variant is missing
+      Three builds with the hidden NSGlassEffectView variants and a sweep
+      of every private setter (2026-11-06/07) never matched the system
+      pill's rim; Bo dropped the private API. Plain .clear glass measures
+      as light as the system pill in dark mode; it lacks only the rim, which
+      three thin SwiftUI layers add, tuned against the system pill's
+      screenshot over four rounds
     rejected:
-      - { option: "Public NSGlassEffectView regular only", reason: "Visibly not the system look next to the system pill" }
-      - { option: ".regularMaterial (1.1.0)", reason: "A blur, no glass, no rim" }
+      - { option: "Hidden NSGlassEffectView variant (variant 6, clear, grey tint 0.55 came closest)", reason: "Private API, and the rim still differed; Bo called it off" }
+      - { option: "glassEffect(.regular)", reason: "Slightly lighter and more opaque than the system pill" }
+      - { option: ".regularMaterial (1.1.0)", reason: "A dark blur, no glass, no rim" }
+  - id: DD-22
+    topic: Icon and ring only in the connection overlay
+    chosen: No name and no "Battery" text; the pill is 104 pt wide
+    reason: >
+      The system pill shows the device's name just before (Bo, 2026-11-07);
+      Telekin's pill adds only the battery, and a smaller pill no longer
+      reads as a copy of the system one. Low and empty show by the red ring
+      and, when empty, its red dot
+    rejected:
+      - { option: "Name plus Battery / Battery Low / Battery Empty (1.1.0 to 1.1.1 drafts)", reason: "Repeats the system pill" }
+  - id: DD-23
+    topic: No VoiceOver label on the connection overlay
+    chosen: The overlay carries no accessibility label
+    reason: >
+      Telekin is a private app for Bo, who doesn't use VoiceOver (Bo,
+      2026-11-07); a conscious exception to "never cut accessibility" in
+      the engineering rules, for this app only
   - id: DD-21
     topic: Joy-Con icons from SVG
     chosen: The designer's SVGs as the only source, rendered by NSImage

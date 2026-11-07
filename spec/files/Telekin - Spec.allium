@@ -37,8 +37,8 @@
 -- Forms: behaviour in this file (checked by allium check); the settings
 --   UI in "Telekin - UI.yaml" (YAML; its spec names must exist here);
 --   "Telekin - Mockup.html" shows the UI states, a visual reference only;
---   the connection overlay is modelled on the one macOS 26 shows when
---   AirPods connect.
+--   the connection overlay is a small companion to the pill macOS 26
+--   shows when a device connects (icon and battery ring only).
 -- Fixed: Purpose, Yardstick, Failure and Delivery above (a finished,
 --   signed .app is the baseline for a Mac app). Everything else is
 --   decided unless marked open; @guidance is open (Spec defaults).
@@ -815,7 +815,7 @@ surface ConnectionOverlay {
     context known: KnownDeviceType
 
     exposes:
-        known.device_type.name
+        known.device_type
         known.battery_level
         known.battery_low
 
