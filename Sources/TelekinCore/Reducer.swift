@@ -141,7 +141,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         for index in next.devices.indices { next.devices[index].mappings.removeAll { $0.id == id } }
 
     case let .setChain(id, modifiers, input):
-        guard next.recording == nil, !modifiers.contains(.freeStick) else { break }
+        guard next.recording == nil, !modifiers.contains(where: { $0.stick == .free }) else { break }
         outputs += endRunning(&next) { _, row in row.id == id }
         next.updateMapping(id) {
             $0.modifiers = modifiers

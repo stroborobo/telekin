@@ -105,3 +105,65 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
     #expect(GamepadStick.read(x: 0.7, y: 0.8, deadZonePercent: 15, held: .right).direction == .right)
     #expect(GamepadStick.read(x: 0.3, y: 0.9, deadZonePercent: 15, held: .right).direction == .up)
 }
+
+// MARK: input recording on a gamepad
+
+private let leftID = GamepadLayout.leftStick
+private let rightID = GamepadLayout.rightStick
+
+private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Input>, input: Input)? {
+    var recogniser = ChainRecogniser()
+    var result: (modifiers: Set<Input>, input: Input)?
+    for (down, input) in steps {
+        if down { recogniser.pressed(input) } else if let chain = recogniser.released(input) { result = chain }
+    }
+    return result
+}
+
+@Test func aGamepadStickMovedOneWayRecordsThatSticksDirection() {
+    let up = GamepadLayout.stickInput(leftID, .up)
+    let chain = record([(true, up), (true, GamepadLayout.freeStick(leftID)), (false, GamepadLayout.freeStick(leftID)), (false, up)])
+    #expect(chain?.input == up)
+    #expect(chain?.modifiers == [])
+}
+
+@Test func aGamepadStickMovedSeveralWaysRecordsItsFreeStick() {
+    let up = GamepadLayout.stickInput(leftID, .up), side = GamepadLayout.stickInput(leftID, .left)
+    let chain = record([(true, up), (false, up), (true, side), (false, side)])
+    #expect(chain?.input == GamepadLayout.freeStick(leftID))
+}
+
+@Test func theTwoSticksOfAGamepadDontMerge() {
+    let l = GamepadLayout.stickInput(leftID, .up), r = GamepadLayout.stickInput(rightID, .down)
+    let chain = record([(true, l), (true, r), (false, l), (false, r)])
+    #expect(chain?.modifiers == [l])
+    #expect(chain?.input == r)
+}
+
+@Test func aFreeGamepadStickBeforeTheLastInputIsLeftOutAndWarned() {
+    var recogniser = ChainRecogniser()
+    let a = GamepadLayout.stickInput(leftID, .up), b = GamepadLayout.stickInput(leftID, .down)
+    recogniser.pressed(a); recogniser.pressed(b); recogniser.pressed(.button("Button A"))
+    #expect(recogniser.dropsFreeStick)
+    #expect(recogniser.chainSoFar == [GamepadLayout.freeStick(leftID), .button("Button A")])
+    _ = recogniser.released(a); _ = recogniser.released(b)
+    let chain = recogniser.released(.button("Button A"))
+    #expect(chain?.modifiers == [])
+    #expect(chain?.input == .button("Button A"))
+}
+
+@Test func aJoyConStickIsRecordedAsBefore() {
+    let chain = record([(true, .stick(.up)), (false, .stick(.up))])
+    #expect(chain?.input == .stick(.up))
+    #expect(record([(true, .stick(.up)), (false, .stick(.up)), (true, .stick(.left)), (false, .stick(.left))])?.input == .freeStick)
+}
+
+@Test func noFreeStickOfAGamepadIsAModifier() {
+    let modifier = GamepadLayout.freeStick(rightID)
+    var known = KnownDeviceType(deviceType: pad, deadZonePercent: 15)
+    known.configured = true
+    let id = UUID()
+    known.mappings = [Mapping(id: id, enabled: true, modifiers: [], input: nil, action: nil)]
+    let state = AppState(devices: [known])
+    #expect(reduce(state, .setChain(id, modifiers: [modifier], input: .button("Button A")), now: t0).0 == state)
+}
