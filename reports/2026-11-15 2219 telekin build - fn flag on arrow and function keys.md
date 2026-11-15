@@ -1,7 +1,7 @@
 ---
 type: report
 description: "Input mapped to F12, arrows, Home/End, Page Up/Down or Forward Delete now sends the key with the fn flag, like a keyboard, so system shortcuts on these keys (F12 as Dictation) can fire."
-created: 2026-11-15T22:19:20+02:00
+created: 2026-11-15T22:19:20+01:00
 via: autoforge
 project: telekin
 operation: implement
