@@ -127,3 +127,38 @@ public struct GamepadStick: Equatable, Sendable {
         return along(stronger) > along(held) * JoyConLayout.switchRatio ? stronger : held
     }
 }
+
+/// The SF Symbol a chip shows for an input instead of its name, or nil when it
+/// has none (then the name is shown as text). A gamepad's come from the device
+/// (`DeviceLabels`); a Joy-Con's from a fixed table in the same symbol family,
+/// l.* on the left Joy-Con and r.* on the right.
+public func symbol(of input: Input, on type: DeviceType) -> String? {
+    switch type.family {
+    case .gamepad:
+        return DeviceLabels.shared.label(for: input).symbol
+    case .joyCon:
+        let side = JoyConLayout.forDeviceType(type)?.side == .left ? "l" : "r"
+        switch input.stick {
+        case .free: return "\(side).joystick"
+        case .direction:
+            guard let direction = StickDirection.allCases.first(where: { .stick($0) == input }) else { return nil }
+            return "\(side).joystick.tilt.\(direction.rawValue)"
+        case .none:
+            switch input.name {
+            case "ZR": return "zr.rectangle.roundedtop"
+            case "ZL": return "zl.rectangle.roundedtop"
+            case "R": return "r.rectangle.roundedbottom"
+            case "L": return "l.rectangle.roundedbottom"
+            case "A", "B", "X", "Y": return "\(input.name.lowercased()).circle"
+            case "+": return "plus.circle"
+            case "−": return "minus.circle"
+            case "Home": return "house.circle"
+            case "Capture": return "camera.circle"
+            case "SL": return "button.angledtop.vertical.left"
+            case "SR": return "button.angledtop.vertical.right"
+            case "Stick press": return "\(side).joystick.press.down"
+            default: return nil
+            }
+        }
+    }
+}

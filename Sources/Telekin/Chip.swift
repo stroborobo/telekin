@@ -10,12 +10,32 @@ struct Chip: View {
     /// An accent outline, for what the controller just reported.
     var live = false
     var symbol: String?
+    /// The input's name when only its symbol shows: tooltip and accessibility label.
+    var name: String?
+
+    /// An input as its symbol alone, as large as the chip's text; its name only when it has no symbol.
+    init(input: Input, on type: DeviceType, dimmed: Bool = false, live: Bool = false) {
+        let symbol = TelekinCore.symbol(of: input, on: type)
+        self.init(text: symbol == nil ? input.displayName : "", dimmed: dimmed, live: live, symbol: symbol,
+                  name: symbol == nil ? nil : input.displayName)
+    }
+
+    init(text: String, dimmed: Bool = false, dashed: Bool = false, live: Bool = false, symbol: String? = nil, name: String? = nil) {
+        self.text = text
+        self.dimmed = dimmed
+        self.dashed = dashed
+        self.live = live
+        self.symbol = symbol
+        self.name = name
+    }
 
     var body: some View {
         HStack(spacing: 4) {
-            if let name = symbol ?? Self.symbol(for: text) ?? DeviceLabels.shared.symbol(forDisplayName: text) { Image(systemName: name).font(.caption) }
+            if let symbol { Image(systemName: symbol) }
             if !text.isEmpty { Text(text) }
         }
+        .help(name ?? "")
+        .accessibilityLabel(name ?? text)
         .font(.callout.weight(.medium))
         .foregroundStyle(dimmed || dashed ? Color.secondary : Color.primary)
         .padding(.horizontal, text.isEmpty ? 6 : 9)
@@ -30,15 +50,6 @@ struct Chip: View {
         }
         .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
-
-    /// The stick inputs carry a small symbol, like in the mockup.
-    private static func symbol(for name: String) -> String? {
-        switch name {
-        case "Stick": "arrow.up.and.down.and.arrow.left.and.right"
-        case "Stick Press": "circle.circle"
-        default: nil
-        }
-    }
 }
 
 extension Layer: Identifiable {
@@ -48,13 +59,14 @@ extension Layer: Identifiable {
 /// The title of a layer: "No Modifier", or the modifier chips and "held".
 struct LayerTitle: View {
     let layer: Layer
+    let deviceType: DeviceType
 
     var body: some View {
         if layer.modifiers.isEmpty {
             Text("No Modifier")
         } else {
             HStack(spacing: 4) {
-                ForEach(layer.modifiers, id: \.self) { Chip(text: $0.displayName) }
+                ForEach(layer.modifiers, id: \.self) { Chip(input: $0, on: deviceType) }
                 Text("held")
             }
         }

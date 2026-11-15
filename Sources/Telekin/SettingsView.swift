@@ -86,7 +86,7 @@ struct SettingsView: View {
         )) {
             if let recording = store.state.recording {
                 InputRecordingSheet(
-                    deviceName: recording.deviceType.name, chain: store.state.recordingChain,
+                    deviceType: recording.deviceType, chain: store.state.recordingChain,
                     startedAt: recording.startedAt, timeout: Config.standard.recordingTimeout,
                     dropsFreeStick: store.state.recordingDropsFreeStick,
                     canSetManually: store.addedForRecording == recording.mappingID,

@@ -75,7 +75,7 @@ struct MappingRowView: View {
                     Divider()
                     Button("Remove") { setChain(modifiers: row.modifiers.subtracting([modifier]), input: row.input) }
                 } label: {
-                    Chip(text: modifier.displayName, dimmed: true)
+                    Chip(input: modifier, on: known.deviceType, dimmed: true)
                 }
                 .chipMenu()
                 Text("+").foregroundStyle(.tertiary)
@@ -86,7 +86,11 @@ struct MappingRowView: View {
                     setChain(modifiers: row.modifiers.subtracting([choice]), input: choice)
                 }
             } label: {
-                Chip(text: row.input?.displayName ?? "Choose Input", dashed: row.input == nil)
+                if let input = row.input {
+                    Chip(input: input, on: known.deviceType)
+                } else {
+                    Chip(text: "Choose Input", dashed: true)
+                }
             }
             .chipMenu()
             if known.tapOnly(row), let input = row.input {

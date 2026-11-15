@@ -96,7 +96,7 @@ func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil
 #Preview("device: empty") { both { page(Sample.device([])) } }
 
 func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false) -> some View {
-    InputRecordingSheet(deviceName: "Joy-Con (R)", chain: chain, startedAt: Date(), timeout: 10,
+    InputRecordingSheet(deviceType: Sample.r, chain: chain, startedAt: Date(), timeout: 10,
                         dropsFreeStick: dropsFreeStick, canSetManually: fromAdd, cancel: {}, setManually: {})
 }
 

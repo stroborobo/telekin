@@ -28,6 +28,7 @@ struct InputMenuItems: View {
     let choose: (Input) -> Void
 
     private var inputs: [Input] { TelekinCore.inputs(of: known.deviceType) }
+    private func symbol(for input: Input) -> String? { TelekinCore.symbol(of: input, on: known.deviceType) }
     private func offered(_ input: Input) -> Bool { !excluded.contains(input) || input == current }
 
     var body: some View {
@@ -47,7 +48,7 @@ struct InputMenuItems: View {
         let stickButtons = Set([GamepadLayout.leftStick, GamepadLayout.rightStick].map(GamepadLayout.stickButton))
         Section("Buttons") {
             ForEach(inputs.filter { $0.stick == .none && !stickButtons.contains($0) && offered($0) }, id: \.self) { input in
-                choiceButton(input.displayName, symbol: DeviceLabels.shared.label(for: input).symbol, selected: input == current) { choose(input) }
+                choiceButton(input.displayName, symbol: symbol(for: input), selected: input == current) { choose(input) }
             }
         }
         ForEach([(GamepadLayout.leftStick, "Left Stick"), (GamepadLayout.rightStick, "Right Stick")], id: \.0) { id, title in
@@ -56,16 +57,16 @@ struct InputMenuItems: View {
                     ForEach(StickDirection.allCases, id: \.self) { direction in
                         let input = GamepadLayout.stickInput(id, direction)
                         if offered(input) {
-                            choiceButton(input.displayName, symbol: DeviceLabels.shared.label(for: input).symbol,
+                            choiceButton(input.displayName, symbol: symbol(for: input),
                                          selected: input == current) { choose(input) }
                         }
                     }
                 }
                 if allowFree, offered(GamepadLayout.freeStick(id)) {
-                    choiceButton("Free", selected: current == GamepadLayout.freeStick(id)) { choose(GamepadLayout.freeStick(id)) }
+                    choiceButton("Free", symbol: symbol(for: GamepadLayout.freeStick(id)), selected: current == GamepadLayout.freeStick(id)) { choose(GamepadLayout.freeStick(id)) }
                 }
                 if offered(GamepadLayout.stickButton(id)) {
-                    choiceButton("Click", selected: current == GamepadLayout.stickButton(id)) { choose(GamepadLayout.stickButton(id)) }
+                    choiceButton("Click", symbol: symbol(for: GamepadLayout.stickButton(id)), selected: current == GamepadLayout.stickButton(id)) { choose(GamepadLayout.stickButton(id)) }
                 }
             }
         }
@@ -74,7 +75,7 @@ struct InputMenuItems: View {
     @ViewBuilder private var joyConBody: some View {
         Section("Buttons") {
             ForEach(inputs.filter { $0.stick == .none && $0 != stickPress && offered($0) }, id: \.self) { input in
-                choiceButton(input.displayName, selected: input == current) { choose(input) }
+                choiceButton(input.displayName, symbol: symbol(for: input), selected: input == current) { choose(input) }
             }
         }
         Section("Stick") {
@@ -82,15 +83,15 @@ struct InputMenuItems: View {
                 ForEach(StickDirection.allCases, id: \.self) { direction in
                     let input = Input.stick(direction)
                     if offered(input) {
-                        choiceButton(direction.rawValue.capitalized, selected: input == current) { choose(input) }
+                        choiceButton(direction.rawValue.capitalized, symbol: symbol(for: input), selected: input == current) { choose(input) }
                     }
                 }
             }
             if allowFree, offered(.freeStick) {
-                choiceButton("Free", selected: current == .freeStick) { choose(.freeStick) }
+                choiceButton("Free", symbol: symbol(for: .freeStick), selected: current == .freeStick) { choose(.freeStick) }
             }
             if offered(stickPress) {
-                choiceButton("Press", selected: current == stickPress) { choose(stickPress) }
+                choiceButton("Press", symbol: symbol(for: stickPress), selected: current == stickPress) { choose(stickPress) }
             }
         }
     }

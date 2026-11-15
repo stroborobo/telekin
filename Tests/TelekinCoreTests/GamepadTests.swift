@@ -167,3 +167,28 @@ private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Input>, input: 
     let state = AppState(devices: [known])
     #expect(reduce(state, .setChain(id, modifiers: [modifier], input: .button("Button A")), now: t0).0 == state)
 }
+
+// MARK: chip symbols
+
+@Test func aJoyConInputHasASymbolOfItsSide() {
+    let right = DeviceType(name: "Joy-Con (R)"), leftType = DeviceType(name: "Joy-Con (L)")
+    #expect(symbol(of: .button("ZR"), on: right) == "zr.rectangle.roundedtop")
+    #expect(symbol(of: .button("A"), on: right) == "a.circle")
+    #expect(symbol(of: .button("−"), on: leftType) == "minus.circle")
+    #expect(symbol(of: .freeStick, on: right) == "r.joystick")
+    #expect(symbol(of: .freeStick, on: leftType) == "l.joystick")
+    #expect(symbol(of: .button("Stick press"), on: leftType) == "l.joystick.press.down")
+    #expect(symbol(of: .stick(.up), on: right) == "r.joystick.tilt.up")
+    #expect(symbol(of: .stick(.left), on: leftType) == "l.joystick.tilt.left")
+}
+
+@Test func anInputWithoutASymbolHasNone() {
+    #expect(symbol(of: .button("Up"), on: DeviceType(name: "Joy-Con (L)")) == nil)
+    #expect(symbol(of: .button("Button Z"), on: pad) == nil)
+}
+
+@Test func aGamepadSymbolComesFromTheDevice() {
+    DeviceLabels.shared.register(["Left Shoulder": InputLabel(name: "Left Bumper", symbol: "lb.rectangle.roundedbottom")])
+    #expect(symbol(of: .button("Left Shoulder"), on: pad) == "lb.rectangle.roundedbottom")
+    #expect(symbol(of: GamepadLayout.freeStick(GamepadLayout.rightStick), on: pad) == "r.joystick")
+}

@@ -36,7 +36,7 @@ struct LayerList<Footer: View>: View {
                     // for 12 rows or 100 (measured: 110 -> 40 ms to switch at 12 rows, 960 -> 50 ms at 100).
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(known.layers) { layer in
-                            LayerTitle(layer: layer)
+                            LayerTitle(layer: layer, deviceType: known.deviceType)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                                 .padding(.init(top: 16, leading: 6, bottom: 6, trailing: 0))
@@ -113,21 +113,28 @@ struct LayerList<Footer: View>: View {
             + 4 * RowColumns.spacing + 2 * RowColumns.padding + 2 * pagePadding
         let free = max(0, width - fixed)
         var columns = RowColumns()
-        columns.chain = max(minimumChainWidth, free / 2.15)
-        columns.action = max(RowColumns().action - 20, free - columns.chain)
+        // The row never gets wider than the window: when the longest chain doesn't fit next to the least the
+        // action needs, the chain takes what is left (a wider row was centred and clipped on both sides).
+        let minimumAction = RowColumns().action - 20
+        columns.chain = min(max(minimumChainWidth, free / 2.15), max(free - minimumAction, 0))
+        columns.action = max(free - columns.chain, 0)
         return columns
     }
 
     private var minimumChainWidth: CGFloat {
         var longest: CGFloat = 0
         for row in known.mappings {
-            var width = Self.chipWidth(row.input?.displayName ?? "Choose Input")
-            for modifier in row.modifiers { width += Self.chipWidth(modifier.displayName) + 16 }
+            var width = row.input.map(chipWidth) ?? Self.textChipWidth("Choose Input")
+            for modifier in row.modifiers { width += chipWidth(modifier) + 16 }
             if known.tapOnly(row) { width += 30 }
             longest = max(longest, width)
         }
         return longest + 70
     }
 
-    private static func chipWidth(_ text: String) -> CGFloat { CGFloat(text.count) * 7.5 + 24 }
+    private func chipWidth(_ input: Input) -> CGFloat {
+        symbol(of: input, on: known.deviceType) == nil ? Self.textChipWidth(input.displayName) : 32
+    }
+
+    private static func textChipWidth(_ text: String) -> CGFloat { CGFloat(text.count) * 7.5 + 24 }
 }
