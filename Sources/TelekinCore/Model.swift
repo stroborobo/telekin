@@ -70,7 +70,7 @@ public struct KnownDeviceType: Equatable, Sendable {
     public var connectedCount = 0
     public var deadZonePercent: Int
     public var stickMode = StickMode.precise
-    /// 0, 2, 4, 6 or 8 (empty to full); nil until read since the last connect. Live state, never stored.
+    /// Percent, 0 to 100; nil until read since the last connect (for good on a device that reports none). Live state, never stored.
     public var batteryLevel: Int?
     public var mappings: [Mapping] = []
     public var held: Set<Input> = []
@@ -83,19 +83,21 @@ public struct KnownDeviceType: Equatable, Sendable {
 
     public var connected: Bool { connectedCount > 0 }
     public var detected: Bool { connected && !configured }
-    public func batteryLow(config: Config = .standard) -> Bool { batteryLevel.map { $0 <= config.batteryLowLevel } ?? false }
+    public func batteryLow(config: Config = .standard) -> Bool { batteryLevel.map { $0 <= config.batteryLowPercent } ?? false }
     public var activeMappings: [Mapping] { mappings.filter(\.isActive) }
     public var modifierInputs: Set<Input> { activeMappings.reduce(into: []) { $0.formUnion($1.modifiers) } }
     public var heldModifiers: Set<Input> { held.intersection(modifierInputs) }
 
     /// Duplicates fire together: same modifier set and the same input, or the
-    /// free stick against any stick direction. The other active rows that do.
+    /// free stick against any direction of the same stick. The other active rows that do.
     public func duplicates(of row: Mapping) -> [Mapping] {
         mappings.filter { other in
             other.id != row.id && other.isActive && other.modifiers == row.modifiers
                 && (other.input == row.input
-                    || (other.input?.stick == .free && row.input?.stick == .direction)
-                    || (other.input?.stick == .direction && row.input?.stick == .free))
+                    || (other.input?.stick == .free && row.input?.stick == .direction
+                        && other.input?.stickID == row.input?.stickID)
+                    || (other.input?.stick == .direction && row.input?.stick == .free
+                        && other.input?.stickID == row.input?.stickID))
         }
     }
 

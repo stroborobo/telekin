@@ -9,9 +9,9 @@ struct OverlayContent: Equatable {
     let level: Int
     let low: Bool
 
-    /// The Joy-Con reports five levels (0, 2, 4, 6, 8), so the ring fills in five steps.
-    /// At 0 a zero-length stroke is not enough: its round caps still draw the red dot the spec wants.
-    var fill: Double { max(Double(level) / 8, 0.001) }
+    /// Percent, 0 to 100 (a Joy-Con gives five steps). At 0 a zero-length stroke is not enough:
+    /// its round caps still draw the red dot the spec wants.
+    var fill: Double { max(Double(level) / 100, 0.001) }
 }
 
 /// The Joy-Con pictures from the designer's SVGs (the only source); any other device gets the controller symbol.

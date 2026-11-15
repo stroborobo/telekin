@@ -47,7 +47,7 @@ extension KnownDeviceType {
     }
 
     private var canonicalOrder: [Input: Int] {
-        let inputs = JoyConLayout.forDeviceType(deviceType)?.inputs ?? []
-        return Dictionary(inputs.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        let listed = TelekinCore.inputs(of: deviceType)
+        return Dictionary(listed.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
     }
 }

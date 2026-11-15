@@ -109,12 +109,12 @@ func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false
 
 #Preview("overlay: connected") {
     both(width: 340, height: 100) {
-        ConnectionOverlayView(content: OverlayContent(name: Sample.r.name, level: 8, low: false))
+        ConnectionOverlayView(content: OverlayContent(name: Sample.r.name, level: 100, low: false))
     }
 }
 #Preview("overlay: battery low") {
     both(width: 340, height: 100) {
-        ConnectionOverlayView(content: OverlayContent(name: Sample.l.name, level: 2, low: true))
+        ConnectionOverlayView(content: OverlayContent(name: Sample.l.name, level: 25, low: true))
     }
 }
 

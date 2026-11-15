@@ -4,7 +4,8 @@ import Foundation
 public enum Event: Equatable, Sendable {
     case deviceConnected(DeviceType)
     case deviceDisconnected(DeviceType)
-    /// A level from a full report (never the first after a connect, see `ModeMachine.readsBattery`).
+    /// A percentage (a Joy-Con's five levels are 0, 25, 50, 75 and 100; the first full
+    /// report after a connect doesn't count, see `ModeMachine.readsBattery`).
     case batteryRead(DeviceType, level: Int)
     case inputPressed(DeviceType, Input)
     case inputReleased(DeviceType, Input)
@@ -63,10 +64,12 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         let previous = next.devices[index].batteryLevel
         next.devices[index].batteryLevel = level
         // After a connect macOS shows its own pill first, so ours waits; a drop has no system pill.
+        // While connected: once on crossing the low mark, once more at 0 (not on every percent below).
+        let low = config.batteryLowPercent
         let delay: TimeInterval? = previous == nil ? config.overlayConnectDelay
-            : (level < previous! && level <= config.batteryLowLevel ? 0 : nil)
+            : (level < previous! && level <= low && (previous! > low || level == 0) ? 0 : nil)
         if let delay {
-            outputs.append(.showConnectionOverlay(name: type.name, level: level, low: level <= config.batteryLowLevel, delay: delay))
+            outputs.append(.showConnectionOverlay(name: type.name, level: level, low: level <= low, delay: delay))
         }
 
     case let .deviceDisconnected(type):
@@ -166,7 +169,8 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         next.devices[index].deadZonePercent = percent
 
     case let .setStickMode(type, mode):
-        guard let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
+        guard type.family == .joyCon,
+              let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
         next.devices[index].stickMode = mode
 
     case let .removeDeviceType(type):

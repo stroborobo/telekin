@@ -193,7 +193,7 @@ final class JoyConHID {
                 logBattery(.reading(battery), of: type)
                 // Not the first full report after a connect: it still carries the old level.
                 if device.machine.readsBattery() {
-                    onEvent(.batteryRead(type, level: battery.level))
+                    onEvent(.batteryRead(type, level: battery.percent))
                     // Simple stick mode held the full mode just for this read.
                     apply(device.machine.batteryRead(now: now), to: device)
                 }

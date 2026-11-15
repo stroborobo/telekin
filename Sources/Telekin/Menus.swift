@@ -27,7 +27,7 @@ struct InputMenuItems: View {
     let record: (() -> Void)?
     let choose: (Input) -> Void
 
-    private var inputs: [Input] { JoyConLayout.forDeviceType(known.deviceType)?.inputs ?? [] }
+    private var inputs: [Input] { TelekinCore.inputs(of: known.deviceType) }
     private func offered(_ input: Input) -> Bool { !excluded.contains(input) || input == current }
 
     var body: some View {

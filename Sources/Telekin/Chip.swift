@@ -13,7 +13,7 @@ struct Chip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if let name = symbol ?? Self.symbol(for: text) { Image(systemName: name).font(.caption) }
+            if let name = symbol ?? Self.symbol(for: text) ?? DeviceLabels.shared.symbol(forDisplayName: text) { Image(systemName: name).font(.caption) }
             if !text.isEmpty { Text(text) }
         }
         .font(.callout.weight(.medium))

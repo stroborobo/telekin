@@ -11,62 +11,62 @@ private func read(_ state: AppState, _ level: Int, of type: DeviceType = joyConR
 }
 
 @Test func theFirstReadAfterConnectShowsTheOverlayWhateverTheLevel() {
-    let (state, outputs) = read(connected([]), 8)
-    #expect(state.devices[0].batteryLevel == 8)
-    #expect(outputs == [overlay(8, low: false, delay: 4.5)])
+    let (state, outputs) = read(connected([]), 100)
+    #expect(state.devices[0].batteryLevel == 100)
+    #expect(outputs == [overlay(100, low: false, delay: 4.5)])
 }
 
 @Test func theSameLevelAgainChangesNothing() {
-    let (first, _) = read(connected([]), 6)
-    let (second, outputs) = read(first, 6)
+    let (first, _) = read(connected([]), 75)
+    let (second, outputs) = read(first, 75)
     #expect(second == first)
     #expect(outputs == [])
 }
 
 @Test func dropsToTheLowLevelShowTheOverlayAgain() {
-    var (state, _) = read(connected([]), 4)
+    var (state, _) = read(connected([]), 50)
     var outputs: [Output]
-    (state, outputs) = read(state, 2)
-    #expect(outputs == [overlay(2, low: true)])
+    (state, outputs) = read(state, 25)
+    #expect(outputs == [overlay(25, low: true)])
     (state, outputs) = read(state, 0)
     #expect(outputs == [overlay(0, low: true)])
 }
 
 @Test func dropsAboveTheLowLevelAndRisesStaySilentButAreRemembered() {
-    var (state, _) = read(connected([]), 8)
+    var (state, _) = read(connected([]), 100)
     var outputs: [Output]
-    (state, outputs) = read(state, 6)
-    #expect(outputs == [] && state.devices[0].batteryLevel == 6)
-    (state, _) = read(state, 2)
-    (state, outputs) = read(state, 4)
-    #expect(outputs == [] && state.devices[0].batteryLevel == 4)
+    (state, outputs) = read(state, 75)
+    #expect(outputs == [] && state.devices[0].batteryLevel == 75)
+    (state, _) = read(state, 25)
+    (state, outputs) = read(state, 50)
+    #expect(outputs == [] && state.devices[0].batteryLevel == 50)
 }
 
 @Test func aReadForAnUnconnectedOrUnknownTypeChangesNothing() {
     var known = KnownDeviceType(deviceType: joyConR, deadZonePercent: 15)
     known.configured = true
     let unplugged = AppState(devices: [known])
-    #expect(read(unplugged, 4) == (unplugged, []))
+    #expect(read(unplugged, 50) == (unplugged, []))
     let other = DeviceType(name: "Joy-Con (L)")
     let state = connected([])
-    #expect(read(state, 4, of: other) == (state, []))
+    #expect(read(state, 50, of: other) == (state, []))
 }
 
 @Test func reconnectingForgetsTheLevelSoTheNextReadShowsTheOverlay() {
-    var (state, _) = read(connected([]), 4)
+    var (state, _) = read(connected([]), 50)
     (state, _) = reduce(state, .deviceDisconnected(joyConR), now: t0)
     (state, _) = reduce(state, .deviceConnected(joyConR), now: t0)
     #expect(state.devices[0].batteryLevel == nil)
-    #expect(read(state, 4).1 == [overlay(4, low: false, delay: 4.5)])
+    #expect(read(state, 50).1 == [overlay(50, low: false, delay: 4.5)])
 }
 
-@Test func lowMeansTheLowLevelOrBelowAndNothingIsStored() {
+@Test func lowMeansTheLowPercentOrBelowAndNothingIsStored() {
     var known = KnownDeviceType(deviceType: joyConR, deadZonePercent: 15)
     known.configured = true
     #expect(!known.batteryLow())
-    known.batteryLevel = 4
+    known.batteryLevel = 50
     #expect(!known.batteryLow())
-    known.batteryLevel = 2
+    known.batteryLevel = 25
     #expect(known.batteryLow())
     known.batteryLevel = 0
     #expect(known.batteryLow())
@@ -75,8 +75,29 @@ private func read(_ state: AppState, _ level: Int, of type: DeviceType = joyConR
 
 @Test func aConnectWaitsForTheSystemPillButADropShowsAtOnce() {
     #expect(Config.standard.overlayConnectDelay == 4.5)
-    var (state, outputs) = read(connected([]), 2)
-    #expect(outputs == [overlay(2, low: true, delay: 4.5)], "a low level on connect still waits")
+    var (state, outputs) = read(connected([]), 25)
+    #expect(outputs == [overlay(25, low: true, delay: 4.5)], "a low level on connect still waits")
     (state, outputs) = read(state, 0)
     #expect(outputs == [overlay(0, low: true, delay: 0)])
+}
+
+private let pad = DeviceType(name: "Xbox One", family: .gamepad)
+
+@Test func aGamepadShowsTheOverlayOnceOnCrossingTheLowMarkAndOnceAtZero() {
+    var state = reduce(AppState(), .deviceConnected(pad), now: t0).0
+    var outputs: [Output]
+    (state, outputs) = read(state, 60, of: pad)
+    #expect(outputs == [.showConnectionOverlay(name: pad.name, level: 60, low: false, delay: 4.5)])
+    (state, outputs) = read(state, 26, of: pad)
+    #expect(outputs == [])
+    (state, outputs) = read(state, 25, of: pad)
+    #expect(outputs == [.showConnectionOverlay(name: pad.name, level: 25, low: true, delay: 0)])
+    (state, outputs) = read(state, 24, of: pad)
+    #expect(outputs == [], "not on every percent below")
+    (state, outputs) = read(state, 0, of: pad)
+    #expect(outputs == [.showConnectionOverlay(name: pad.name, level: 0, low: true, delay: 0)])
+}
+
+@Test func aJoyConLevelIsReadAsPercent() {
+    #expect([8, 6, 4, 2, 0].map { BatteryReading(level: $0, charging: false).percent } == [100, 75, 50, 25, 0])
 }

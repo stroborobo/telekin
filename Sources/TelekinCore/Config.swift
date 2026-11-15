@@ -10,8 +10,8 @@ public struct Config: Equatable, Sendable {
     public var recordingTimeout: TimeInterval
     /// How long precise stick mode keeps the full report mode after the last input.
     public var fullModeLinger: TimeInterval
-    /// The battery overlay also shows when the level drops to this or below.
-    public var batteryLowLevel = 2
+    /// The battery overlay also shows once when the level drops to this percentage or below (and at 0).
+    public var batteryLowPercent = 25
     public var overlayDuration: TimeInterval = 4
     /// macOS shows its own pill for about 4 s after a connect; Telekin's waits until it is gone.
     public var overlayConnectDelay: TimeInterval = 4.5

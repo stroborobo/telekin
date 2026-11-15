@@ -52,9 +52,9 @@ enum Snapshots {
                  view: AnyView(Telekin.page(populated, keyRecordingRow: Sample.dictation.id))),
             Case(name: "device-no-permission", size: page, view: AnyView(Telekin.page(populated, granted: false))),
             Case(name: "device-empty", size: page, view: AnyView(Telekin.page(Sample.device([])))),
-            overlayCase("overlay-connected-8", Sample.r.name, 8, low: false),
-            overlayCase("overlay-connected-4", Sample.r.name, 4, low: false),
-            overlayCase("overlay-low-2", Sample.l.name, 2, low: true),
+            overlayCase("overlay-connected-100", Sample.r.name, 100, low: false),
+            overlayCase("overlay-connected-50", Sample.r.name, 50, low: false),
+            overlayCase("overlay-low-25", Sample.l.name, 25, low: true),
             overlayCase("overlay-low-0", Sample.l.name, 0, low: true),
             Case(name: "sheet-partial", size: sheetSize, view: AnyView(sheet([.button("ZR"), .button("R")], fromAdd: true))),
             Case(name: "sheet-warning", size: sheetSize, view: AnyView(sheet([.button("A")], dropsFreeStick: true))),
@@ -127,7 +127,7 @@ enum OverlayProbe {
     /// status item for 12 s, optionally over a backdrop panel just below the menu bar.
     @MainActor static func demo(_ arguments: [String]) -> Bool {
         guard let flag = arguments.firstIndex(of: "--overlay-demo"), arguments.count > flag + 3 else { return false }
-        let name = arguments[flag + 1], level = Int(arguments[flag + 2]) ?? 8
+        let name = arguments[flag + 1], level = Int(arguments[flag + 2]) ?? 100
         NSApp.appearance = NSAppearance(named: arguments[flag + 3] == "dark" ? .darkAqua : .aqua)
         let menu = StatusMenu(onSettings: {}, onQuit: {})
         let rest = Array(arguments.dropFirst(flag + 4))
@@ -145,7 +145,7 @@ enum OverlayProbe {
                 panel.orderFrontRegardless()
                 backdropPanel = panel
             }
-            overlay.show(OverlayContent(name: name, level: level, low: level <= Config.standard.batteryLowLevel), duration: 10)
+            overlay.show(OverlayContent(name: name, level: level, low: level <= Config.standard.batteryLowPercent), duration: 10)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 13) { NSApp.terminate(nil) }
         return true

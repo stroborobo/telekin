@@ -127,7 +127,7 @@ struct MappingRowView: View {
     }
 
     private var sortedModifiers: [Input] {
-        (JoyConLayout.forDeviceType(known.deviceType)?.inputs ?? []).filter(row.modifiers.contains)
+        TelekinCore.inputs(of: known.deviceType).filter(row.modifiers.contains)
     }
 
     private func setChain(modifiers: Set<Input>, input: Input?) {

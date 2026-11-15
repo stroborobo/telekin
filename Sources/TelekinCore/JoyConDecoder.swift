@@ -14,11 +14,13 @@ public struct JoyConSample: Equatable, Sendable {
 }
 
 /// The battery state a full report carries: level 0, 2, 4, 6 or 8 (empty to
-/// full) and whether it charges.
+/// full) and whether it charges. `percent` is what the rest of Telekin uses.
 public struct BatteryReading: Equatable, Sendable {
     public var level: Int
     public var charging: Bool
     public init(level: Int, charging: Bool) { self.level = level; self.charging = charging }
+    /// 8, 6, 4, 2, 0 read as 100, 75, 50, 25, 0 %.
+    public var percent: Int { level * 100 / 8 }
 }
 
 /// One Joy-Con model: where its buttons and stick sit in the full input report
