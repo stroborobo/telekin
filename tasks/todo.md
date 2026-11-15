@@ -560,3 +560,51 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 
 ### Checkpoint: complete
 - [x] `make test` green, `make app` builds, snapshots viewed, nothing outside the listed files changed
+
+---
+
+## Follow-up: hold full mode while a game runs (snapshot 1.1.2, source `9dea672`)
+
+### Task 44: Game category and analog-to-hat in the core
+**Description:** Pure `isGameCategory(_: String?) -> Bool` (`public.app-category.games` or `public.app-category.*-games`) and `hat(fromStick: StickVector, deadZone:) -> Hat?` (outside dead zone → one of 8 45° sectors; up = away from hand).
+**Acceptance criteria:**
+- [ ] Category: games, role-playing-games, action-games true; nil, utilities, `games-foo`, other prefixes false
+- [ ] Hat: inside dead zone nil; the 8 axes/diagonals give the matching hat; sector borders tested
+**Verification:** `make test`
+**Dependencies:** None
+**Files:** `Sources/TelekinCore/SimpleMode.swift` (or new `Game.swift`), `Tests/TelekinCoreTests/*`
+**Scope:** S
+
+### Task 45: ModeMachine holds full mode while a game runs
+**Description:** `gameChanged(_:now:)`, game flag respected in `tick`, `receivedFull`, `batteryRead`; new `StickSource.analogAsHat` for simple stick mode held in full.
+**Acceptance criteria:**
+- [ ] Precise: never asleep while a game runs; game start while asleep requests full; game end restarts linger then simple
+- [ ] Simple: game start requests full; full reports return `.analogAsHat` and no simple request; battery read does not request simple while a game runs; game end requests simple
+- [ ] No game: all existing tests unchanged and green
+**Verification:** `make test`
+**Dependencies:** 44
+**Files:** `ModeMachine.swift`, `Tests/TelekinCoreTests/ModeMachineTests.swift`
+**Scope:** M
+
+### Task 46: GameWatcher and HID wiring
+**Description:** `GameWatcher` (NSWorkspace running apps + launch/terminate notifications, Info.plist category via core function) reporting changes of "any game running"; `JoyConHID.gameChanged` applies it to all devices; `.analogAsHat` publishes buttons plus `simpleStick(hat:previous:)` from the analog stick (dead zone of the device type); new devices start with the current flag. Log a line per change.
+**Acceptance criteria:**
+- [ ] Launching/quitting an app with a games category flips the flag (probe with a stub app bundle under `probe/`, committed with README line)
+- [ ] Connect while a game runs starts in full mode and stays
+- [ ] Simple stick mode in full: stick gives 8 directions like before
+**Verification:** `make test`; `make app`; probe run; device not available: state in report
+**Dependencies:** 45
+**Files:** `GameWatcher.swift` (new), `JoyConHID.swift`, `AppDelegate.swift`, `probe/*`
+**Scope:** M
+
+### Task 47: README, version and report
+**Description:** README (behaviour, decision list, untested on device: WoW with a real Joy-Con), spec commit `9dea672`, version 1.1.2 if the project keeps one in `Info.plist`; run report in `reports/`.
+**Acceptance criteria:**
+- [ ] README updated; report committed (*Spec proposals*, *Questions*, *Worth checking*)
+**Verification:** `git status` clean
+**Dependencies:** 46
+**Files:** `README.md`, `Info.plist`, `reports/…`
+**Scope:** XS
+
+### Checkpoint: complete
+- [ ] `make test` green, `make app` builds, probe committed, nothing outside the listed files changed

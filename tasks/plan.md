@@ -405,3 +405,50 @@ None so far. (The `menu_bar_icon` is optional in the spec, so not an open point.
 ## Simplifications from planning
 
 None: the spec's parts are cheap relative to what they give. The simple-mode battery read is the only piece that touches the mode machine; it is the smallest way to keep the rule "every connect shows the level".
+
+---
+
+# Follow-up: hold full mode while a game runs (snapshot 1.1.2, source `9dea672`)
+
+Earlier plans above are finished. This covers only the 1.1.2 diff: while any running app declares a games category, every connected Joy-Con is held in full report mode in both stick modes (WoW/SDL re-adds a Joy-Con every few seconds in simple mode).
+
+## Dependency graph
+
+```
+isGameCategory(String?) -> Bool, hat(fromStick:deadZone:)   (core, pure)
+        │
+ModeMachine.gameChanged(_:now:) + game flag in tick/receivedFull/batteryRead   (core)
+        │
+GameWatcher (NSWorkspace launch/terminate + initial scan, Info.plist category)   (shell)
+        │
+JoyConHID.gameChanged(_:), full report in simple stick mode with game → 8-way stick   (shell) → AppDelegate wiring
+```
+
+## Architecture decisions (open points, decided here)
+
+- Core stays pure: `ModeMachine` gets one input, `gameChanged(_ running: Bool, now:) -> [ModeCommand]`, and keeps the flag. Game running means: precise never sleeps (tick suppressed), simple never requests simple on a full report and after the battery read; a game start requests full at once; a game end in precise restarts the linger from that moment (`lastActivity = now`), in simple requests simple.
+- New `StickSource.analogAsHat`: in simple stick mode held in full, the analog stick is mapped to the 8 hat sectors (outside the dead zone, 45° sectors, `up` = away from hand like the existing stick vector) and fed through the existing `simpleStick`, so mappings and fixed speed are identical to real simple mode.
+- Game detection in the shell, `GameWatcher`: `NSWorkspace.shared.runningApplications`, each app's `bundleURL` Info.plist `LSApplicationCategoryType`; match `public.app-category.games` or prefix `public.app-category.` + suffix `-games` (pure function in core, tested). Updated by `didLaunchApplication`/`didTerminateApplication` notifications; the set of running games is recomputed from the list (no counter drift). No private API, no new permission.
+- Telekin itself is not a game (its category is a utility); nothing special needed.
+- Verified inside the real app, not only in a probe: the spec asks to check that reading Info.plists works with Telekin's rights. `probe/` script runs the same code path against running apps (e.g. a stub bundle with `LSApplicationCategoryType`), see Task 3. Real WoW/Joy-Con not available here: reported as untested.
+
+## Task list
+
+See `tasks/todo.md`, Tasks 44-47.
+
+## Risks and mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Info.plist of a running app unreadable under Telekin's rights (sandbox none, but protected bundles) | Med | Unreadable counts as no game; probe with a stub game app launched as another process |
+| Analog→8-way differs from the real hat feel | Low | Same `simpleStick` downstream; sector boundaries decided, tested |
+| Full-mode hold interacts with the battery-pending state in simple mode | Med | Tests for each order of connect, game start, battery read, game end |
+| Device untested (no Joy-Con/WoW) | Med | State in report; logic in pure core with tests |
+
+## Open questions
+
+None blocking. The analog sector boundaries are open in the spec ("8 directions") and decided here.
+
+## Simplifications from planning
+
+None: the feature is small. The only cost driver is the analog→hat mapping; the spec's own guidance already keeps it minimal.
