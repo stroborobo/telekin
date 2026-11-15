@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.1.1
+-- version: 1.1.2
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -326,8 +326,30 @@ rule DeviceDisconnects {
     -- (the first press after a pause is never lost), the stick is ignored
     -- until the full mode is confirmed.
     -- In stick_mode simple, Telekin never switches to the full mode.
+    --
+    -- Exception, in both stick modes: while a game runs, Telekin holds
+    -- every connected Joy-Con in the full report mode and never switches it
+    -- to the simple mode, used or not. A game reading the Joy-Con itself
+    -- drops and re-adds it every few seconds while it is in the simple mode
+    -- (World of Warcraft, measured 2026-11-15). A game runs while any
+    -- running app declares a games category (`LSApplicationCategoryType`
+    -- `public.app-category.games` or one of its subcategories,
+    -- `public.app-category.*-games`), frontmost or not; the same marker
+    -- macOS uses for Game Mode. When the last game quits, the usual rules
+    -- apply again from that moment (in precise: linger, then simple; in
+    -- simple: back to the simple mode).
+    -- In stick_mode simple while held in the full mode, the stick acts as
+    -- it does in the simple mode: 8 directions, read from the analog
+    -- stick; the user sees no difference.
 
     @guidance
+        -- Finding a running game: NSWorkspace's running applications and
+        -- each app's Info.plist; no private API (Game Mode itself is only
+        -- reachable through the private GamePolicy framework) and no new
+        -- permission. A probe outside Telekin found World of Warcraft this
+        -- way (`public.app-category.role-playing-games`) without a prompt,
+        -- but ran with more rights than Telekin has: verify it inside
+        -- Telekin, with Telekin's own rights, before relying on it.
         -- In full report mode (0x30) macOS's idle counter stays at 0; in the
         -- simple mode (0x3F) it rises (measured 2026-10-13). The simple mode
         -- carries all buttons, with a different bit table, and the stick
