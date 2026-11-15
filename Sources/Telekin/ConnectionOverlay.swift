@@ -14,12 +14,13 @@ struct OverlayContent: Equatable {
     var fill: Double { max(Double(level) / 100, 0.001) }
 }
 
-/// The Joy-Con pictures from the designer's SVGs (the only source); any other device gets the controller symbol.
+/// The device pictures from the designer's SVGs (the only source): the two Joy-Cons, and for any other device (a
+/// gamepad) the generic gamepad.
 /// NSImage drops the SVGs' soft blur shadows, which don't show at this size (DD-21).
 private enum DeviceIcon {
     static func image(for name: String) -> NSImage? {
-        let file = name == "Joy-Con (L)" ? "JoyConLeft" : name == "Joy-Con (R)" ? "JoyConRight" : nil
-        guard let file, let url = resource(file) else { return nil }
+        let file = name == "Joy-Con (L)" ? "JoyConLeft" : name == "Joy-Con (R)" ? "JoyConRight" : "Gamepad"
+        guard let url = resource(file) else { return nil }
         return NSImage(contentsOf: url)
     }
 
@@ -27,7 +28,8 @@ private enum DeviceIcon {
         if let url = Bundle.main.url(forResource: file, withExtension: "svg") { return url }
         #if DEBUG
         // Unbundled debug runs (snapshots, probes) read the spec snapshot directly.
-        let spec = URL(fileURLWithPath: "spec/files/Telekin - Joy-Con \(file == "JoyConLeft" ? "left" : "right").svg")
+        let names = ["JoyConLeft": "Joy-Con left", "JoyConRight": "Joy-Con right", "Gamepad": "Gamepad"]
+        let spec = URL(fileURLWithPath: "spec/files/Telekin - \(names[file]!).svg")
         return FileManager.default.fileExists(atPath: spec.path) ? spec : nil
         #else
         return nil
@@ -91,6 +93,7 @@ struct ConnectionOverlayView: View {
         if let image = DeviceIcon.image(for: content.name) {
             Image(nsImage: image).resizable().scaledToFit()
         } else {
+            // Only if the SVG can't be read.
             Image(systemName: "gamecontroller.fill").resizable().scaledToFit().foregroundStyle(.secondary)
         }
     }
