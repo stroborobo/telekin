@@ -286,7 +286,10 @@ menus:
       zl.rectangle.roundedtop must read as easily as the chip text did; the
       symbol is the short form: LT, ZR, ✕). The name
       is the chip's tooltip and accessibility label. Only an input
-      without a symbol shows its name as text on the chip
+      without a fitting symbol shows its name as text on the chip, drawn to
+      look close to a symbol: the short name in a thin rounded outline of
+      the symbol's height and line weight, its letters the size of the
+      letters inside the symbols (as SL beside ZL)
     menu: symbol and name side by side
     gamepad: >
       Symbol and name from GameController (sfSymbolsName, localizedName),
@@ -302,7 +305,8 @@ menus:
       R r.rectangle.roundedbottom, L l.rectangle.roundedbottom,
       A/B/X/Y a.circle, b.circle, x.circle, y.circle, + plus.circle,
       − minus.circle, Home house.circle, Capture camera.circle,
-      SL button.angledtop.vertical.left, SR button.angledtop.vertical.right,
+      SL and SR no symbol (text chip "SL", "SR": the angled-button symbols
+      didn't read as SL/SR, Bo 2026-11-15),
       the four arrow buttons (Up, Down, Left, Right) dpad.up.fill,
       dpad.down.fill, dpad.left.fill, dpad.right.fill,
       free stick l.joystick / r.joystick, Stick Press
