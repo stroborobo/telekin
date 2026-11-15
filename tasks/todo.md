@@ -608,3 +608,32 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 
 ### Checkpoint: complete
 - [x] `make test` green, `make app` builds, probe committed, nothing outside the listed files changed
+
+---
+
+## Round: gamepads through GameController (snapshot 1.2.0, source `dbe3c3a`)
+
+### Task 48: Family, stick id, input list, labels in the core
+**Acceptance:** old settings files load unchanged and re-save identically for Joy-Cons; a gamepad type round-trips with family; `inputs(of:)` gives the gamepad list in display order; duplicates compare `stickID`; `SetStickMode` ignored for gamepads; labels registry feeds `displayName`. **Verification:** `make test`. **Scope:** M
+
+### Task 49: Battery in percent
+**Acceptance:** `batteryLowPercent = 25`; rule per spec (cross 25 once, 0 once); Joy-Con levels converted ×12.5 at the HID edge; ring fill `level/100`; previews/snapshots updated. **Verification:** `make test`, `make app`. **Scope:** M
+
+### Task 50: Gamepad stick in the core
+**Acceptance:** pure per-stick dead zone + direction with hysteresis, vector scaling as Joy-Con precise. **Verification:** `make test`. **Scope:** S
+
+### Task 51: GamepadInput (GameController)
+**Acceptance:** connect/disconnect events, buttons, triggers, both sticks, background events on, Joy-Cons skipped, labels registered. **Verification:** `make app`; untested on device. **Scope:** M
+
+### Task 52: Battery for gamepads
+**Acceptance:** GameController battery by poll; CoreBluetooth fallback created lazily; Info.plist usage string. **Verification:** `make app`; untested on device. **Scope:** M
+
+### Task 53: Wiring and per-stick vectors
+**Acceptance:** AppDelegate routes gamepad events; continuous actions use their stick's vector. **Scope:** S
+
+### Task 54: Settings UI
+**Acceptance:** no stick mode row for gamepads, dead zone enabled; menus from the gamepad input list with two sticks, D-pad among buttons; chips with symbols. **Verification:** `make app`, snapshots. **Scope:** M
+
+### Task 55: README, version 1.2.0, report
+### Checkpoint: complete
+- [ ] `make test` green, `make app` builds, report committed

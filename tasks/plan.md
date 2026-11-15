@@ -452,3 +452,52 @@ None blocking. The analog sector boundaries are open in the spec ("8 directions"
 ## Simplifications from planning
 
 None: the feature is small. The only cost driver is the analog→hat mapping; the spec's own guidance already keeps it minimal.
+
+---
+
+# Round: gamepads through GameController (snapshot 1.2.0, source `dbe3c3a`)
+
+Earlier plans above are finished. This covers the 1.2.0 diff: extended gamepads (Xbox Elite 2 first) as a second device family next to the Joy-Cons; battery in percent; Bluetooth battery fallback.
+
+## Dependency graph
+
+```
+DeviceType.family, Input.stickID, labels registry, gamepad input list, inputs(of:)   (core)
+Battery in percent (Config.batteryLowPercent 25, reducer rule, ring fill /100)   (core + overlay)
+SetStickMode only for joy_con; duplicates per stick   (core)
+GamepadStick (dead zone + direction with hysteresis, per stick)   (core, pure)
+        │
+GamepadInput (GameController: connect, buttons, sticks, battery poll)   (shell)
+BluetoothBattery (CoreBluetooth 0x180F/0x2A19 fallback, lazy permission)   (shell)
+        │
+AppDelegate wiring, per-stick vectors for continuous actions, UI (no stick mode for gamepads, labels/symbols)
+```
+
+## Architecture decisions (open points, decided here)
+
+- `DeviceType` gets `family` (default `.joyCon`; stored only when `gamepad`, so existing files and all Joy-Con call sites stay unchanged). `Input` gets `stickID: String?` (nil for Joy-Cons, stored only when set).
+- Gamepad input names are GameController's element keys ("Button A", "Left Thumbstick Up", "Left Thumbstick"); the free stick uses the stick's own key. The fixed extended-profile list lives in core in display order (bumpers, triggers, face buttons, D-pad, Menu/View/Home, left stick, right stick), one function `inputs(of:)` replaces the three `JoyConLayout.forDeviceType` uses.
+- Labels from the device: a small registry in core (`InputLabels`) filled by the shell at connect from `sfSymbolsName`/`localizedName`; `Input.displayName` and `Chip` consult it; unknown keys fall back to the key. Not shown until the device was connected once in this run (fallback = key).
+- Battery is a percentage everywhere; the Joy-Con's levels 8/6/4/2/0 are converted at the HID edge (×12.5), `BatteryLog` keeps raw levels. Overlay rule: at or below 25 once on crossing, once at 0.
+- GameController battery read by polling on Telekin's 10 s tick plus shortly after connect (open in the spec); a gamepad with unknown battery state falls back to CoreBluetooth, matched to the peripheral by name = `vendorName` (as probed), created lazily so no prompt for Joy-Con-only setups.
+- Per-stick vectors: continuous actions look the stick up by the mapping's input `stickID`.
+
+## Task list
+
+See `tasks/todo.md`, Tasks 48-55.
+
+## Risks and mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| No gamepad here: GameController, background events and Bluetooth permission untested | High | Logic in pure core with tests; shell kept thin; reported as untested; Input Monitoring question into the report |
+| Name matching peripheral to controller | Med | Name = vendorName as probed; no match → no battery, no overlay |
+| Settings-file compatibility | Med | New fields optional and written only when used; test old file loads |
+
+## Open questions
+
+None blocking.
+
+## Simplifications from planning
+
+CoreBluetooth battery needs a delegate state machine and a permission flow for one device; it gives the only battery on the Elite 2, so it stays, but it is the largest untestable part.
