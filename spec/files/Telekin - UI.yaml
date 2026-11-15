@@ -281,8 +281,10 @@ menus:
       among the buttons.
   input_labels:
     chip: >
-      Only the input's SF Symbol, no text, drawn as large as the chip's
-      text would be (the symbol is the short form: LT, ZR, ✕). The name
+      Only the input's SF Symbol, no text, filling the chip's height
+      (about 18 pt in the 22 pt chip; the letters inside a symbol such as
+      zl.rectangle.roundedtop must read as easily as the chip text did; the
+      symbol is the short form: LT, ZR, ✕). The name
       is the chip's tooltip and accessibility label. Only an input
       without a symbol shows its name as text on the chip
     menu: symbol and name side by side
@@ -301,6 +303,8 @@ menus:
       A/B/X/Y a.circle, b.circle, x.circle, y.circle, + plus.circle,
       − minus.circle, Home house.circle, Capture camera.circle,
       SL button.angledtop.vertical.left, SR button.angledtop.vertical.right,
+      the four arrow buttons (Up, Down, Left, Right) dpad.up.fill,
+      dpad.down.fill, dpad.left.fill, dpad.right.fill,
       free stick l.joystick / r.joystick, Stick Press
       l.joystick.press.down / r.joystick.press.down, directions
       l.joystick.tilt.up/down/left/right (r.* on the right), in Telekin's
