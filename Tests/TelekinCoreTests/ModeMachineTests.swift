@@ -145,3 +145,66 @@ private func machine(_ mode: StickMode = .precise) -> ModeMachine {
     #expect(m.receivedFull(now: t0 + 2).commands == [])
     #expect(m.receivedFull(now: t0 + 3.5).commands == [.requestSimple])
 }
+
+// MARK: - A game runs
+
+@Test func aGameStartingWhileAPreciseJoyConSleepsAsksForFullMode() {
+    var m = machine()
+    _ = m.tick(now: t0 + linger, holdingInput: false)
+    #expect(m.gameChanged(true, now: t0 + linger + 1) == [.requestFull])
+    #expect(m.receivedFull(now: t0 + linger + 2).source == .analog)
+}
+
+@Test func aPreciseJoyConNeverSleepsWhileAGameRuns() {
+    var m = machine()
+    _ = m.gameChanged(true, now: t0)
+    #expect(m.tick(now: t0 + linger * 10, holdingInput: false) == [])
+}
+
+@Test func whenTheLastGameQuitsThePreciseLingerStartsFromThen() {
+    var m = machine()
+    _ = m.gameChanged(true, now: t0)
+    let end = t0 + linger * 10
+    #expect(m.gameChanged(false, now: end) == [])
+    #expect(m.tick(now: end + linger - 1, holdingInput: false) == [])
+    #expect(m.tick(now: end + linger, holdingInput: false) == [.requestSimple])
+}
+
+@Test func aSimpleJoyConHoldsFullModeWhileAGameRunsAndReadsTheStickAsAHat() {
+    var m = machine(.simple)
+    _ = m.batteryRead(now: t0)
+    #expect(m.gameChanged(true, now: t0 + 5) == [.requestFull])
+    let (source, commands) = m.receivedFull(now: t0 + 6)
+    #expect(source == .analogAsHat)
+    #expect(commands == [])
+    #expect(m.tick(now: t0 + 100, holdingInput: false) == [])
+}
+
+@Test func aSimpleJoyConGoesBackToSimpleWhenTheLastGameQuits() {
+    var m = machine(.simple)
+    _ = m.batteryRead(now: t0)
+    _ = m.gameChanged(true, now: t0 + 5)
+    #expect(m.gameChanged(false, now: t0 + 50) == [.requestSimple])
+    #expect(m.receivedFull(now: t0 + 52).commands == [.requestSimple])
+}
+
+@Test func theBatteryReadDuringAGameDoesNotSendSimpleMode() {
+    var m = machine(.simple)
+    _ = m.gameChanged(true, now: t0 + 1)
+    #expect(m.batteryRead(now: t0 + 2) == [])
+    #expect(m.receivedFull(now: t0 + 3).commands == [])
+}
+
+@Test func aPendingBatteryReadIsNotLostWhenTheGameQuitsFirst() {
+    var m = machine(.simple)
+    _ = m.gameChanged(true, now: t0 + 1)
+    #expect(m.gameChanged(false, now: t0 + 2) == [])
+    #expect(m.batteryRead(now: t0 + 3) == [.requestSimple])
+}
+
+@Test func theSameGameStateTwiceDoesNothing() {
+    var m = machine()
+    #expect(m.gameChanged(false, now: t0) == [])
+    _ = m.gameChanged(true, now: t0)
+    #expect(m.gameChanged(true, now: t0 + 1) == [])
+}

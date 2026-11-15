@@ -11,6 +11,9 @@ public enum StickSource: Equatable, Sendable {
     case hat
     /// Not used yet: the full mode is not confirmed after a wake-up.
     case ignored
+    /// Simple stick mode, held in the full mode while a game runs: the analog
+    /// stick, reduced to the 8 directions of the hat.
+    case analogAsHat
 }
 
 /// The report mode of one Joy-Con. In precise stick mode it holds the full
@@ -18,7 +21,10 @@ public enum StickSource: Equatable, Sendable {
 /// after the last input, then goes to simple mode so macOS can count it as
 /// idle; the next report in simple mode wakes it (its buttons count at once, the
 /// stick only once a full report confirms the mode). In simple stick mode it
-/// never goes to full mode.
+/// never goes to full mode, except for the connect battery read.
+/// While a game runs, both stick modes hold the full mode (a game reading the
+/// Joy-Con itself re-adds it every few seconds in the simple mode); afterwards
+/// the usual rules apply again from that moment.
 public struct ModeMachine: Equatable, Sendable {
     public private(set) var stickMode: StickMode
     private var lastActivity: Date
@@ -30,6 +36,7 @@ public struct ModeMachine: Equatable, Sendable {
     /// Simple stick mode: full mode is held after connect until one battery read.
     private var batteryPending: Bool
     private var fullReports = 0
+    private var gameRunning = false
     private let linger: TimeInterval
     private static let retry: TimeInterval = 1
 
@@ -52,6 +59,7 @@ public struct ModeMachine: Equatable, Sendable {
             asleep = false
             return (.analog, [])
         case .simple:
+            if gameRunning { return (.analogAsHat, []) }
             return (.ignored, batteryPending ? [] : request(.requestSimple, now: now))
         }
     }
@@ -67,6 +75,7 @@ public struct ModeMachine: Equatable, Sendable {
     public mutating func batteryRead(now: Date) -> [ModeCommand] {
         guard batteryPending else { return [] }
         batteryPending = false
+        if gameRunning { return [] }
         // Counts as the request, so a full report in the same handler doesn't send a second one.
         lastRequest = now
         return [.requestSimple]
@@ -88,11 +97,32 @@ public struct ModeMachine: Equatable, Sendable {
     /// Called every few seconds.
     public mutating func tick(now: Date, holdingInput: Bool) -> [ModeCommand] {
         if batteryPending { return request(.requestFull, now: now) }
-        guard stickMode == .precise, !asleep, !awaitingFull, !holdingInput,
+        guard stickMode == .precise, !gameRunning, !asleep, !awaitingFull, !holdingInput,
               now.timeIntervalSince(lastActivity) >= linger else { return [] }
         asleep = true
         lastRequest = now
         return [.requestSimple]
+    }
+
+    /// A game started or the last one quit.
+    public mutating func gameChanged(_ running: Bool, now: Date) -> [ModeCommand] {
+        guard running != gameRunning else { return [] }
+        gameRunning = running
+        if running {
+            // Held in the full mode from now on; the stick of a precise Joy-Con
+            // that was asleep is ignored until a full report confirms it.
+            awaitingFull = stickMode == .precise && (asleep || awaitingFull)
+            asleep = false
+            return request(.requestFull, now: now, force: true)
+        }
+        // The linger starts now, not at the last input.
+        lastActivity = now
+        switch stickMode {
+        case .precise: return []
+        case .simple:
+            // A pending battery read still goes first; its read sends the way back.
+            return batteryPending ? [] : request(.requestSimple, now: now, force: true)
+        }
     }
 
     public mutating func stickModeChanged(to mode: StickMode, now: Date) -> [ModeCommand] {
