@@ -30,7 +30,7 @@ final class GameWatcher {
     }
 
     static func anyGameRunning() -> Bool {
-        NSWorkspace.shared.runningApplications.contains { isGameCategory(category(of: $0)) }
+        NSWorkspace.shared.runningApplications.contains { !$0.isTerminated && isGameCategory(category(of: $0)) }
     }
 
     /// Unreadable counts as no category.

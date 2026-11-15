@@ -37,6 +37,8 @@ public struct ModeMachine: Equatable, Sendable {
     private var batteryPending: Bool
     private var fullReports = 0
     private var gameRunning = false
+    /// Simple stick mode during a game: a full report arrived since the last request.
+    private var heldFull = false
     private let linger: TimeInterval
     private static let retry: TimeInterval = 1
 
@@ -59,7 +61,10 @@ public struct ModeMachine: Equatable, Sendable {
             asleep = false
             return (.analog, [])
         case .simple:
-            if gameRunning { return (.analogAsHat, []) }
+            if gameRunning {
+                heldFull = true
+                return (.analogAsHat, [])
+            }
             return (.ignored, batteryPending ? [] : request(.requestSimple, now: now))
         }
     }
@@ -84,7 +89,9 @@ public struct ModeMachine: Equatable, Sendable {
     public mutating func receivedSimple(now: Date) -> (source: StickSource, commands: [ModeCommand]) {
         switch stickMode {
         case .simple:
-            return (.hat, [])
+            // The hold is lost: ask for the full mode again, the hat still works meanwhile.
+            if gameRunning { heldFull = false }
+            return (.hat, gameRunning ? request(.requestFull, now: now) : [])
         case .precise:
             let first = !awaitingFull
             awaitingFull = true
@@ -100,6 +107,7 @@ public struct ModeMachine: Equatable, Sendable {
         // A request for the full mode can get lost, and a Joy-Con in simple mode
         // sends no report until something is pressed: repeat without waiting for one.
         if stickMode == .precise, awaitingFull { return request(.requestFull, now: now) }
+        if stickMode == .simple, gameRunning, !heldFull { return request(.requestFull, now: now) }
         guard stickMode == .precise, !gameRunning, !asleep, !awaitingFull, !holdingInput,
               now.timeIntervalSince(lastActivity) >= linger else { return [] }
         asleep = true
@@ -116,6 +124,7 @@ public struct ModeMachine: Equatable, Sendable {
             // that was asleep is ignored until a full report confirms it.
             awaitingFull = stickMode == .precise && (asleep || awaitingFull)
             asleep = false
+            heldFull = false
             return request(.requestFull, now: now, force: true)
         }
         // The linger starts now, not at the last input.
@@ -138,6 +147,11 @@ public struct ModeMachine: Equatable, Sendable {
         switch mode {
         case .simple:
             awaitingFull = false
+            // A game holds the full mode in both stick modes.
+            if gameRunning {
+                heldFull = false
+                return [.requestFull]
+            }
             return [.requestSimple]
         case .precise:
             awaitingFull = true

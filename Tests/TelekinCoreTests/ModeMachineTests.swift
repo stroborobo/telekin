@@ -228,3 +228,52 @@ private func machine(_ mode: StickMode = .precise) -> ModeMachine {
     _ = m.receivedFull(now: t0 + 5.2)
     #expect(m.tick(now: t0 + 9, holdingInput: false) == [])
 }
+
+// MARK: - Review findings on the game hold
+
+@Test func switchingToSimpleDuringAGameKeepsTheFullMode() {
+    var m = machine()
+    _ = m.gameChanged(true, now: t0)
+    _ = m.receivedFull(now: t0 + 1)
+    #expect(m.stickModeChanged(to: .simple, now: t0 + 5) == [.requestFull])
+    #expect(m.receivedFull(now: t0 + 6).source == .analogAsHat)
+    #expect(m.receivedFull(now: t0 + 7).commands == [])
+}
+
+@Test func aSimpleReportDuringAGameInSimpleStickModeAsksForFullModeAgain() {
+    var m = machine(.simple)
+    _ = m.batteryRead(now: t0)
+    _ = m.gameChanged(true, now: t0 + 1)
+    _ = m.receivedFull(now: t0 + 1.1)
+    let (source, commands) = m.receivedSimple(now: t0 + 5)
+    #expect(source == .hat)
+    #expect(commands == [.requestFull])
+    #expect(m.receivedSimple(now: t0 + 5.5).commands == [])
+}
+
+@Test func aLostFullRequestDuringAGameInSimpleStickModeIsRepeatedByTheTick() {
+    var m = machine(.simple)
+    _ = m.batteryRead(now: t0)
+    _ = m.gameChanged(true, now: t0 + 1)
+    #expect(m.tick(now: t0 + 1.5, holdingInput: false) == [])
+    #expect(m.tick(now: t0 + 3, holdingInput: false) == [.requestFull])
+    _ = m.receivedFull(now: t0 + 3.1)
+    #expect(m.tick(now: t0 + 20, holdingInput: false) == [])
+}
+
+@Test func aGameStartingWhileAPreciseJoyConAwaitsFullKeepsAwaiting() {
+    var m = machine()
+    _ = m.receivedSimple(now: t0 + 1)
+    _ = m.gameChanged(true, now: t0 + 2)
+    #expect(m.receivedSimple(now: t0 + 2.1).source == .ignored)
+    #expect(m.receivedFull(now: t0 + 2.2).source == .analog)
+}
+
+@Test func aGameQuittingWhilePreciseAwaitsFullStillConfirmsAndThenLingers() {
+    var m = machine()
+    _ = m.gameChanged(true, now: t0)
+    _ = m.receivedSimple(now: t0 + 1)
+    #expect(m.gameChanged(false, now: t0 + 2) == [])
+    #expect(m.receivedFull(now: t0 + 2.2).source == .analog)
+    #expect(m.tick(now: t0 + 2 + linger, holdingInput: false) == [.requestSimple])
+}
