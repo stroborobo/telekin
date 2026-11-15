@@ -94,7 +94,11 @@ extension KeyStroke {
     public func events(down: Bool) -> [KeyEvent] {
         let order: [(KeyModifier, Int)] = [(.function, 63), (.control, 59), (.option, 58), (.shift, 56), (.command, 55)]
         let held = order.filter { modifiers.contains($0.0) }
-        let keyEvent = KeyEvent(keyCode: keyCode, down: down, isModifier: false, flags: modifiers)
+        // Like a keyboard, an arrow, navigation or function key carries fn by itself;
+        // system shortcuts on these keys match only with it. No fn key event goes out.
+        let impliesFn = KeyCatalogue.named(keyCode: keyCode).map { KeyCombo.impliesFn($0.name) } ?? false
+        let keyEvent = KeyEvent(keyCode: keyCode, down: down, isModifier: false,
+                                flags: impliesFn ? modifiers.union([.function]) : modifiers)
         func modifierEvent(_ index: Int) -> KeyEvent {
             // Pressing: the flags include this modifier; releasing: they no longer do.
             let upTo = down ? index + 1 : index

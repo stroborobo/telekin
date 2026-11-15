@@ -66,9 +66,37 @@ private let german = layout([.base: [16: "z", 6: "y"], .shift: [26: "/"], .optio
 }
 
 @Test func aStrokeWithoutModifiersIsJustTheKey() {
-    let stroke = KeyStroke(keyCode: 111, modifiers: [])
-    #expect(stroke.events(down: true) == [KeyEvent(keyCode: 111, down: true, isModifier: false, flags: [])])
-    #expect(stroke.events(down: false) == [KeyEvent(keyCode: 111, down: false, isModifier: false, flags: [])])
+    let stroke = KeyStroke(keyCode: 0, modifiers: [])  // A
+    #expect(stroke.events(down: true) == [KeyEvent(keyCode: 0, down: true, isModifier: false, flags: [])])
+    #expect(stroke.events(down: false) == [KeyEvent(keyCode: 0, down: false, isModifier: false, flags: [])])
+}
+
+// MARK: fn flag of arrow, navigation and function keys
+
+@Test func theKeyEventOfAFunctionKeyCarriesFnWithoutAnFnKeyEvent() {
+    let stroke = KeyStroke(keyCode: 111, modifiers: [])  // F12
+    #expect(stroke.events(down: true) == [KeyEvent(keyCode: 111, down: true, isModifier: false, flags: [.function])])
+    #expect(stroke.events(down: false) == [KeyEvent(keyCode: 111, down: false, isModifier: false, flags: [.function])])
+}
+
+@Test func arrowAndNavigationKeysCarryFnToo() {
+    for code in [126, 125, 123, 124, 115, 119, 116, 121, 117] {  // arrows, Home, End, Page Up/Down, Forward Delete
+        #expect(KeyStroke(keyCode: code, modifiers: []).events(down: true).last?.flags == [.function])
+    }
+}
+
+@Test func fnOnTheKeyEventDoesNotChangeTheModifierEvents() {
+    let events = KeyStroke(keyCode: 126, modifiers: [.command]).events(down: true)
+    #expect(events == [
+        KeyEvent(keyCode: 55, down: true, isModifier: true, flags: [.command]),
+        KeyEvent(keyCode: 126, down: true, isModifier: false, flags: [.command, .function]),
+    ])
+}
+
+@Test func keysWithoutFnImplicationStayWithoutIt() {
+    for code in [53, 36, 48, 49, 51] {  // Esc, Return, Tab, Space, Delete
+        #expect(KeyStroke(keyCode: code, modifiers: []).events(down: true).last?.flags == [])
+    }
 }
 
 @Test func theModifierKeyCodes() {

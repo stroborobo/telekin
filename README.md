@@ -4,12 +4,12 @@ A macOS menu bar app that turns input from Joy-Cons into actions on the Mac: key
 First use: F12 for dictation in Claude Code from a button, so work doesn't need keyboard or mouse.
 You set up every mapping yourself in Settings.
 
-Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `087a1ed`; later spec 1.1.0, source commit `c61378d`; spec 1.1.1, source commit `32ea3e5`; spec 1.1.2, source commit `9dea672`; spec 1.2.0, source commit `dbe3c3a`).
+Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `087a1ed`; later spec 1.1.0, source commit `c61378d`; spec 1.1.1, source commit `32ea3e5`; spec 1.1.2, source commit `9dea672`; spec 1.2.0, source commit `dbe3c3a`; spec 1.2.1, source commit `59bd1c0`).
 Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
 
-Version 1.2.0 (the build number is the commit count), 248 unit tests green. The gamepad support (1.2.0) has never run: no gamepad was at hand. Not published yet.
+Version 1.2.1 (the build number is the commit count), 252 unit tests green. The gamepad support (1.2.0) has never run: no gamepad was at hand. Not published yet.
 
 **Works, tested by Bo on the real Joy-Cons:**
 - Right Joy-Con (2026-10-11): key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, input recording, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.
@@ -81,6 +81,7 @@ Signing needs Bo's Apple Development certificate (Personal Team in Xcode) and Ap
 
 - Game hold (spec 1.1.2, `GameWatcher.swift`, `ModeMachine.gameChanged`): while any running app has `LSApplicationCategoryType` `public.app-category.games` or `*-games` (read from `NSWorkspace.runningApplications` and each bundle's Info.plist, refreshed on launch/terminate notifications; no private API, no permission; `probe/game-category.sh` showed it works from a separate process), every connected Joy-Con is held in full mode in both stick modes. Precise: no sleep while a game runs, the linger restarts when the last game quits. Simple: full mode held, the analog stick is reduced to 8 sectors of 45° (decided, open in the spec) and fed through the usual `simpleStick`, so the fixed speed and the diagonal rule are unchanged; a pending connect battery read still happens before the way back. Not tried with World of Warcraft or a real Joy-Con.
 
+- fn flag (spec 1.2.1): the key event of an arrow, navigation or function key carries the fn flag by itself (`KeyStroke.events`, same set as `impliesFn`), also when the combo has no fn and without an fn key event, because system shortcuts on these keys (F12 as the Dictation shortcut) match only then. Not run against Dictation here: the spec's probe of 2026-11-15 is the evidence.
 - Gamepads (spec 1.2.0): `GamepadInput.swift` reads extended gamepads through GameController (`shouldMonitorBackgroundEvents` on, Joy-Cons skipped, never seized). Inputs are stored by GameController's element keys ("Button A", "Left Thumbstick Up"); `DeviceType.family` and `Input.stickID` are written to the settings file only for gamepads, so older files load unchanged. The names and SF Symbols come from the device (`DeviceLabels`, filled on connect; a key nobody described shows as itself, so a configured but unplugged gamepad shows keys until it connects). Sticks use `GamepadStick`, the Joy-Con's precise rules per stick with the device type's one dead zone; continuous actions read the stick of their mapping's input. The stick mode row is hidden for gamepads. Battery is percent everywhere (Joy-Con levels ×12.5): GameController's battery is polled on the 10 s tick; one with unknown state (the Elite 2) falls back to `BluetoothBattery` (Battery Service 0x180F/0x2A19 through CoreBluetooth, peripheral matched to the gamepad by name = `vendorName`, created 3 s after a connect only when needed, so Joy-Con-only setups never see the Bluetooth prompt). The Elite 2's paddles are not offered. Chips show only the input's SF Symbol (Joy-Con: fixed table in `Gamepad.swift`, `l.*`/`r.*` by side; gamepad: from the device), the name as tooltip and accessibility label; an input without a symbol shows its name; menus show symbol and name. **Untested on a device:** GameController events in the background, whether Input Monitoring is needed, the Bluetooth prompt and read, label and symbol names.
 
 ## Sources
