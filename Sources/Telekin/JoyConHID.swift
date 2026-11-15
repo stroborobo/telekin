@@ -63,6 +63,8 @@ final class JoyConHID {
         self.onEvent = onEvent
     }
 
+    private var gameRunning = false
+
     func start() {
         let context = Unmanaged.passUnretained(self).toOpaque()
         IOHIDManagerSetDeviceMatching(manager, [kIOHIDVendorIDKey: 0x057E] as CFDictionary)
@@ -86,6 +88,14 @@ final class JoyConHID {
         for device in devices.values {
             apply(device.machine.tick(now: now, holdingInput: !device.pressed.isEmpty), to: device)
         }
+    }
+
+    /// A game started or the last one quit (see GameWatcher).
+    func gameChanged(_ running: Bool) {
+        gameRunning = running
+        log("game \(running ? "running: holding full mode" : "quit: usual report modes")")
+        let now = Date()
+        for device in devices.values { apply(device.machine.gameChanged(running, now: now), to: device) }
     }
 
     /// The stick mode of a device type changed in Settings: switch its
@@ -130,6 +140,7 @@ final class JoyConHID {
         guard devices[handle] == nil, let layout = JoyConLayout.forProductID(productID) else { return }
         let device = Device(handle: handle, layout: layout, stickMode: stickMode(layout.deviceType))
         devices[handle] = device
+        if gameRunning { apply(device.machine.gameChanged(true, now: Date()), to: device) }
         let context = Unmanaged.passUnretained(self).toOpaque()
         IOHIDDeviceRegisterInputReportCallback(handle, device.buffer, 64, { context, _, sender, _, _, report, length in
             guard let sender else { return }
@@ -191,6 +202,10 @@ final class JoyConHID {
             apply(commands, to: device)
             if source == .analog {
                 publish(sample.pressed, sample.stick, device)
+            } else if source == .analogAsHat {
+                // Held in full mode for a game: the stick acts as in the simple mode.
+                let stick = simpleStick(hat: hat(fromStick: sample.stick), previous: device.pressed)
+                publish(sample.pressed.filter { $0.stick == .none }.union(stick.pressed), stick.vector, device)
             } else {
                 // Full reports while the stick mode is simple: buttons only.
                 publish(sample.pressed.filter { $0.stick == .none }, .zero, device)

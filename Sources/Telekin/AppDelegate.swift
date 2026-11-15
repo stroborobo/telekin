@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: NSWindow?
     private var hid: JoyConHID?
     private lazy var overlay = ConnectionOverlay(anchor: { [weak self] in self?.menu?.itemFrame })
+    private var gameWatcher: GameWatcher?
     private var stickModeWatch: AnyCancellable?
     /// Latest stick position per device type, for continuous actions.
     private var sticks: [DeviceType: StickVector] = [:]
@@ -48,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.handle(event)
         }
         hid?.start()
+        gameWatcher = GameWatcher { [weak self] running in self?.hid?.gameChanged(running) }
+        gameWatcher?.start()
         // A stick mode changed in Settings switches the connected Joy-Con's report mode at once.
         stickModeWatch = store.$state
             .map { Dictionary(uniqueKeysWithValues: $0.devices.map { ($0.deviceType, $0.stickMode) }) }
