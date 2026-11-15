@@ -12,7 +12,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var gameWatcher: GameWatcher?
     private var stickModeWatch: AnyCancellable?
     /// Latest stick position per device type, for continuous actions.
-    private var sticks: [DeviceType: StickVector] = [:]
+    /// By device type and stick key; a Joy-Con's one stick has the key "".
+    private var sticks: [DeviceType: [String: StickVector]] = [:]
+    private var gamepads: GamepadInput?
     // Lazy so the debug probe modes (snapshots, overlay probes) never open Bo's real settings file.
     private lazy var store = Store(file: SettingsFile(url: FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -31,7 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let output = ActionOutput(stick: { [weak self] id in
             guard let self, let owner = store.state.devices.first(where: { $0.mappings.contains { $0.id == id } })
             else { return .zero }
-            return sticks[owner.deviceType] ?? .zero
+            let key = owner.mappings.first { $0.id == id }?.input?.stickID ?? ""
+            return sticks[owner.deviceType]?[key] ?? .zero
         })
         store.perform = { [weak self] action in
             log("output: \(action)")
@@ -49,6 +52,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.handle(event)
         }
         hid?.start()
+        gamepads = GamepadInput(deadZone: { [store] type in
+            let deadZone = store.known(type)?.deadZonePercent ?? Config.standard.defaultDeadZonePercent
+            return store.state.recording?.deviceType == type ? Config.standard.recordingDeadZone(deadZone) : deadZone
+        }) { [weak self] event in self?.handle(event) }
+        gamepads?.start()
         gameWatcher = GameWatcher { [weak self] running in self?.hid?.gameChanged(running) }
         gameWatcher?.start()
         // A stick mode changed in Settings switches the connected Joy-Con's report mode at once.
@@ -89,7 +97,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case let .disconnected(type): store.send(.deviceDisconnected(type))
         case let .pressed(type, input): store.send(.inputPressed(type, input))
         case let .released(type, input): store.send(.inputReleased(type, input))
-        case let .stick(type, vector): sticks[type] = vector
+        case let .stick(type, vector): sticks[type, default: [:]][""] = vector
+        case let .stickOf(type, id, vector): sticks[type, default: [:]][id] = vector
         case let .batteryRead(type, level): store.send(.batteryRead(type, level: level))
         }
     }

@@ -11,14 +11,18 @@ struct ControllerSettings: View {
     let setDeadZone: (Int) -> Void
 
     private let config = Config.standard
-    private var precise: Bool { known.stickMode == .precise }
+    private var isJoyCon: Bool { known.deviceType.family == .joyCon }
+    /// A gamepad's sticks always act as in precise mode.
+    private var precise: Bool { !isJoyCon || known.stickMode == .precise }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Stick").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 6)
             VStack(alignment: .leading, spacing: 14) {
-                modeRow
-                Divider()
+                if isJoyCon {
+                    modeRow
+                    Divider()
+                }
                 deadZoneRow
             }
             .padding(.horizontal, 14)

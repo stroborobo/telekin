@@ -19,6 +19,8 @@ final class JoyConHID {
         case pressed(DeviceType, Input)
         case released(DeviceType, Input)
         case stick(DeviceType, StickVector)
+        /// A gamepad stick, by its key ("Left Thumbstick").
+        case stickOf(DeviceType, String, StickVector)
         case batteryRead(DeviceType, level: Int)
     }
 

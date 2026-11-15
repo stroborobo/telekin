@@ -35,6 +35,43 @@ struct InputMenuItems: View {
             Button("Record on Controller…", action: record)
             Divider()
         }
+        if known.deviceType.family == .gamepad {
+            gamepadBody
+        } else {
+            joyConBody
+        }
+    }
+
+    /// Buttons (the D-pad among them), then one section per stick.
+    @ViewBuilder private var gamepadBody: some View {
+        let stickButtons = Set([GamepadLayout.leftStick, GamepadLayout.rightStick].map(GamepadLayout.stickButton))
+        Section("Buttons") {
+            ForEach(inputs.filter { $0.stick == .none && !stickButtons.contains($0) && offered($0) }, id: \.self) { input in
+                choiceButton(input.displayName, symbol: DeviceLabels.shared.label(for: input).symbol, selected: input == current) { choose(input) }
+            }
+        }
+        ForEach([(GamepadLayout.leftStick, "Left Stick"), (GamepadLayout.rightStick, "Right Stick")], id: \.0) { id, title in
+            Section(title) {
+                Menu("Direction") {
+                    ForEach(StickDirection.allCases, id: \.self) { direction in
+                        let input = GamepadLayout.stickInput(id, direction)
+                        if offered(input) {
+                            choiceButton(input.displayName, symbol: DeviceLabels.shared.label(for: input).symbol,
+                                         selected: input == current) { choose(input) }
+                        }
+                    }
+                }
+                if allowFree, offered(GamepadLayout.freeStick(id)) {
+                    choiceButton("Free", selected: current == GamepadLayout.freeStick(id)) { choose(GamepadLayout.freeStick(id)) }
+                }
+                if offered(GamepadLayout.stickButton(id)) {
+                    choiceButton("Click", selected: current == GamepadLayout.stickButton(id)) { choose(GamepadLayout.stickButton(id)) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var joyConBody: some View {
         Section("Buttons") {
             ForEach(inputs.filter { $0.stick == .none && $0 != stickPress && offered($0) }, id: \.self) { input in
                 choiceButton(input.displayName, selected: input == current) { choose(input) }
