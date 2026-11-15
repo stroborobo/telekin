@@ -208,3 +208,23 @@ private func machine(_ mode: StickMode = .precise) -> ModeMachine {
     _ = m.gameChanged(true, now: t0)
     #expect(m.gameChanged(true, now: t0 + 1) == [])
 }
+
+// MARK: - A lost mode request after a stick mode change
+
+@Test func aLostFullModeRequestAfterSwitchingToPreciseIsRepeatedWithoutInput() {
+    // A Joy-Con in simple mode sends no report until something is pressed, so the
+    // repeat can't wait for a simple report.
+    var m = machine(.simple)
+    _ = m.batteryRead(now: t0)
+    #expect(m.stickModeChanged(to: .precise, now: t0 + 5) == [.requestFull])
+    #expect(m.tick(now: t0 + 5.5, holdingInput: false) == [])
+    #expect(m.tick(now: t0 + 7, holdingInput: false) == [.requestFull])
+}
+
+@Test func theRepeatStopsOnceAFullReportConfirmsTheMode() {
+    var m = machine(.simple)
+    _ = m.batteryRead(now: t0)
+    _ = m.stickModeChanged(to: .precise, now: t0 + 5)
+    _ = m.receivedFull(now: t0 + 5.2)
+    #expect(m.tick(now: t0 + 9, holdingInput: false) == [])
+}

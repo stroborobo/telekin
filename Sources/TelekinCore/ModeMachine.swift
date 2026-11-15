@@ -97,6 +97,9 @@ public struct ModeMachine: Equatable, Sendable {
     /// Called every few seconds.
     public mutating func tick(now: Date, holdingInput: Bool) -> [ModeCommand] {
         if batteryPending { return request(.requestFull, now: now) }
+        // A request for the full mode can get lost, and a Joy-Con in simple mode
+        // sends no report until something is pressed: repeat without waiting for one.
+        if stickMode == .precise, awaitingFull { return request(.requestFull, now: now) }
         guard stickMode == .precise, !gameRunning, !asleep, !awaitingFull, !holdingInput,
               now.timeIntervalSince(lastActivity) >= linger else { return [] }
         asleep = true

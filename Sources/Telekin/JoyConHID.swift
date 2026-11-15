@@ -103,6 +103,11 @@ final class JoyConHID {
     func stickModeChanged(for type: DeviceType) {
         for device in devices.values where device.layout.deviceType == type {
             apply(device.machine.stickModeChanged(to: stickMode(type), now: Date()), to: device)
+            // The request can get lost and the Joy-Con may stay silent: look again soon.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self, weak device] in
+                guard let self, let device, devices[device.handle] === device else { return }
+                apply(device.machine.tick(now: Date(), holdingInput: !device.pressed.isEmpty), to: device)
+            }
         }
     }
 
