@@ -1,19 +1,28 @@
 -- allium: 3
--- version: 1.1.2
+-- version: 1.2.0
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
 --   controllers into actions on the Mac. This build: Nintendo Joy-Cons,
---   right and left, so one can charge while I use the other.
+--   right and left, so one can charge while I use the other; and the
+--   gamepads macOS's GameController framework reads with its extended
+--   profile (Xbox, PlayStation and others), first an Xbox Elite 2.
 -- Includes: device types and their connections, mappings (modifier set,
 --   input, action), input recording, triggering actions, the permission
 --   to send events, the battery level shown in an overlay on connect and
---   when it runs low, a battery log for diagnostics.
+--   when it runs low (where the device reports one), a battery log for
+--   Joy-Cons.
 -- Excludes:
 --   - Individual devices and profiles (later; mappings belong to a type;
 --     Joy-Cons can be told apart by their serial number)
 --   - Per-app mappings (not wanted for now)
---   - Controllers other than Joy-Con (R) and (L); they never appear
+--   - Controllers that are neither Joy-Con (R) or (L) nor an extended
+--     gamepad in GameController (Siri Remote, other micro gamepads);
+--     they never appear
+--   - Inputs GameController doesn't expose, such as the Elite 2's four
+--     paddles (probed 2026-11-15: no event for them)
+--   - Gamepads tested only with the Xbox Elite 2; PlayStation and others
+--     are built to the same rules but untested (no device at hand)
 --   - A setting for the scroll direction (natural scrolling): not
 --     wanted while I am the only user
 --   - How raw controller data and macOS events are produced (translation
@@ -55,18 +64,27 @@ given {
 -- External Entities
 ------------------------------------------------------------
 
--- A kind of controller as macOS reports it, e.g. "Joy-Con (R)".
+-- A kind of controller as macOS reports it, e.g. "Joy-Con (R)", or for
+-- a gamepad its GameController product category, e.g. "Xbox One" or
+-- "DualSense".
 external entity DeviceType {
     name: String
+    family: DeviceFamily
 }
 
 -- One input a device type offers: a button, a stick direction, or the
 -- free stick. Stick directions are triggers, the free stick is continuous.
+-- A gamepad's name is the stable key GameController gives the element
+-- ("Button A", "Left Thumbstick Up"), the same on every brand: on a
+-- PlayStation controller "Button A" is the cross. Mappings are stored by
+-- this key; what the user sees comes from the device (UI.yaml, input
+-- labels).
 external entity Input {
     device_type: DeviceType
     name: String
     kind: Kind
     stick: StickPart
+    stick_id: String?      -- which stick, for stick inputs: a Joy-Con has one, a gamepad two
 }
 
 -- The person using Telekin; there is only one.
@@ -112,9 +130,14 @@ enum Effect {
 
 enum StickPart { none | direction | free }
 
+-- joy_con: Joy-Con (R) or (L), read as raw HID with its own report modes.
+-- gamepad: an extended gamepad read through GameController.
+enum DeviceFamily { joy_con | gamepad }
+
 -- precise: the full report mode with the analog stick (dead zone, speed
 -- by deflection). simple: the Joy-Con's simple mode, all buttons but the
--- stick only as 8 directions, fixed mouse and scroll speed.
+-- stick only as 8 directions, fixed mouse and scroll speed. Joy-Cons only;
+-- a gamepad's sticks always act as in precise.
 enum StickMode { precise | simple }
 
 enum CancelReason { escape | button | timeout | device_disconnected }
@@ -136,8 +159,8 @@ entity KnownDeviceType {
     configured: Boolean
     connected_count: Integer
     dead_zone_percent: Integer
-    stick_mode: StickMode
-    battery_level: Integer?   -- 0, 2, 4, 6 or 8 (empty to full); null until read since the last connect
+    stick_mode: StickMode     -- used only when device_type.family = joy_con
+    battery_level: Integer?   -- percent, 0 to 100; null until read since the last connect, and for good on a device that reports none
 
     mappings: Mapping with owner = this
     held: HeldInput with owner = this
@@ -149,7 +172,7 @@ entity KnownDeviceType {
     modifier_inputs: union_of(active_mappings, m => m.modifiers)
     held_inputs: held -> input
     held_modifiers: held where input in modifier_inputs -> input
-    battery_low: battery_level != null and battery_level <= config.battery_low_level
+    battery_low: battery_level != null and battery_level <= config.battery_low_percent
 
     invariant ConnectedCountNotNegative {
         connected_count >= 0
@@ -177,12 +200,14 @@ entity Mapping {
     -- mapping, so holding it means the modifier (rule InputReleased).
     tap_only: input != null and input in owner.modifier_inputs
     -- Duplicates fire together: same modifier set and the same input, or the
-    -- free stick against any stick direction.
+    -- free stick against any direction of the same stick.
     has_duplicate: owner.mappings.any(m =>
         m != this and m.is_active and m.modifiers = modifiers
         and (m.input = input
-            or (m.input?.stick = free and input?.stick = direction)
-            or (m.input?.stick = direction and input?.stick = free)))
+            or (m.input?.stick = free and input?.stick = direction
+                and m.input?.stick_id = input?.stick_id)
+            or (m.input?.stick = direction and input?.stick = free
+                and m.input?.stick_id = input?.stick_id)))
     status:
         if not is_complete: incomplete
         else if not is_valid: invalid
@@ -244,7 +269,7 @@ config {
     tap_duration: Duration = 0.3.seconds
     recording_timeout: Duration = 10.seconds
     full_mode_linger: Duration = 2.minutes
-    battery_low_level: Integer = 2
+    battery_low_percent: Integer = 25
     overlay_duration: Duration = 4.seconds
     overlay_connect_delay: Duration = 4.5.seconds
 }
@@ -277,7 +302,7 @@ rule DeviceConnects {
     -- After every connect, and with every report mode switch Telekin
     -- triggers, it switches the right Joy-Con's Home LED off (macOS and
     -- other apps switch it on; the left Joy-Con has none).
-    -- Battery diagnostics, next to the battery overlay: Telekin
+    -- Battery diagnostics for Joy-Cons, next to the battery overlay: Telekin
     -- appends one line to ~/Library/Logs/Telekin/battery.log for the first
     -- full report after each connect, whenever a full report's battery
     -- level or charging flag differs from the last line for that device
@@ -293,6 +318,17 @@ rule DeviceConnects {
     @guidance
         -- Translation from macOS device notifications; the reason for a
         -- disconnect (battery, sleep, switched off) does not matter.
+        -- Gamepads: GameController's connect and disconnect notifications,
+        -- with GCController.shouldMonitorBackgroundEvents on, so input
+        -- arrives while another app is in front. Only controllers with an
+        -- extendedGamepad count; a Joy-Con that GameController also lists
+        -- (product category "Nintendo Switch Joy-Con (L)" or "(R)", seen in
+        -- the probe) is skipped there, Telekin reads it as raw HID. Telekin
+        -- never seizes a gamepad: a game gets the same input (probe
+        -- 2026-11-15: World of Warcraft in front got the Elite 2's buttons
+        -- while the probe read them too). The probe ran with more rights
+        -- than Telekin; verify inside Telekin, also whether it needs Input
+        -- Monitoring.
 }
 
 rule DeviceDisconnects {
@@ -316,6 +352,9 @@ rule DeviceDisconnects {
             if not known.configured:
                 not exists known
 
+    -- Report modes, the linger and the game hold below are about Joy-Cons
+    -- only. A gamepad is read through GameController, which has no such
+    -- modes; idle and sleep stay with macOS and the controller.
     -- Telekin never keeps macOS from seeing an unused Joy-Con as idle:
     -- macOS manages idle controllers and their sleep itself. Telekin
     -- doesn't imitate macOS's timing and doesn't disconnect on its own.
@@ -369,16 +408,23 @@ rule BatteryReads {
         known.battery_level = level
         if previous = null:
             ConnectionOverlayShown(known, config.overlay_connect_delay)
-        else if level < previous and level <= config.battery_low_level:
+        else if level < previous and level <= config.battery_low_percent
+                and (previous > config.battery_low_percent or level = 0):
             ConnectionOverlayShown(known, 0.seconds)
 
+    -- level is a percentage. A Joy-Con reports five levels, 8, 6, 4, 2 and
+    -- 0, read as 100, 75, 50, 25 and 0 %.
     -- The overlay comes on every connect, as soon as the level is known,
     -- whatever the level: so a low battery is seen again after a night.
-    -- While connected it comes once more each time the level drops to
-    -- config.battery_low_level or below (2, then 0). Level 0 arrives only
+    -- While connected it comes once more when the level drops to
+    -- config.battery_low_percent or below, and once more at 0. A Joy-Con
+    -- thus shows it at 25 and at 0 %, as before. Level 0 arrives only
     -- seconds before the Joy-Con switches off (measured 2026-11-05), so the
-    -- overlay at 2 is the warning and the one at 0 explains why the Joy-Con
-    -- stops.
+    -- overlay at 25 % is the warning and the one at 0 explains why the
+    -- Joy-Con stops. A gamepad reporting whole percent shows it once on
+    -- crossing 25 %, not on every percent below.
+    -- A device that never sends a BatteryRead never gets the overlay; macOS
+    -- still shows its own pill.
     -- On a connect macOS shows its own pill for the Joy-Con (name and
     -- "Connected", no battery) for about 4 s (measured in a screen
     -- recording, 2026-11-06); Telekin's pill waits config.overlay_connect_delay
@@ -396,11 +442,33 @@ rule BatteryReads {
     -- the level is read whenever the full mode runs.
     -- The charging flag is not used: Joy-Cons charge on the Switch, where
     -- Telekin doesn't see them.
+    -- Gamepads: BatteryRead comes from GameController's battery
+    -- (GCController.battery), rounded to whole percent, while its state is
+    -- known. Otherwise, for a Bluetooth LE gamepad, from the standard
+    -- Battery Service (0x180F, Battery Level 0x2A19) through CoreBluetooth;
+    -- this is where macOS's own Bluetooth menu has it. Neither: no
+    -- BatteryRead. The Xbox Elite 2 gave GameController level 0.0 with
+    -- state unknown, also after 12 s, but 100 % through CoreBluetooth,
+    -- with change notifications (probes 2026-11-15).
+    -- CoreBluetooth needs the Bluetooth permission. Telekin asks for it
+    -- when a gamepad without a GameController battery first connects, not
+    -- at start, so a Joy-Con-only setup never sees the prompt. Denied: that
+    -- gamepad gets no overlay; everything else works.
 
     @guidance
         -- Battery in byte 2 of a full report (0x30), high nibble: level in
         -- bits 7-5 (8, 6, 4, 2, 0), bit 4 charging; measured on Joy-Con (R),
         -- on Joy-Con (L) only plausible (level 8 on 2026-11-06).
+        -- GameController's battery: how changes arrive (observing it, or
+        -- reading it on Telekin's regular tick) is open.
+        -- CoreBluetooth: retrieveConnectedPeripherals(withServices: [180F])
+        -- lists gamepads macOS has connected, without a scan; connect to the
+        -- peripheral (it stays macOS's connection), read 2A19 and subscribe
+        -- to its notifications. The probe matched the peripheral by name to
+        -- GameController's vendorName ("BOs Elite 2" in both); a better
+        -- match is open. NSBluetoothAlwaysUsageDescription in Info.plist.
+        -- The probe app (ad-hoc signed, own bundle) read it with the
+        -- Bluetooth permission granted; verify the prompt inside Telekin.
 }
 
 -- Setting up mappings --------------------------------------
@@ -473,7 +541,8 @@ rule SetDeadZone {
     requires: percent >= 0 and percent <= config.max_dead_zone_percent
     ensures: known.dead_zone_percent = percent
 
-    -- Only used in stick_mode precise.
+    -- Used by gamepads and by Joy-Cons in stick_mode precise; one value per
+    -- device type, for both sticks of a gamepad.
     -- The cap keeps the stick from going silently dead: at 100 % it never
     -- leaves the dead zone (Bo set it by accident on 2026-10-24). A stored
     -- value above the cap is read as the cap.
@@ -484,6 +553,7 @@ rule SetDeadZone {
 rule SetStickMode {
     when: SetStickMode(user, known, mode)
     requires: known.configured
+    requires: known.device_type.family = joy_con
     ensures: known.stick_mode = mode
 }
 
@@ -613,6 +683,12 @@ rule InputPressedAsTrigger {
     -- deflection: up, down, left and right count as those directions; the
     -- free stick counts as pressed in any of the 8. Continuous actions move
     -- at a fixed speed in that direction.
+    -- A gamepad is held as usual, both hands, sticks pointing up: "up" is
+    -- away from the player. Each stick acts like a Joy-Con's stick in
+    -- stick_mode precise, with the device type's dead zone: its own four
+    -- directions and its own free stick. D-pad directions are buttons. A
+    -- trigger counts as pressed while GameController reports it pressed
+    -- (its own threshold), as a button with no analog value.
     -- A held input holds the key or mouse button, so dragging works.
     -- mission_control opens Mission Control directly, not through its
     -- shortcut, which can be changed in the system.
@@ -719,7 +795,8 @@ rule PermissionChanges {
     @guidance
         -- The preflight API can answer stale; probing the real capability is
         -- safer. Input Monitoring is not needed: reading the Joy-Con via raw
-        -- HID works without it.
+        -- HID works without it. For gamepads through GameController this
+        -- is unverified (see DeviceConnects).
 }
 
 ------------------------------------------------------------
@@ -790,6 +867,7 @@ surface DeviceSettings {
         known.device_type.name
         known.configured
         known.connected
+        known.device_type.family
         known.dead_zone_percent
         known.stick_mode
         app.permission_granted
@@ -805,7 +883,8 @@ surface DeviceSettings {
         AddMapping(user, known)
         RemoveDeviceType(user, known) when known.configured
         SetDeadZone(user, known, percent) when known.configured
-        SetStickMode(user, known, mode) when known.configured
+        SetStickMode(user, known, mode)
+            when known.configured and known.device_type.family = joy_con
         for m in known.mappings:
             SetChain(user, m, modifiers, input?)
             AssignAction(user, m, action)

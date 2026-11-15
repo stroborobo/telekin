@@ -118,7 +118,7 @@ layers:
     otherwise: "<modifier chips> held"
   row_order:
     by: canonical input order of the input
-    source: shoulder buttons, face buttons, Plus/Home, Stick Press, stick directions, free stick (the device layer's display order)
+    source: "Joy-Con: shoulder buttons, face buttons, Plus/Home, Stick Press, stick directions, free stick. Gamepad: bumpers, triggers, face buttons, D-pad, Menu/View/Home, left stick (click, directions, free), right stick (the same). The device layer's display order"
     rows_without_input: last in their section
   sorting: always immediate; no deferred sorting
   suggestion: >
@@ -275,6 +275,23 @@ menus:
           - { label: Direction, submenu: [Up, Down, Left, Right] }
           - Free
           - Press                   # shown as "Stick Press" on chips; labels use Title Case like the other menus
+    gamepad: >
+      Same pattern, with a section per stick, "Left Stick" and "Right
+      Stick" (Direction submenu, Free, Click), and the D-pad directions
+      among the buttons.
+  input_labels:
+    joy_con: Telekin's own names, as before (ZR, A, Stick Press …)
+    gamepad: >
+      From GameController, never hard-coded per brand: chips show the
+      element's SF Symbol (sfSymbolsName, e.g. a.circle, lb.rectangle.roundedbottom,
+      l.joystick.tilt.up; on a PlayStation controller the cross or triangle
+      symbol) with its localizedName as tooltip; menus show symbol and
+      localizedName ("A Button", "Left Bumper", "Left Stick (Up)"). An
+      element without a symbol shows its localizedName on the chip. The
+      free stick, which GameController doesn't name, is "Left Stick" or
+      "Right Stick" with the plain joystick symbol. Symbols are monochrome:
+      PlayStation's coloured shapes come without their colour
+    reason: The stored key stays the same on every brand; what the user sees follows the device in hand
   effect_menu:
     selection: single, checkmark on current
     suggestion: "same pattern as input_menu, items with SF Symbols"
@@ -433,7 +450,7 @@ connection_overlay:
     - ring:
         place: concentric with the pill's right round end (its centre 26 pt from the right edge, centred vertically)
         size: 35 pt outer diameter, stroke 3.5 pt, round caps
-        fill: battery_level / 8 (100, 75, 50, 25, 0 %), clockwise from the top, no number inside (DD-19)
+        fill: battery_level / 100 (a Joy-Con gives 100, 75, 50, 25 or 0), clockwise from the top, no number inside (DD-19)
         empty: at battery_level = 0 the fill is a stroke of zero length at the top; its round caps draw it as a red dot as wide as the stroke, so an empty battery is still seen
         colour: NSColor.systemRed when battery_low, else NSColor.systemGreen
         track: neutral grey, faint (the full circle under the fill)
@@ -466,12 +483,13 @@ controller_settings:
       - { value: simple, label: Simple, help: "8 directions, fixed speed; lets the controller sleep when unused" }
     event: SetStickMode
     enabled_when: configured
+    shown_when: device_type.family = joy_con; a gamepad's block holds only the dead zone
     suggestion: "a segmented picker with a short help text below for the selected option"
   dead_zone:
     control: slider 0…config.max_dead_zone_percent (90), step config.dead_zone_step_percent (5)
     value_label: "<n> %"
     event: SetDeadZone
-    enabled_when: configured and stick_mode = precise
+    enabled_when: configured and (device_type.family = gamepad or stick_mode = precise)
     suggestion: "a labelled slider"
   preview:
     look: circle with the dead zone as inner disc, scaling with the slider
@@ -639,7 +657,7 @@ decisions:
       - { option: "0…100 with a warning above a threshold", reason: "Still lets the stick go dead; a cap is simpler and nobody needs more than 90 %" }
   - id: DD-19
     topic: Battery in the connection overlay
-    chosen: A ring filled by level (five steps) without a number; red from config.battery_low_level (2) down
+    chosen: A ring filled by percent without a number (a Joy-Con fills it in five steps); red from config.battery_low_percent (25 %) down
     reason: >
       The Joy-Con reports five levels, not percent, so a number would be
       made up; level 2 is the last warning before empty (level 0 comes
