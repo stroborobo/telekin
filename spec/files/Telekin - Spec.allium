@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.2.0
+-- version: 1.2.1
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -703,6 +703,13 @@ rule InputPressedAsTrigger {
     -- then acts. Example: holding a button mapped to ⌃⇥ keeps ⌃ down; the
     -- switcher stays open until the button is released. Telekin's own
     -- modifier events are marked like its key events (never recorded).
+    -- Like a keyboard, the key event of an arrow, navigation or function
+    -- key carries the fn flag by itself, also when the combo has no fn
+    -- and without an fn key event; system shortcuts on these keys match
+    -- only then. Example: F12 set as the Dictation shortcut starts
+    -- Dictation when an input mapped to F12 is pressed (a synthetic F12
+    -- without the fn flag did nothing; with it Dictation reacted, probe
+    -- 2026-11-15).
     -- Not decided: a modifier the user holds on a real keyboard at the
     -- same time.
 
