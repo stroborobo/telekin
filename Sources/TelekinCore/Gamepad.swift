@@ -154,8 +154,6 @@ public func symbol(of input: Input, on type: DeviceType) -> String? {
             case "−": return "minus.circle"
             case "Home": return "house.circle"
             case "Capture": return "camera.circle"
-            case "SL": return "button.angledtop.vertical.left"
-            case "SR": return "button.angledtop.vertical.right"
             case "Stick press": return "\(side).joystick.press.down"
             case "Up", "Down", "Left", "Right": return "dpad.\(input.name.lowercased()).fill"
             default: return nil

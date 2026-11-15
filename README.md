@@ -9,7 +9,7 @@ Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
 
-Version 1.2.0 (the build number is the commit count), 247 unit tests green. The gamepad support (1.2.0) has never run: no gamepad was at hand. Not published yet.
+Version 1.2.0 (the build number is the commit count), 248 unit tests green. The gamepad support (1.2.0) has never run: no gamepad was at hand. Not published yet.
 
 **Works, tested by Bo on the real Joy-Cons:**
 - Right Joy-Con (2026-10-11): key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, input recording, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.

@@ -12,12 +12,15 @@ struct Chip: View {
     var symbol: String?
     /// The input's name when only its symbol shows: tooltip and accessibility label.
     var name: String?
+    /// An input without a symbol: its short name drawn like a symbol (thin rounded outline, small bold letters).
+    var outlined = false
 
-    /// An input as its symbol alone, as large as the chip's text; its name only when it has no symbol.
+    /// An input as its symbol alone; one without a symbol as its name in a symbol-like outline.
     init(input: Input, on type: DeviceType, dimmed: Bool = false, live: Bool = false) {
         let symbol = TelekinCore.symbol(of: input, on: type)
         self.init(text: symbol == nil ? input.displayName : "", dimmed: dimmed, live: live, symbol: symbol,
-                  name: symbol == nil ? nil : input.displayName)
+                  name: input.displayName)
+        outlined = symbol == nil
     }
 
     init(text: String, dimmed: Bool = false, dashed: Bool = false, live: Bool = false, symbol: String? = nil, name: String? = nil) {
@@ -39,7 +42,18 @@ struct Chip: View {
                     Image(systemName: symbol)
                 }
             }
-            if !text.isEmpty { Text(text) }
+            if outlined {
+                // The size and line of the letters and frame in the symbols (zl.rectangle.roundedtop at 18 pt).
+                Text(name ?? "")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .fixedSize()
+                    .padding(.horizontal, 4)
+                    .frame(minWidth: 22, minHeight: 15)
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(lineWidth: 1.7))
+                    .frame(height: 18)
+            } else if !text.isEmpty {
+                Text(text)
+            }
         }
         .help(name ?? "")
         .accessibilityLabel(name ?? text)

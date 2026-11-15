@@ -198,3 +198,10 @@ private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Input>, input: 
     #expect(["Up", "Down", "Left", "Right"].map { symbol(of: .button($0), on: leftType) }
             == ["dpad.up.fill", "dpad.down.fill", "dpad.left.fill", "dpad.right.fill"])
 }
+
+@Test func slAndSrHaveNoSymbolAndShowAsText() {
+    for side in ["Joy-Con (L)", "Joy-Con (R)"] {
+        #expect(symbol(of: .button("SL"), on: DeviceType(name: side)) == nil)
+        #expect(symbol(of: .button("SR"), on: DeviceType(name: side)) == nil)
+    }
+}
