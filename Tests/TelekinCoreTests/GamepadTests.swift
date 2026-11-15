@@ -183,7 +183,7 @@ private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Input>, input: 
 }
 
 @Test func anInputWithoutASymbolHasNone() {
-    #expect(symbol(of: .button("Up"), on: DeviceType(name: "Joy-Con (L)")) == nil)
+    #expect(symbol(of: .button("Capture"), on: DeviceType(name: "Joy-Con (R)")) == "camera.circle")
     #expect(symbol(of: .button("Button Z"), on: pad) == nil)
 }
 
@@ -191,4 +191,10 @@ private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Input>, input: 
     DeviceLabels.shared.register(["Left Shoulder": InputLabel(name: "Left Bumper", symbol: "lb.rectangle.roundedbottom")])
     #expect(symbol(of: .button("Left Shoulder"), on: pad) == "lb.rectangle.roundedbottom")
     #expect(symbol(of: GamepadLayout.freeStick(GamepadLayout.rightStick), on: pad) == "r.joystick")
+}
+
+@Test func theLeftJoyConArrowButtonsHaveDpadSymbols() {
+    let leftType = DeviceType(name: "Joy-Con (L)")
+    #expect(["Up", "Down", "Left", "Right"].map { symbol(of: .button($0), on: leftType) }
+            == ["dpad.up.fill", "dpad.down.fill", "dpad.left.fill", "dpad.right.fill"])
 }

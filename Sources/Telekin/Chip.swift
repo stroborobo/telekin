@@ -31,7 +31,14 @@ struct Chip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if let symbol { Image(systemName: symbol) }
+            if let symbol {
+                if name != nil {
+                    // An input's symbol is the whole chip: it fills the height (18 pt of 22), so letters inside it read.
+                    Image(systemName: symbol).resizable().scaledToFit().frame(height: 18)
+                } else {
+                    Image(systemName: symbol)
+                }
+            }
             if !text.isEmpty { Text(text) }
         }
         .help(name ?? "")

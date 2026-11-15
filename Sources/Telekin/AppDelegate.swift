@@ -122,7 +122,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // one took ~0.4 s on each reopening.
             store.settingsReopened.send()
         }
-        NSApp.activate(ignoringOtherApps: true)
+        // This app has no Dock icon, so a menu bar click doesn't make it active by itself. The window goes
+        // up first and the app is activated after it; the window is made key once more on the next turn, when
+        // the activation has arrived. A SwiftUI Menu's pop-up takes no selection while its app is inactive, and
+        // the first opening used to run exactly in that gap.
         settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async { [weak self] in self?.settingsWindow?.makeKey() }
     }
 }
