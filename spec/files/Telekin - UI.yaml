@@ -274,24 +274,42 @@ menus:
         items:
           - { label: Direction, submenu: [Up, Down, Left, Right] }
           - Free
-          - Press                   # shown as "Stick Press" on chips; labels use Title Case like the other menus
+          - Press                   # labels use Title Case like the other menus; chips show its symbol (input_labels)
     gamepad: >
       Same pattern, with a section per stick, "Left Stick" and "Right
       Stick" (Direction submenu, Free, Click), and the D-pad directions
       among the buttons.
   input_labels:
-    joy_con: Telekin's own names, as before (ZR, A, Stick Press …)
+    chip: >
+      Only the input's SF Symbol, no text, drawn as large as the chip's
+      text would be (the symbol is the short form: LT, ZR, ✕). The name
+      is the chip's tooltip and accessibility label. Only an input
+      without a symbol shows its name as text on the chip
+    menu: symbol and name side by side
     gamepad: >
-      From GameController, never hard-coded per brand: chips show the
-      element's SF Symbol (sfSymbolsName, e.g. a.circle, lb.rectangle.roundedbottom,
-      l.joystick.tilt.up; on a PlayStation controller the cross or triangle
-      symbol) with its localizedName as tooltip; menus show symbol and
-      localizedName ("A Button", "Left Bumper", "Left Stick (Up)"). An
-      element without a symbol shows its localizedName on the chip. The
-      free stick, which GameController doesn't name, is "Left Stick" or
-      "Right Stick" with the plain joystick symbol. Symbols are monochrome:
-      PlayStation's coloured shapes come without their colour
-    reason: The stored key stays the same on every brand; what the user sees follows the device in hand
+      Symbol and name from GameController (sfSymbolsName, localizedName),
+      never hard-coded per brand; on a PlayStation controller the cross or
+      triangle symbol, monochrome. The free stick, which GameController
+      doesn't name, is "Left Stick" (l.joystick) or "Right Stick"
+      (r.joystick). An element GameController gives no symbol: its
+      localizedName as text; without that, its key
+    joy_con: >
+      Telekin's own names stay the names (menu, tooltip); symbols from the
+      same family as the gamepads, l.* on Joy-Con (L), r.* on Joy-Con (R):
+      ZR zr.rectangle.roundedtop, ZL zl.rectangle.roundedtop,
+      R r.rectangle.roundedbottom, L l.rectangle.roundedbottom,
+      A/B/X/Y a.circle, b.circle, x.circle, y.circle, + plus.circle,
+      − minus.circle, Home house.circle, Capture camera.circle,
+      SL button.angledtop.vertical.left, SR button.angledtop.vertical.right,
+      free stick l.joystick / r.joystick, Stick Press
+      l.joystick.press.down / r.joystick.press.down, directions
+      l.joystick.tilt.up/down/left/right (r.* on the right), in Telekin's
+      direction names (the Joy-Con held upright)
+    reason: >
+      The stored key stays the same on every brand; what the user sees
+      follows the device in hand. Bo, 2026-11-15: names written out made
+      the chips long and the symbols too small to read; symbols alone are
+      as short as Joy-Con's own names and look the same on both families
   effect_menu:
     selection: single, checkmark on current
     suggestion: "same pattern as input_menu, items with SF Symbols"
