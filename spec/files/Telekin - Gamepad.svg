@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Generischer Controller: Steuerkreuz links, vier Tasten rechts">
+<defs>
+<linearGradient id="Gbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#88878E"/><stop offset="0.3" stop-color="#4F4E55"/><stop offset="1" stop-color="#4A494F"/></linearGradient>
+<radialGradient id="Ghl" cx="0.5" cy="0.05" r="0.6"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.3"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+<linearGradient id="Gedge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/></linearGradient>
+<radialGradient id="Gwell" cx="0.5" cy="0.5" r="0.5"><stop offset="0.7" stop-color="#232326"/><stop offset="1" stop-color="#4A494F"/></radialGradient>
+<radialGradient id="Gcap" cx="0.5" cy="0.5" r="0.5" fx="0.38" fy="0.3"><stop offset="0" stop-color="#d6d6db"/><stop offset="1" stop-color="#6f6e72"/></radialGradient>
+<radialGradient id="Gbtn" cx="0.5" cy="0.5" r="0.5" fx="0.38" fy="0.3"><stop offset="0" stop-color="#A8A7AD"/><stop offset="1" stop-color="#77767C"/></radialGradient>
+<radialGradient id="Gfbtn" cx="0.5" cy="0.5" r="0.5" fx="0.38" fy="0.3"><stop offset="0" stop-color="#8C8B91"/><stop offset="1" stop-color="#5E5D63"/></radialGradient>
+<radialGradient id="Gacc" cx="0.5" cy="0.5" r="0.5" fx="0.38" fy="0.3"><stop offset="0" stop-color="#9C80D8"/><stop offset="1" stop-color="#6A4FA8"/></radialGradient>
+<linearGradient id="Gdpad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A8A7AD"/><stop offset="1" stop-color="#77767C"/></linearGradient>
+<linearGradient id="Gglow" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#B48CFF" stop-opacity="0"/><stop offset="0.2" stop-color="#B48CFF"/><stop offset="0.8" stop-color="#B48CFF"/><stop offset="1" stop-color="#B48CFF" stop-opacity="0"/></linearGradient>
+<filter id="Gblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="Gsoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter>
+<filter id="Gbevel" x="-10%" y="-20%" width="120%" height="140%">
+<feOffset in="SourceAlpha" dy="-15" result="up"/><feGaussianBlur in="up" stdDeviation="5" result="upb"/>
+<feComposite in="SourceAlpha" in2="upb" operator="out" result="band"/>
+<feFlood flood-color="#000000" flood-opacity="0.4"/><feComposite in2="band" operator="in"/>
+</filter>
+<clipPath id="Gclip"><path d="M78 56L178 56C190 56 198 60 202 70L238 158C244 176 238 197 220 199C206 200 198 194 192 186L182 172C178 167 172 165 166 165L90 165C84 165 78 167 74 172L64 186C58 194 50 200 36 199C18 197 12 176 18 158L54 70C58 60 66 56 78 56Z"/></clipPath>
+</defs>
+<path d="M48 81Q51 54 86 51" fill="none" stroke="#8a898f" stroke-width="6" stroke-linecap="round"/>
+<path d="M208 81Q205 54 170 51" fill="none" stroke="#8a898f" stroke-width="6" stroke-linecap="round"/>
+<path d="M78 56L178 56C190 56 198 60 202 70L238 158C244 176 238 197 220 199C206 200 198 194 192 186L182 172C178 167 172 165 166 165L90 165C84 165 78 167 74 172L64 186C58 194 50 200 36 199C18 197 12 176 18 158L54 70C58 60 66 56 78 56Z" fill="url(#Gbody)"/>
+<g clip-path="url(#Gclip)"><ellipse cx="128" cy="60" rx="110" ry="52" fill="url(#Ghl)"/></g>
+<path d="M78 56L178 56C190 56 198 60 202 70L238 158C244 176 238 197 220 199C206 200 198 194 192 186L182 172C178 167 172 165 166 165L90 165C84 165 78 167 74 172L64 186C58 194 50 200 36 199C18 197 12 176 18 158L54 70C58 60 66 56 78 56Z" fill="#000000" filter="url(#Gbevel)"/>
+<path d="M78 56L178 56C190 56 198 60 202 70L238 158C244 176 238 197 220 199C206 200 198 194 192 186L182 172C178 167 172 165 166 165L90 165C84 165 78 167 74 172L64 186C58 194 50 200 36 199C18 197 12 176 18 158L54 70C58 60 66 56 78 56Z" fill="none" stroke="url(#Gedge)" stroke-width="2.5"/>
+<rect x="114" y="67" width="28" height="3.5" rx="1.75" fill="url(#Gglow)" filter="url(#Gsoft)"/>
+<rect x="114" y="67" width="28" height="3.5" rx="1.75" fill="url(#Gglow)"/>
+<circle cx="78" cy="112" r="30.0" fill="#000000" opacity="0.18"/><g opacity="0.5" filter="url(#Gsoft)"><rect x="71.0" y="92.5" width="16" height="44" rx="3.5" fill="#000000"/><rect x="57.0" y="106.5" width="44" height="16" rx="3.5" fill="#000000"/></g><rect x="70.0" y="90.0" width="16" height="44" rx="3.5" fill="url(#Gdpad)"/><rect x="56.0" y="104.0" width="44" height="16" rx="3.5" fill="url(#Gdpad)"/><circle cx="78" cy="112" r="4.0" fill="#000000" opacity="0.22"/><path d="M78 94.0l3.5 5h-7Z M78 130.0l3.5 -5h-7Z M60.0 112l5 3.5v-7Z M96.0 112l-5 3.5v-7Z" fill="#000000" opacity="0.35"/><g opacity="0.5" filter="url(#Gsoft)"><circle cx="179" cy="97.5" r="9.5" fill="#000000"/><circle cx="196" cy="114.5" r="9.5" fill="#000000"/><circle cx="179" cy="131.5" r="9.5" fill="#000000"/><circle cx="162" cy="114.5" r="9.5" fill="#000000"/></g><circle cx="178" cy="95" r="9.5" fill="url(#Gacc)"/><circle cx="195" cy="112" r="9.5" fill="url(#Gacc)"/><circle cx="178" cy="129" r="9.5" fill="url(#Gfbtn)"/><circle cx="161" cy="112" r="9.5" fill="url(#Gfbtn)"/><rect x="106" y="100" width="12" height="6" rx="3" fill="#77767C" opacity="0.9"/><rect x="138" y="100" width="12" height="6" rx="3" fill="#77767C" opacity="0.9"/>
+</svg>

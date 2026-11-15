@@ -440,7 +440,7 @@ connection_overlay:
   content:
     - icon:
         place: centred on the centre of the pill's left round end (26 pt from the left edge, centred vertically), its box 30 pt high
-        image: "Joy-Con (L): Telekin - Joy-Con left.svg; Joy-Con (R): Telekin - Joy-Con right.svg (keep the SVG's own aspect); any other device type: the SF Symbol for a game controller"
+        image: "Joy-Con (L): Telekin - Joy-Con left.svg; Joy-Con (R): Telekin - Joy-Con right.svg; any gamepad: Telekin - Gamepad.svg (the designer's generic controller, close to the image macOS shows on connect); keep each SVG's own aspect inside the 30 pt box"
         source: >
           the SVG is the only source; render it to PNG at build time (as
           tools/makeicon.swift does for the app icon) or load it at runtime
@@ -703,7 +703,7 @@ decisions:
       the engineering rules, for this app only
   - id: DD-21
     topic: Joy-Con icons from SVG
-    chosen: The designer's SVGs as the only source, rendered by NSImage
+    chosen: The designer's SVGs as the only source, rendered by NSImage; since 1.2.0 also the generic gamepad (Telekin - Gamepad.svg) instead of the monochrome SF Symbol, which looked too large and flat next to the system pill (Bo, 2026-11-15); NSImage renders its filters too (checked 2026-11-15)
     reason: >
       One source of truth; NSImage drops only the soft blur shadows, which
       don't show at the pill's size (rendered and compared with the
