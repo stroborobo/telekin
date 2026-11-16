@@ -655,3 +655,17 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 **Acceptance:** scope bar, app view, Override, Replaced, hint, Move to/Copy to, drag, conflict alert, Remove app, stick block only under All Apps, four previews in the snapshots. **Verification:** `make app`, snapshots against the 1.2.10 run. **Scope:** L
 
 ### Task 60: README, version 1.3.0, report
+
+### Task 60: README, version 1.3.0, report ✅
+
+---
+
+## Round: review findings of 1.3.0 (source `7dc5f1f`)
+
+### Task 61: Core findings
+**Acceptance:** own app can't be added; FrontAppChanges and Keep Both tests fail without their behaviour. **Verification:** `make test`. **Scope:** S
+
+### Task 62: UI and Edge findings
+**Acceptance:** remove-button wording, scope-change reset, selection cleared after move/copy, own-row-only drop with a custom type, menu identity by bundle id, front app refreshed when Settings closes. **Verification:** `make app`, snapshots against the 1.3.0 run. **Scope:** M
+
+### Task 63: README, version 1.3.1, report

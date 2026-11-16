@@ -546,3 +546,13 @@ See `tasks/todo.md`, Tasks 56-60.
 ## Open questions
 
 None blocking.
+
+---
+
+# Plan: review findings of 1.3.0 (source `7dc5f1f`)
+
+Earlier plans above are finished. This covers the review findings folded into the spec after the 1.3.0 build.
+
+- Core: `AppState.ownBundleID` (Telekin's own bundle identifier, set at start); `addKnownApp` refuses it. Tests for FrontAppChanges (a held modifier survives a front change away and back; a general free-stick action ends when an app's stick direction replaces it) and for Keep Both (both rows `.duplicate`).
+- UI: the Remove-app button counts singular/plural; a scope change clears recording, key drafts, the pending placement, the drop target and the dragged row; a move or copy clears the selection before it is sent; the drag uses an exported custom type visible only to Telekin's process, and a drop acts only when its payload is the dragged row; Move to / Copy to items are identified by bundle identifier.
+- Edge: `FrontApp.refresh()` reports the front app again when Settings closes (Telekin is an accessory app, so closing its window may hand focus back without an activation notification).
