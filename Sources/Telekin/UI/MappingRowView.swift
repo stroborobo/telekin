@@ -1,6 +1,15 @@
 import SwiftUI
 import TelekinCore
 
+/// A general mapping shown in an app's view: dimmed and not edited there (`layers.scope.app.general`).
+struct GeneralInApp {
+    let app: String
+    let appName: String
+    /// The app's row that replaces it there ("ZR + A → ⌘↩"); nil while none does.
+    let replacedBy: String?
+    let override: () -> Void
+}
+
 /// One mapping: enabled switch, chain, arrow, action, status. Every change
 /// happens here, in the row (menus, not popovers).
 struct MappingRowView: View {
@@ -17,11 +26,21 @@ struct MappingRowView: View {
     /// events; `follow` comes in as a value.
     let store: Store
     let follow: Store.Follow?
+    /// Set for a general row in an app's view: it offers only Override (or shows Replaced) and being dragged.
+    var general: GeneralInApp?
+    /// Previews only: draws the row as hovered.
+    var previewHover = false
     @State private var hovering = false
     @State private var highlighted = false
     @FocusState private var actionFocused: Bool
 
-    private var showControls: Bool { hovering || isSelected }
+    private var showControls: Bool { (hovering || previewHover || isSelected) && general == nil }
+
+    /// Off rows fade; a general row in an app's view is dimmed, further when replaced there.
+    private var dimming: Double {
+        let base = general == nil ? 1 : general?.replacedBy == nil ? 0.5 : 0.25
+        return row.enabled ? base : base * 0.45
+    }
 
     /// Hover controls keep their space and only fade in, so nothing shifts.
     private func hoverOnly<V: View>(@ViewBuilder _ content: () -> V) -> some View {
@@ -34,12 +53,18 @@ struct MappingRowView: View {
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
+                .allowsHitTesting(general == nil)
+                .opacity(general == nil ? 1 : dimming / (row.enabled ? 1 : 0.45))
                 .frame(width: RowColumns.switchWidth, alignment: .leading)
+            // Not edited here: shown with their values, dimmed, and taking no clicks (not disabled, which would dim
+            // the controls but not the texts beside them).
             chain.frame(width: columns.chain, alignment: .leading)
-                .opacity(row.enabled ? 1 : 0.45)
+                .allowsHitTesting(general == nil)
+                .opacity(dimming)
             Image(systemName: "arrow.right").foregroundStyle(.tertiary).frame(width: RowColumns.arrowWidth)
             action.frame(width: columns.action, alignment: .leading)
-                .opacity(row.enabled ? 1 : 0.45)
+                .allowsHitTesting(general == nil)
+                .opacity(dimming)
             trailing.frame(width: RowColumns.trailingWidth, alignment: .trailing)
         }
         .padding(.horizontal, RowColumns.padding)
@@ -61,7 +86,7 @@ struct MappingRowView: View {
     private var rowBackground: Color {
         if highlighted { return Color.accentColor.opacity(0.35) }
         if isSelected { return Color.accentColor.opacity(0.13) }
-        return hovering ? Color.primary.opacity(0.05) : .clear
+        return hovering || previewHover ? Color.primary.opacity(0.05) : .clear
     }
 
     // MARK: chain
@@ -96,7 +121,7 @@ struct MappingRowView: View {
                 }
             }
             .chipMenu()
-            if settings.tapOnly(row), let input = row.input {
+            if settings.tapOnly(row, shownFor: general?.app), let input = row.input {
                 Text("tap")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -142,7 +167,7 @@ struct MappingRowView: View {
     }
 
     private func chainsUsing(_ input: Input) -> String {
-        settings.chainsUsingAsModifier(input, seenBy: row).map(runtime.chainDescription).joined(separator: ", ")
+        settings.chainsUsingAsModifier(input, seenBy: row, shownFor: general?.app).map(runtime.chainDescription).joined(separator: ", ")
     }
 
     // MARK: action
@@ -279,6 +304,31 @@ struct MappingRowView: View {
 
     @ViewBuilder
     private var trailing: some View {
+        if let general { generalTrailing(general) } else { ownTrailing }
+    }
+
+    /// Override while hovered, or the muted "Replaced", always shown, in the same place.
+    @ViewBuilder
+    private func generalTrailing(_ general: GeneralInApp) -> some View {
+        if let replacedBy = general.replacedBy {
+            Text("Replaced")
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+                .fixedSize()
+                .help("Replaced in \(general.appName) by \(replacedBy).")
+        } else {
+            Button("Override", action: general.override)
+                .buttonStyle(.link)
+                .font(.system(size: 12))
+                .fixedSize()
+                .opacity(hovering || previewHover ? 1 : 0)
+                .allowsHitTesting(hovering || previewHover)
+                .accessibilityHidden(!(hovering || previewHover))
+                .help("Copy to \(general.appName) and change it there. Other apps keep this mapping.")
+        }
+    }
+
+    private var ownTrailing: some View {
         HStack(spacing: 4) {
             hoverOnly {
                 Button {

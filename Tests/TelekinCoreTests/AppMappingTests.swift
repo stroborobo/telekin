@@ -94,6 +94,8 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
     #expect(settings.tapOnly(wowZR))
     #expect(!settings.tapOnly(claudeZR))
     #expect(settings.chainsUsingAsModifier(.button("ZR"), seenBy: wowZR).map(\.id) == [zrChainForWow.id])
+    #expect(settings.tapOnly(generalZR, shownFor: wow), "a general row in World of Warcraft's view sees its modifier")
+    #expect(!settings.tapOnly(generalZR, shownFor: claude))
 }
 
 @Test func theLayersOfAScopeHoldOnlyItsMappings() {
@@ -244,4 +246,11 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
     let id = UUID()
     let (copied, _) = run(start, [(.copyMapping(own.id, to: nil, replace: true, newID: id), t0)])
     #expect(copied.known(joyConR)!.mappings.map(\.id) == [own.id, elsewhere.id, id])
+}
+
+@Test func aDropCopiesOntoAnAppAndMovesOntoAllAppsUnlessOptionOrCommandSaysOtherwise() {
+    #expect(dropCopies(to: wow, option: false, command: false))
+    #expect(!dropCopies(to: nil, option: false, command: false))
+    #expect(!dropCopies(to: wow, option: false, command: true))
+    #expect(dropCopies(to: nil, option: true, command: false))
 }

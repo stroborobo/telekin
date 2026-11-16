@@ -1,4 +1,5 @@
 #if DEBUG
+import AppKit
 import SwiftUI
 import TelekinCore
 
@@ -24,9 +25,11 @@ enum Sample {
         return known
     }
 
-    static func state(_ known: KnownDeviceType, granted: Bool = true, others: [KnownDeviceType] = []) -> AppState {
+    static func state(_ known: KnownDeviceType, granted: Bool = true, others: [KnownDeviceType] = [],
+                      apps: [KnownApp] = []) -> AppState {
         var state = AppState(devices: [known] + others)
         state.permissionGranted = granted
+        for app in apps { state = reduce(state, .addKnownApp(bundleID: app.bundleID, name: app.name), now: Date()).0 }
         return state
     }
 
@@ -77,6 +80,40 @@ enum Sample {
         AppState(settings: [DeviceSettings(deviceType: xbox, deadZonePercent: 15, mappings: gamepadRows)]),
         .genericLabelsDescribed(genericLabels), now: Date()).0)
 
+    // Mappings per app (UI.yaml previews scope_*): three known apps, Teams without mappings here.
+    static let claude = KnownApp(bundleID: "com.anthropic.claudefordesktop", name: "Claude")
+    static let wow = KnownApp(bundleID: "com.blizzard.worldofwarcraft", name: "World of Warcraft")
+    static let teams = KnownApp(bundleID: "com.microsoft.teams2", name: "Microsoft Teams")
+    private static func own(_ app: KnownApp, _ row: Mapping) -> Mapping {
+        var row = row
+        row.forApp = app.bundleID
+        return row
+    }
+    /// The populated rows plus Claude's three and World of Warcraft's two; Claude's ZR + A replaces the general one.
+    static let withApps = device(populated.mappings + [
+        own(claude, row([], .button("+"), key("N", [.command]))),
+        own(claude, row([], .button("SL"), key("Tab", [.control]))),
+        own(claude, row([.button("ZR")], .button("A"), key("Return", [.command]))),
+        own(wow, row([], .stick(.up), key("W"))),
+        own(wow, row([], .button("A"), key("Space"))),
+    ])
+
+    /// Coloured squares stand in for the apps' icons, as in the mockup.
+    static let directory = AppDirectory(
+        running: { [RunningApp(bundleID: "com.apple.finder", name: "Finder"), RunningApp(bundleID: "md.obsidian", name: "Obsidian"),
+                    RunningApp(bundleID: "com.apple.Safari", name: "Safari"), RunningApp(bundleID: "com.apple.Terminal", name: "Terminal")] },
+        icon: { id in
+            let colours: [String: NSColor] = [claude.bundleID: NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1),
+                                             wow.bundleID: NSColor(red: 0.17, green: 0.29, blue: 0.48, alpha: 1),
+                                             teams.bundleID: NSColor(red: 0.36, green: 0.37, blue: 0.78, alpha: 1)]
+            return NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
+                (colours[id] ?? .systemGray).setFill()
+                NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
+                return true
+            }
+        },
+        own: nil)
+
     static let statuses: KnownDeviceType = {
         let duplicate = key("Delete")
         return device([
@@ -100,13 +137,21 @@ private func both<Content: View>(width: CGFloat = 900, height: CGFloat = 520, @V
 }
 
 func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil, keyRecordingRow: UUID? = nil,
-          keyDrafts: [UUID: Set<KeyModifier>] = [:]) -> some View {
-    let store = Store(previewing: Sample.state(known, granted: granted))
+          keyDrafts: [UUID: Set<KeyModifier>] = [:], apps: [KnownApp] = [], scope: KnownApp? = nil,
+          hover: UUID? = nil, dropTarget: ScopeTarget? = nil) -> some View {
+    let store = Store(previewing: Sample.state(known, granted: granted, apps: apps))
     return NavigationStack {
-        DeviceDetail(known: known, store: store, selection: selection, keyRecordingRow: keyRecordingRow,
-                     keyDrafts: keyDrafts)
+        DeviceDetail(known: known, store: store, scope: .constant(scope?.bundleID), directory: Sample.directory,
+                     selection: selection, keyRecordingRow: keyRecordingRow, keyDrafts: keyDrafts, previewHover: hover,
+                     dropTarget: dropTarget)
     }
 }
+
+let allApps = [Sample.claude, Sample.wow, Sample.teams]
+/// The general B row, hovered in Claude's view (Override shows).
+let hoveredGeneral = Sample.populated.mappings[4].id
+/// The general ZR + A row: dragged onto Claude in the drag preview.
+let draggedGeneral = Sample.populated.mappings[1].id
 
 #Preview("device: populated") { both { page(Sample.populated) } }
 #Preview("device: row statuses") { both { page(Sample.statuses) } }
@@ -131,6 +176,14 @@ func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil
 #Preview("device: gamepad generic") { both { page(Sample.gamepadGeneric) } }
 #Preview("device: no permission") { both { page(Sample.populated, granted: false) } }
 #Preview("device: empty") { both { page(Sample.device([])) } }
+#Preview("device: scope, no apps") { both { page(Sample.populated) } }
+#Preview("device: scope, app") {
+    both { page(Sample.withApps, apps: allApps, scope: Sample.claude, hover: hoveredGeneral) }
+}
+#Preview("device: scope, drag") {
+    both { page(Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.claude.bundleID)) }
+}
+#Preview("device: scope, app empty") { both { page(Sample.withApps, apps: allApps, scope: Sample.teams) } }
 
 func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false) -> some View {
     InputRecordingSheet(runtime: DeviceRuntime(deviceType: Sample.r), chain: chain, startedAt: Date(), timeout: 10,
@@ -156,7 +209,7 @@ func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false
 }
 
 func window(_ state: AppState, selecting item: SidebarItem? = nil) -> some View {
-    SettingsView(store: Store(previewing: state), initialSelection: item).frame(width: 940, height: 520)
+    SettingsView(store: Store(previewing: state), directory: Sample.directory, initialSelection: item).frame(width: 940, height: 520)
 }
 
 #Preview("window: sidebar mixed") {

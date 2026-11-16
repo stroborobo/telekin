@@ -54,6 +54,14 @@ extension AppState {
     }
 }
 
+/// Whether dropping a row onto a scope copies it (`row.drag`): ⌥ copies and ⌘ moves, as in Finder; otherwise the
+/// drop that takes the mapping from no app where it applied: onto an app it copies, onto All Apps (nil) it moves.
+public func dropCopies(to target: String?, option: Bool, command: Bool) -> Bool {
+    if option { return true }
+    if command { return false }
+    return target != nil
+}
+
 /// One row in Settings: modifiers (a set), the input below them, an action.
 /// Owned by the KnownDeviceType that lists it. A general mapping (`forApp` nil)
 /// is for every app; an app's mapping only while that app is in front.
@@ -167,21 +175,23 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
         }
     }
 
-    /// The mappings the row's view counts as modifiers, whatever app is in front: a general row looks at the
-    /// general ones, an app's row at the general ones and its app's.
-    private func modifierRows(seenBy row: Mapping) -> [Mapping] {
-        mappings.filter { $0.isActive && ($0.forApp == nil || $0.forApp == row.forApp) }
+    /// The mappings a row's view counts as modifiers, whatever app is in front: a general row under All Apps looks
+    /// at the general ones; an app's row, and a general row shown in that app's view, at the general ones and the app's.
+    private func modifierRows(seenBy row: Mapping, shownFor app: String?) -> [Mapping] {
+        let scope = row.forApp ?? app
+        return mappings.filter { $0.isActive && ($0.forApp == nil || $0.forApp == scope) }
     }
 
     /// Fires only on a short press: the input is a modifier in an active mapping the row sees (rule InputReleased).
-    public func tapOnly(_ row: Mapping) -> Bool {
+    /// `app`: the app whose view shows a general row (`layers.scope.app.tap_badge`); nil under All Apps.
+    public func tapOnly(_ row: Mapping, shownFor app: String? = nil) -> Bool {
         guard let input = row.input else { return false }
-        return modifierRows(seenBy: row).contains { $0.modifierInputs.contains(input) }
+        return modifierRows(seenBy: row, shownFor: app).contains { $0.modifierInputs.contains(input) }
     }
 
     /// The mappings the row sees in which `input` is held as a modifier.
-    public func chainsUsingAsModifier(_ input: Input, seenBy row: Mapping) -> [Mapping] {
-        modifierRows(seenBy: row).filter { $0.modifierInputs.contains(input) }
+    public func chainsUsingAsModifier(_ input: Input, seenBy row: Mapping, shownFor app: String? = nil) -> [Mapping] {
+        modifierRows(seenBy: row, shownFor: app).filter { $0.modifierInputs.contains(input) }
     }
 
     /// The mappings of one scope: an app's, or the general ones (nil).

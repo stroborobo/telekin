@@ -1,0 +1,44 @@
+import AppKit
+import TelekinCore
+import UniformTypeIdentifiers
+
+/// Reports the app in front, as macOS names it (the one whose menu bar shows): once at start, then on every
+/// activation. Lives as long as the app.
+final class FrontApp {
+    private var observer: NSObjectProtocol?
+    private let onChange: (String?) -> Void
+
+    init(onChange: @escaping (String?) -> Void) { self.onChange = onChange }
+
+    func start() {
+        observer = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            self?.onChange(app?.bundleIdentifier)
+        }
+        onChange(NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+    }
+}
+
+/// The running apps and their icons, for the scope bar.
+enum AppCatalog {
+    /// Telekin's own bundle identifier: never a known app.
+    static var own: String? { Bundle.main.bundleIdentifier }
+
+    /// The running apps that have a Dock icon and a bundle identifier.
+    static func running() -> [RunningApp] {
+        NSWorkspace.shared.runningApplications.compactMap { app in
+            guard app.activationPolicy == .regular, !app.isTerminated, let id = app.bundleIdentifier else { return nil }
+            return RunningApp(bundleID: id, name: app.localizedName ?? id)
+        }
+    }
+
+    /// The app's icon; the generic app icon while the app can't be found.
+    static func icon(of bundleID: String) -> NSImage {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            return NSWorkspace.shared.icon(for: .applicationBundle)
+        }
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }
+}

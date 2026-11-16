@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Latest stick positions, for continuous actions. Not in the store: they change with every report.
     private var sticks = StickPositions()
     private var gamepads: GamepadInput?
+    private var frontApp: FrontApp?
     /// Set when the normal start runs. A debug probe run returns before it, and its quit must not create the store.
     private var started = false
     // Lazy so the debug probe modes (snapshots, overlay probes) never open Bo's real files (the settings file and the
@@ -67,6 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         gamepads?.start()
         gameWatcher = GameWatcher { [weak self] running in self?.hid?.gameChanged(running) }
         gameWatcher?.start()
+        frontApp = FrontApp { [weak self] bundleID in self?.store.send(.frontAppChanged(bundleID)) }
+        frontApp?.start()
 
         store.send(.openAtLoginReported(LoginItem.isEnabled))
         store.send(.appStarted(firstStart: FirstStart.consume(), granted: Permission.granted()))
@@ -100,7 +103,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 520),
                                   styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
-            window.contentViewController = NSHostingController(rootView: SettingsView(store: store))
+            window.contentViewController = NSHostingController(rootView: SettingsView(
+                store: store, directory: AppDirectory(running: AppCatalog.running, icon: AppCatalog.icon, own: AppCatalog.own)))
             window.toolbarStyle = .unified
             window.setContentSize(NSSize(width: 1000, height: 520))
             window.isReleasedWhenClosed = false

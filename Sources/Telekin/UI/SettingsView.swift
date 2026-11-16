@@ -37,9 +37,15 @@ struct SettingsView: View {
     /// The one source of truth: sidebar highlight, toolbar, title and page all read it.
     @State private var selection: SidebarItem
     @State private var confirmingRemoval = false
+    /// The app the device pages show; nil for All Apps. One for the window, kept across device pages, All Apps
+    /// whenever Settings opens; never stored and never following the app in front.
+    @State private var scope: String?
+    @State private var confirmingAppRemoval = false
+    let directory: AppDirectory
 
-    init(store: Store, initialSelection: SidebarItem? = nil) {
+    init(store: Store, directory: AppDirectory = .none, initialSelection: SidebarItem? = nil) {
         self.store = store
+        self.directory = directory
         _selection = State(initialValue: initialSelection ?? Self.rule(store.state.devices))
     }
 
@@ -66,7 +72,9 @@ struct SettingsView: View {
             } detail: {
                 switch selection {
                 case let .device(type):
-                    if let known = store.known(type) { DeviceDetail(known: known, store: store) }
+                    if let known = store.known(type) {
+                        DeviceDetail(known: known, store: store, scope: $scope, directory: directory)
+                    }
                 case .general:
                     GeneralPage(store: store)
                 }
@@ -78,7 +86,14 @@ struct SettingsView: View {
                 selection = Self.rule(store.state.devices)
             }
         }
-        .onReceive(store.settingsReopened) { selection = Self.rule(store.state.devices) }
+        .onReceive(store.settingsReopened) {
+            selection = Self.rule(store.state.devices)
+            scope = nil
+        }
+        // A removed app can't stay selected.
+        .onChange(of: store.state.apps) {
+            if let scope, !store.state.apps.contains(where: { $0.bundleID == scope }) { self.scope = nil }
+        }
         .sheet(isPresented: Binding(
             get: { store.state.recording != nil },
             // Esc dismisses the sheet; the Cancel button has already ended the recording.
@@ -96,17 +111,23 @@ struct SettingsView: View {
         // The toolbar belongs to the window, not to a page: switching pages must not reshape the title bar.
         .toolbar {
             ToolbarItem {
-                Button { currentDevice.map { store.send(.plusPressed($0.deviceType, id: UUID())) } } label: { Label("Add Mapping", systemImage: "plus") }
+                Button { currentDevice.map { store.send(.plusPressed($0.deviceType, id: UUID(), forApp: scope)) } } label: { Label("Add Mapping", systemImage: "plus") }
                     .keyboardShortcut("n", modifiers: .command)
                     .disabled(currentDevice == nil)
             }
             ToolbarItem {
                 Menu {
                     Button("Remove Device…") { confirmingRemoval = true }
+                        .disabled(currentDevice?.configured != true)
+                    if let app = scopeApp {
+                        Button("Remove “\(app.name)”…") {
+                            if appMappingCount(app) == 0 { removeApp(app) } else { confirmingAppRemoval = true }
+                        }
+                    }
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }
-                .disabled(currentDevice?.configured != true)
+                .disabled(currentDevice?.configured != true && scopeApp == nil)
             }
         }
         .confirmationDialog("Remove \(currentDevice?.deviceType.name ?? "device") and all its mappings?",
@@ -117,8 +138,29 @@ struct SettingsView: View {
                 }
             }
         }
+        .confirmationDialog("Remove “\(scopeApp?.name ?? "app")” and its mappings?", isPresented: $confirmingAppRemoval,
+                            presenting: scopeApp) { app in
+            Button("Remove \(appMappingCount(app)) Mappings", role: .destructive) { removeApp(app) }
+        } message: { app in
+            Text("\(appMappingCount(app)) mappings for \(app.name) go, on every controller. The mappings for All Apps stay.")
+        }
         // Sidebar plus one full mapping row, so rows never get clipped.
         .frame(minWidth: 940, minHeight: 400)
+    }
+
+    /// The app the device page shows, while a device page is shown.
+    private var scopeApp: KnownApp? {
+        guard currentDevice != nil, let scope else { return nil }
+        return store.state.apps.first { $0.bundleID == scope }
+    }
+
+    private func appMappingCount(_ app: KnownApp) -> Int {
+        store.state.devices.flatMap(\.mappings).filter { $0.forApp == app.bundleID }.count
+    }
+
+    private func removeApp(_ app: KnownApp) {
+        store.send(.removeKnownApp(app.bundleID))
+        scope = nil
     }
 
     private var currentDevice: KnownDeviceType? {

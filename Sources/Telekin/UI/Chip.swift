@@ -75,6 +75,8 @@ struct Chip: View {
 
 extension Layer: Identifiable {
     public var id: String { modifiers.map(\.input.name).joined(separator: "+") }
+    /// The same layer among the general rows of an app's view.
+    var generalID: String { "general:" + id }
 }
 
 /// The title of a layer: "No Modifier", or the modifier chips and "held".

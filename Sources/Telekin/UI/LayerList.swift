@@ -16,10 +16,20 @@ struct RowColumns {
 
 private let pagePadding: CGFloat = 18
 
-/// The mappings of a device type, one card per modifier set.
+/// The mappings of a device type, one card per modifier set. Under All Apps the general ones; in an app's view the
+/// app's own on top and the general ones dimmed below them (`layers.scope`).
 struct LayerList<Footer: View>: View {
     let settings: DeviceSettings
     let runtime: DeviceRuntime
+    /// The app whose view this is (bundle identifier); nil under All Apps.
+    let scope: String?
+    let apps: [KnownApp]
+    /// The row being dragged onto the scope bar.
+    @Binding var dragged: Mapping?
+    /// Moves (false) or copies (true) a row to an app or to All Apps (nil), asking first on a conflict.
+    let place: (Mapping, String?, Bool) -> Void
+    /// Previews only: the row drawn as hovered.
+    var previewHover: UUID?
     @ObservedObject var store: Store
     @Binding var selection: UUID?
     @Binding var keyRecordingRow: UUID?
@@ -36,26 +46,42 @@ struct LayerList<Footer: View>: View {
                     // Lazy: only the rows on screen are built, so opening and switching pages cost the same
                     // for 12 rows or 100 (measured: 110 -> 40 ms to switch at 12 rows, 960 -> 50 ms at 100).
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(settings.layers) { layer in
-                            LayerTitle(layer: layer, runtime: runtime)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .padding(.init(top: 16, leading: 6, bottom: 6, trailing: 0))
-                            card(layer, columns)
+                        if let scope {
+                            if shownLayers.isEmpty { AppHint(name: appName(scope)) }
+                            ForEach(shownLayers) { layer in
+                                title(layer)
+                                card(layer, columns, general: nil)
+                            }
+                            if !settings.layers.isEmpty {
+                                Text("All Apps")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .padding(.init(top: 26, leading: 6, bottom: 0, trailing: 0))
+                            }
+                            // Ids of their own: the app's layers above have the same modifier sets.
+                            ForEach(settings.layers, id: \.generalID) { layer in
+                                title(layer)
+                                card(layer, columns, general: scope)
+                            }
+                        } else {
+                            ForEach(shownLayers) { layer in
+                                title(layer)
+                                card(layer, columns, general: nil)
+                            }
+                            footer
                         }
-                        footer
                     }
                     .padding(.horizontal, pagePadding)
                     .padding(.bottom, 14)
                 }
                 .onChange(of: store.follow) { _, follow in
-                    guard let follow else { return }
+                    // A row of another scope (a copy into another app) is not shown: never select it unseen.
+                    guard let follow, shownRow(follow.rowID) != nil else { return }
                     selection = follow.rowID
                     // After the new row has been laid out. The rows sit in lazy cards, which the scroll view
                     // cannot look into: first bring the layer (a direct child of the lazy stack) on screen so
                     // its rows get built, then centre the row.
                     DispatchQueue.main.async {
-                        if let layer = store.known(settings.deviceType)?.settings?.layers.first(where: { $0.rows.contains { $0.id == follow.rowID } }) {
+                        if let layer = store.known(settings.deviceType)?.settings?.layers(forApp: scope).first(where: { $0.rows.contains { $0.id == follow.rowID } }) {
                             proxy.scrollTo(layer.id, anchor: .top)
                         }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
@@ -68,27 +94,53 @@ struct LayerList<Footer: View>: View {
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
-        .onDeleteCommand { selection.map { store.send(.removeMapping($0)) } }
+        .onDeleteCommand { selection.flatMap(shownRow).map { store.send(.removeMapping($0.id)) } }
         .onKeyPress(.space) {
-            guard let id = selection, let row = settings.mappings.first(where: { $0.id == id }) else { return .ignored }
+            guard let id = selection, let row = shownRow(id) else { return .ignored }
             store.send(.setMappingEnabled(id, !row.enabled))
             return .handled
         }
     }
 
-    private func card(_ layer: Layer, _ columns: RowColumns) -> some View {
+    /// The layers of the shown scope's own rows.
+    private var shownLayers: [Layer] { settings.layers(forApp: scope) }
+
+    /// A row of the shown scope's own (editable) rows.
+    private func shownRow(_ id: UUID) -> Mapping? { settings.mappings(forApp: scope).first { $0.id == id } }
+
+    private func appName(_ id: String) -> String { apps.first { $0.bundleID == id }?.name ?? id }
+
+    private func title(_ layer: Layer) -> some View {
+        LayerTitle(layer: layer, runtime: runtime)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.init(top: 16, leading: 6, bottom: 6, trailing: 0))
+    }
+
+    /// `general`: the app whose view shows these general rows, dimmed and not edited.
+    private func card(_ layer: Layer, _ columns: RowColumns, general app: String?) -> some View {
         LazyVStack(spacing: 0) {
             ForEach(Array(layer.rows.enumerated()), id: \.element.id) { index, row in
                 if index > 0 { Divider() }
-                MappingRowView(row: row, settings: settings, runtime: runtime, isSelected: selection == row.id, columns: columns,
-                               keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store, follow: store.follow)
-                    .id(row.id)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        selection = row.id
-                        focused = true
-                    }
-                    .contextMenu { contextMenu(row) }
+                if let app {
+                    MappingRowView(row: row, settings: settings, runtime: runtime, isSelected: false, columns: columns,
+                                   keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store, follow: nil,
+                                   general: generalInApp(row, app), previewHover: previewHover == row.id)
+                        .contentShape(Rectangle())
+                        .onDrag { drag(row) }
+                } else {
+                    MappingRowView(row: row, settings: settings, runtime: runtime, isSelected: selection == row.id, columns: columns,
+                                   keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store, follow: store.follow,
+                                   previewHover: previewHover == row.id)
+                        .id(row.id)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            selection = row.id
+                            focused = true
+                        }
+                        .contextMenu { contextMenu(row) }
+                        .onDrag { drag(row) }
+                }
             }
         }
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
@@ -103,8 +155,43 @@ struct LayerList<Footer: View>: View {
         Button("Record Keys…") { keyRecordingRow = row.id }
             .disabled(row.action?.effect != .keyCombo)
         Button(row.enabled ? "Disable" : "Enable") { store.send(.setMappingEnabled(row.id, !row.enabled)) }
+        // Left out while no app is known: All Apps would be the only target, where the row already is.
+        if !apps.isEmpty {
+            let targets: [(id: String?, name: String)] = [(nil, "All Apps")] + apps.map { ($0.bundleID, $0.name) }
+            Menu("Move to") {
+                ForEach(targets.filter { $0.id != row.forApp }, id: \.name) { target in
+                    Button(target.name) { place(row, target.id, false) }
+                }
+            }
+            Menu("Copy to") {
+                ForEach(targets.filter { $0.id != row.forApp }, id: \.name) { target in
+                    Button(target.name) { place(row, target.id, true) }
+                }
+            }
+        }
         Divider()
         Button("Delete", role: .destructive) { store.send(.removeMapping(row.id)) }
+    }
+
+    private func generalInApp(_ row: Mapping, _ app: String) -> GeneralInApp {
+        let replacing = settings.isReplaced(row, frontApp: app)
+            ? settings.samePlace(as: row).first { $0.isActive && $0.forApp == app } : nil
+        return GeneralInApp(app: app, appName: appName(app),
+                            replacedBy: replacing.map { "\(runtime.chainDescription($0)) → \(actionDescription($0))" },
+                            override: { place(row, app, true) })
+    }
+
+    private func actionDescription(_ row: Mapping) -> String {
+        guard let action = row.action else { return "No Action" }
+        return action.effect == .keyCombo ? action.keys.map { $0.caps.joined() } ?? "No Keys" : effectLabel(action.effect)
+    }
+
+    /// The system's own drag image and pointer; only the id travels, and only inside Telekin.
+    private func drag(_ row: Mapping) -> NSItemProvider {
+        dragged = row
+        let provider = NSItemProvider()
+        provider.registerObject(row.id.uuidString as NSString, visibility: .ownProcess)
+        return provider
     }
 
     /// The free width is shared 1 : 1.15 between chain and action, but never

@@ -62,6 +62,14 @@ enum Snapshots {
             Case(name: "device-empty", size: page, view: AnyView(Telekin.page(Sample.device([])))),
             Case(name: "device-gamepad-remembered", size: page, view: AnyView(Telekin.page(Sample.gamepadRemembered))),
             Case(name: "device-gamepad-generic", size: page, view: AnyView(Telekin.page(Sample.gamepadGeneric))),
+            // Mappings per app (UI.yaml previews scope_*).
+            Case(name: "device-scope-no-apps", size: page, view: AnyView(Telekin.page(populated))),
+            Case(name: "device-scope-app", size: CGSize(width: 900, height: 1100), view: AnyView(Telekin.page(
+                Sample.withApps, apps: allApps, scope: Sample.claude, hover: hoveredGeneral))),
+            Case(name: "device-scope-drag", size: page, view: AnyView(Telekin.page(
+                Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.claude.bundleID)))),
+            Case(name: "device-scope-app-empty", size: page, view: AnyView(Telekin.page(
+                Sample.withApps, apps: allApps, scope: Sample.teams))),
             overlayCase("overlay-connected-100", Sample.r.name, 100, low: false),
             overlayCase("overlay-connected-50", Sample.r.name, 50, low: false),
             overlayCase("overlay-low-25", Sample.l.name, 25, low: true),
