@@ -41,15 +41,35 @@ private let combo = KeyCombo(modifiers: [.command, .shift], key: "F5")
     ])
 }
 
-@Test func aTapIsDownThenUpAtOnce() {
+@Test func aTapIsDownThenUpAtOnceWithTheModifiersAroundTheKey() {
     var state = ActionEventState()
-    let tapped = events(&state, .actionTapped(row(.keyCombo, keys: KeyCombo(modifiers: [], key: "Esc"))))
-    #expect(tapped.count == 2)
-    guard case let .key(down) = tapped[0], case let .key(up) = tapped[1] else {
-        Issue.record("no key events")
-        return
-    }
-    #expect(down.down && !up.down && down.keyCode == up.keyCode)
+    let fn: Set<KeyModifier> = [.shift, .command, .function]
+    #expect(events(&state, .actionTapped(row(.keyCombo, keys: combo))) == [
+        .key(KeyEvent(keyCode: 56, down: true, isModifier: true, flags: [.shift])),
+        .key(KeyEvent(keyCode: 55, down: true, isModifier: true, flags: [.shift, .command])),
+        .key(KeyEvent(keyCode: 96, down: true, isModifier: false, flags: fn)),
+        .key(KeyEvent(keyCode: 96, down: false, isModifier: false, flags: fn)),
+        .key(KeyEvent(keyCode: 55, down: false, isModifier: true, flags: [.shift])),
+        .key(KeyEvent(keyCode: 56, down: false, isModifier: true, flags: [])),
+    ])
+}
+
+@Test func aTapOfAPlainKeyIsItsDownAndUpEvent() {
+    var state = ActionEventState()
+    // Esc is key code 53 and carries no fn.
+    #expect(events(&state, .actionTapped(row(.keyCombo, keys: KeyCombo(modifiers: [], key: "Esc")))) == [
+        .key(KeyEvent(keyCode: 53, down: true, isModifier: false, flags: [])),
+        .key(KeyEvent(keyCode: 53, down: false, isModifier: false, flags: [])),
+    ])
+}
+
+@Test func aTapOfAMouseButtonIsAPressAndARelease() {
+    var state = ActionEventState()
+    let at = Point(x: 100, y: 100)
+    #expect(events(&state, .actionTapped(row(.rightClick))) == [
+        .mouseButton(.right, down: true, clickCount: 1, at: at),
+        .mouseButton(.right, down: false, clickCount: 1, at: at),
+    ])
 }
 
 @Test func aCharacterIsFoundOnTheCurrentLayout() {
@@ -126,6 +146,55 @@ private let combo = KeyCombo(modifiers: [.command, .shift], key: "F5")
             == .mouseButton(.left, down: false, clickCount: 2, at: Point(x: 100, y: 100)))
 }
 
+@Test func theDoubleClickDistanceIsLessThanFourPointsOnEachAxis() {
+    func second(_ dx: Double, _ dy: Double) -> Int {
+        var state = ActionEventState()
+        let click = row(.leftClick)
+        _ = events(&state, .actionStarted(click))
+        _ = events(&state, .actionEnded(click))
+        let pointer = Pointer()
+        pointer.location = Point(x: 100 + dx, y: 100 + dy)
+        guard case let .mouseButton(_, _, count, _) = events(&state, .actionStarted(click), env: environment(at: t0 + 0.2, pointer: pointer))[0]
+        else { return -1 }
+        return count
+    }
+    #expect(second(3, 0) == 2)
+    #expect(second(4, 0) == 1)
+    #expect(second(-3, 0) == 2)
+    #expect(second(-4, 0) == 1)
+    #expect(second(0, 3) == 2)
+    #expect(second(0, 4) == 1)
+    #expect(second(0, -3) == 2)
+    #expect(second(0, -4) == 1)
+}
+
+@Test func theIntervalOfTheDoubleClickIsLessThanTheSystemValue() {
+    func second(after seconds: Double) -> Int {
+        var state = ActionEventState()
+        let click = row(.leftClick)
+        _ = events(&state, .actionStarted(click))
+        guard case let .mouseButton(_, _, count, _) = events(&state, .actionStarted(click), env: environment(at: t0 + seconds))[0]
+        else { return -1 }
+        return count
+    }
+    #expect(second(after: 0.4) == 2)
+    #expect(second(after: 0.5) == 1, "the interval is 0.5 s: not less than it")
+}
+
+@Test func theClickCountStartsAgainWhenTheButtonChanges() {
+    var state = ActionEventState()
+    func press(_ effect: Effect, at time: Double) -> Int {
+        guard case let .mouseButton(_, _, count, _) = events(&state, .actionStarted(row(effect)), env: environment(at: t0 + time))[0]
+        else { return -1 }
+        return count
+    }
+    #expect(press(.leftClick, at: 0) == 1)
+    #expect(press(.leftClick, at: 0.1) == 2)
+    #expect(press(.rightClick, at: 0.2) == 1, "another button")
+    #expect(press(.rightClick, at: 0.3) == 2)
+    #expect(press(.leftClick, at: 0.4) == 1, "back to the first button: the last click was the right one")
+}
+
 // MARK: streams
 
 private func stick(_ x: Double, _ y: Double) -> (UUID) -> StickVector { { _ in StickVector(x: x, y: y) } }
@@ -190,6 +259,18 @@ private func stick(_ x: Double, _ y: Double) -> (UUID) -> StickVector { { _ in S
     }
 }
 
+@Test func withTwoButtonsHeldTheLeftOneDecidesTheDrag() {
+    var state = ActionEventState()
+    _ = state.perform(.actionStarted(row(.mouseMove)), env: environment())
+    _ = state.perform(.actionStarted(row(.rightClick)), env: environment())
+    _ = state.perform(.actionStarted(row(.middleClick)), env: environment())
+    #expect(state.tick(seconds: 1.0 / 60, stick: stick(1, 0)) == [.pointerMove(step: Point(x: 26, y: 0), mode: .dragged(.right))],
+            "right before middle")
+    _ = state.perform(.actionStarted(row(.leftClick)), env: environment())
+    #expect(state.tick(seconds: 1.0 / 60, stick: stick(1, 0)) == [.pointerMove(step: Point(x: 27, y: 0), mode: .dragged(.left))],
+            "left before right")
+}
+
 @Test func theScrollStreamScrollsInPixelsAndTurnsTheHorizontalWheel() {
     var state = ActionEventState()
     _ = state.perform(.actionStarted(row(.scroll)), env: environment())
@@ -203,8 +284,54 @@ private func stick(_ x: Double, _ y: Double) -> (UUID) -> StickVector { { _ in S
     var state = ActionEventState()
     _ = state.perform(.actionStarted(row(.mouseMove)), env: environment())
     _ = state.perform(.actionStarted(row(.scroll)), env: environment())
+    // The streams are looked at in no fixed order.
     let result = state.tick(seconds: 1.0 / 60, stick: stick(0, 1))
-    #expect(result.count == 2)
-    #expect(result.contains(.pointerMove(step: Point(x: 0, y: -26), mode: .moved)))
-    #expect(result.contains(.scroll(vertical: 40, horizontal: 0)))
+    let expected: [SystemEvent] = [.pointerMove(step: Point(x: 0, y: -26), mode: .moved), .scroll(vertical: 40, horizontal: 0)]
+    #expect(result.map { "\($0)" }.sorted() == expected.map { "\($0)" }.sorted())
 }
+
+// Exact in binary: a tick of 1/16 s with the stick at 0.25 moves 6.25 points (100 a second) and scrolls
+// 9.375 pixels (150 a second), with the remainders .25 and .375 carried to the next tick.
+@Test func theScrollRemainderIsCarriedAcrossTicks() {
+    var state = ActionEventState()
+    _ = state.perform(.actionStarted(row(.scroll)), env: environment())
+    var verticals: [Int] = []
+    for _ in 0..<4 {
+        guard case let .scroll(vertical, horizontal) = state.tick(seconds: 1.0 / 16, stick: stick(0, 0.25))[0], horizontal == 0
+        else { Issue.record("no scroll event"); return }
+        verticals.append(vertical)
+    }
+    // 9.375, 9.75, 10.125, 9.5 (the carried .125 is the fourth tick's)
+    #expect(verticals == [9, 9, 10, 9])
+}
+
+@Test func theMouseRemainderIsCarriedAcrossTicksAndResetByTheTimerStart() {
+    var state = ActionEventState()
+    _ = state.perform(.actionStarted(row(.mouseMove)), env: environment())
+    func step() -> Double? {
+        guard case let .pointerMove(step, _) = state.tick(seconds: 1.0 / 16, stick: stick(0.25, 0))[0] else { return nil }
+        return step.x
+    }
+    #expect([step(), step(), step(), step()] == [6, 6, 6, 7], "6.25 four times: the fourth tick reaches 7")
+    state.resetRemainder()
+    #expect(step() == 6, "the carried .25 is gone")
+}
+
+@Test func resettingThePointerRemainderLeavesTheScrollRemainderAlone() {
+    var state = ActionEventState()
+    _ = state.perform(.actionStarted(row(.mouseMove)), env: environment())
+    _ = state.perform(.actionStarted(row(.scroll)), env: environment())
+    func tick() -> [String] {
+        state.tick(seconds: 1.0 / 16, stick: stick(0.25, 0)).map { "\($0)" }.sorted()
+    }
+    func expected(_ mouse: Int, _ scroll: Int) -> [String] {
+        [SystemEvent.pointerMove(step: Point(x: Double(mouse), y: 0), mode: .moved), .scroll(vertical: 0, horizontal: scroll)]
+            .map { "\($0)" }.sorted()
+    }
+    // Horizontal wheel: stick right scrolls by -9.375 pixels: -9, -9, -10 as the remainder builds up.
+    #expect(tick() == expected(6, -9))
+    #expect(tick() == expected(6, -9))
+    state.resetRemainder()
+    #expect(tick() == expected(6, -10), "the scroll remainder .75 was kept: 9.375 + .75 = 10.125")
+}
+

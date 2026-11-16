@@ -20,16 +20,22 @@ private func simpleReport(_ b1: UInt8 = 0, _ b2: UInt8 = 0, hat: UInt8 = 8) -> [
     [0x3F, b1, b2, hat, 0x00, 0x80, 0x00, 0x80, 0x00, 0x80, 0x00, 0x80]
 }
 
-/// Every full report after the first one carries a battery read, which the reducer takes only when the level
-/// changed: `battery: false` leaves those out, so a test sees only what the inputs did.
 private func feed(_ layout: JoyConLayout, _ state: inout JoyConDeviceState, _ report: [UInt8],
-                  deadZone: Int = 15, at time: Date = t0, battery: Bool = false) -> JoyConReportResult {
-    var (next, result) = layout.handle(report: report, state: state, deadZonePercent: deadZone, now: time)
+                  deadZone: Int = 15, at time: Date = t0) -> JoyConReportResult {
+    let (next, result) = layout.handle(report: report, state: state, deadZonePercent: deadZone, now: time)
     state = next
-    if !battery {
-        result.events = result.events.filter { if case .batteryRead = $0 { false } else { true } }
-    }
     return result
+}
+
+/// Every full report after the first one carries a battery read, in front of the input events; the reports built
+/// here have the battery byte 0.
+private let battery0 = JoyConReportEvent.batteryRead(level: 0)
+
+/// Equal, the stick vectors to within a hundredth.
+private func same(_ actual: [JoyConReportEvent], _ expected: [JoyConReportEvent]) -> Bool {
+    actual.count == expected.count && zip(actual, expected).allSatisfy { a, e in
+        if case let .stick(av) = a, case let .stick(ev) = e { abs(av.x - ev.x) < 0.01 && abs(av.y - ev.y) < 0.01 } else { a == e }
+    }
 }
 
 /// What the reducer gets for a report's events.
@@ -55,9 +61,9 @@ func everyRightButtonInFullModeIsPressedThenReleased(name: String, byte: Int, ma
     var state = JoyConDeviceState(stickMode: .precise, now: t0)
     var report = rightReport()
     report[byte] = UInt8(mask)
-    #expect(feed(right, &state, report).events == [.pressed(.button(name))])
-    #expect(feed(right, &state, report).events == [], "held: nothing new")
-    #expect(feed(right, &state, rightReport()).events == [.released(.button(name))])
+    #expect(feed(right, &state, report).events == [.pressed(.button(name))], "the first full report has no battery read")
+    #expect(feed(right, &state, report).events == [battery0], "held: nothing new but the battery")
+    #expect(feed(right, &state, rightReport()).events == [battery0, .released(.button(name))])
 }
 
 @Test(arguments: [
@@ -70,7 +76,7 @@ func everyLeftButtonInFullModeIsPressedThenReleased(name: String, byte: Int, mas
     var report = leftReport()
     report[byte] = UInt8(mask)
     #expect(feed(left, &state, report).events == [.pressed(.button(name))])
-    #expect(feed(left, &state, leftReport()).events == [.released(.button(name))])
+    #expect(feed(left, &state, leftReport()).events == [battery0, .released(.button(name))])
 }
 
 @Test(arguments: [
@@ -99,8 +105,7 @@ func everyLeftButtonInSimpleModeIsPressedThenReleased(name: String, byte1: Int, 
     var state = JoyConDeviceState(stickMode: .precise, now: t0)
     let both = feed(right, &state, rightReport(byte3: 0x08 | 0x80)).events
     #expect(both == [.pressed(.button("ZR")), .pressed(.button("A"))])
-    let released = feed(right, &state, rightReport()).events
-    #expect(released.count == 2 && released.contains(.released(.button("ZR"))) && released.contains(.released(.button("A"))))
+    #expect(feed(right, &state, rightReport()).events == [battery0, .released(.button("ZR")), .released(.button("A"))])
 }
 
 @Test func theHatOfTheSimpleModeGivesTheStickInputsAndAFixedHalfDeflection() {
@@ -134,46 +139,54 @@ func everyLeftButtonInSimpleModeIsPressedThenReleased(name: String, byte1: Int, 
 
 // MARK: stick
 
-@Test func theStickThroughAFullCircleCountsOneDirectionAtATime() {
+/// The direction at every 10° from 0° to 360°: it switches to up at 60°, to left at 150°, to down at 240° and
+/// back to right at 330°, the diagonals held by the hysteresis (measured on the code of 1.2.3).
+let circleDirections: [StickDirection] =
+    Array(repeating: .right, count: 6) + Array(repeating: .up, count: 9) + Array(repeating: .left, count: 9)
+    + Array(repeating: .down, count: 9) + Array(repeating: .right, count: 4)
+
+@Test func theStickThroughAFullCircleCountsOneDirectionAtATime() throws {
     var state = JoyConDeviceState(stickMode: .precise, now: t0)
-    var directions: [StickDirection] = []
-    for degrees in stride(from: 0, through: 360, by: 10) {
+    var previous: StickDirection?
+    for (step, degrees) in stride(from: 0, through: 360, by: 10).enumerated() {
         let radians = Double(degrees) * .pi / 180
-        let x = 2048 + Int((1400 * cos(radians)).rounded()), y = 2048 + Int((1400 * sin(radians)).rounded())
-        let result = feed(right, &state, rightReport(x: x, y: y))
-        let pressed = StickDirection.allCases.filter { state.pressed.contains(.stick($0)) }
-        #expect(pressed.count == 1, "\(degrees)°: one direction")
-        #expect(state.pressed.contains(.freeStick))
-        if let direction = pressed.first, directions.last != direction { directions.append(direction) }
-        // Release before press: a switch never holds both.
-        let events = result.events
-        if let released = events.firstIndex(where: { if case .released = $0 { true } else { false } }),
-           let pressedAt = events.firstIndex(where: { if case .pressed = $0 { true } else { false } }) {
-            #expect(released < pressedAt)
+        let rawX = Int((1400 * cos(radians)).rounded()), rawY = Int((1400 * sin(radians)).rounded())
+        let events = feed(right, &state, rightReport(x: 2048 + rawX, y: 2048 + rawY)).events
+        let direction = circleDirections[step]
+        var expected: [JoyConReportEvent] = step == 0 ? [] : [battery0]
+        if let previous, previous != direction {
+            // Release before press: a switch never holds both.
+            expected += [.released(.stick(previous)), .pressed(.stick(direction))]
+        } else if previous == nil {
+            expected += [.pressed(.stick(direction)), .pressed(.freeStick)]
         }
+        expected.append(.stick(StickVector(x: Double(rawX) / 1400, y: Double(rawY) / 1400)))
+        #expect(same(events, expected), "\(degrees)°: \(events)")
+        #expect(StickDirection.allCases.filter { state.pressed.contains(.stick($0)) } == [direction], "\(degrees)°")
+        previous = direction
     }
-    #expect(directions == [.right, .up, .left, .down, .right])
+    #expect(state.pressed == [.stick(.right), .freeStick])
 }
 
 @Test func theStickAcrossTheDeadZoneAndBack() {
     var state = JoyConDeviceState(stickMode: .precise, now: t0)
     func push(_ raw: Int) -> [JoyConReportEvent] { feed(right, &state, rightReport(y: 2048 + raw)).events }
+    let up: [JoyConReportEvent] = [.pressed(.stick(.up)), .pressed(.freeStick)]
     #expect(push(168) == [], "12 % is inside the dead zone")
-    let out = push(280)  // 20 %
-    #expect(out.count == 3)
-    #expect(Array(out.prefix(2)) == [.pressed(.stick(.up)), .pressed(.freeStick)])
-    if case let .stick(vector) = out[2] { #expect(abs(vector.y - 0.05 / 0.85) < 0.001 && vector.x == 0) } else { Issue.record("no stick event") }
-    #expect(push(1400) == [.stick(StickVector(x: 0, y: 1))])
-    #expect(push(280).count == 1, "back to 20 %: only the vector changes")
-    #expect(push(168) == [.stick(.zero)], "12 % is inside the release band: still pressed, vector zero")
+    // 20 %: a fifth of the way, the vector starts after the 15 % dead zone: 5 / 85.
+    #expect(same(push(280), [battery0] + up + [.stick(StickVector(x: 0, y: 0.05 / 0.85))]))
+    #expect(same(push(1400), [battery0, .stick(StickVector(x: 0, y: 1))]))
+    #expect(same(push(280), [battery0, .stick(StickVector(x: 0, y: 0.05 / 0.85))]), "back to 20 %: only the vector changes")
+    #expect(push(168) == [battery0, .stick(.zero)], "12 % is inside the release band: still pressed, vector zero")
     #expect(state.pressed == [.stick(.up), .freeStick])
-    #expect(push(126) == [.released(.stick(.up)), .released(.freeStick)], "9 % is past the band: released")
-    #expect(push(0) == [])
+    #expect(push(126) == [battery0, .released(.stick(.up)), .released(.freeStick)], "9 % is past the band: released")
+    #expect(push(0) == [battery0])
 }
 
 @Test func aDeadZoneOfZeroAndANearlyFullOne() {
     var state = JoyConDeviceState(stickMode: .precise, now: t0)
-    #expect(feed(right, &state, rightReport(x: 2048 + 40), deadZone: 0).events.first == .pressed(.stick(.right)))
+    #expect(same(feed(right, &state, rightReport(x: 2048 + 40), deadZone: 0).events,
+                 [.pressed(.stick(.right)), .pressed(.freeStick), .stick(StickVector(x: 40.0 / 1400, y: 0))]))
     var wide = JoyConDeviceState(stickMode: .precise, now: t0)
     #expect(feed(right, &wide, rightReport(y: 2048 + 1200), deadZone: 90).events.isEmpty, "86 % is inside a 90 % dead zone")
 }
@@ -181,8 +194,7 @@ func everyLeftButtonInSimpleModeIsPressedThenReleased(name: String, byte1: Int, 
 @Test func theLeftStickAtItsOwnOffset() {
     var state = JoyConDeviceState(stickMode: .precise, now: t0)
     let result = feed(left, &state, leftReport(x: 2048 - 1400))
-    #expect(result.events.prefix(2) == [.pressed(.stick(.left)), .pressed(.freeStick)])
-    #expect(result.events.last == .stick(StickVector(x: -1, y: 0)))
+    #expect(same(result.events, [.pressed(.stick(.left)), .pressed(.freeStick), .stick(StickVector(x: -1, y: 0))]))
 }
 
 @Test func aSimpleStickModeJoyConIgnoresTheAnalogStickInFullReports() {
@@ -196,9 +208,9 @@ func everyLeftButtonInSimpleModeIsPressedThenReleased(name: String, byte1: Int, 
     var state = JoyConDeviceState(stickMode: .simple, now: t0)
     _ = state.machine.gameChanged(true, now: t0)
     let result = feed(right, &state, rightReport(x: 2048 + 1400, y: 2048 + 1400))
-    // Up-right diagonal at the fixed half deflection; the vertical direction wins.
-    #expect(result.events.prefix(2) == [.pressed(.stick(.up)), .pressed(.freeStick)])
-    if case let .stick(vector) = result.events.last { #expect(abs(vector.x - 0.3536) < 0.001 && abs(vector.y - 0.3536) < 0.001) }
+    // Up-right diagonal at the fixed half deflection, 0.5 / √2 on each axis; the vertical direction wins.
+    let half = 0.5 / 2.0.squareRoot()
+    #expect(same(result.events, [.pressed(.stick(.up)), .pressed(.freeStick), .stick(StickVector(x: half, y: half))]))
 }
 
 // MARK: connect, battery, calibration
@@ -223,13 +235,13 @@ private func report(battery byte: UInt8) -> [UInt8] {
     }
     apply([.deviceConnected(joyConR)])
     // The first full report after a connect still carries the old level: logged, not read.
-    let first = feed(right, &state, report(battery: 0x6E), battery: true)
+    let first = feed(right, &state, report(battery: 0x6E))
     #expect(first.battery == BatteryReading(level: 6, charging: false))
     #expect(first.events == [])
     #expect(first.logs == ["report mode of Joy-Con (R) is now 0x30"])
     apply(reducerEvents(first.events, joyConR))
     #expect(outputs == [])
-    let second = feed(right, &state, report(battery: 0x6E), battery: true)
+    let second = feed(right, &state, report(battery: 0x6E))
     #expect(second.events == [.batteryRead(level: 75)])
     apply(reducerEvents(second.events, joyConR))
     #expect(outputs == [.showConnectionOverlay(name: "Joy-Con (R)", level: 75, low: false, delay: 4.5)])
@@ -247,7 +259,7 @@ private func report(battery byte: UInt8) -> [UInt8] {
     var state = JoyConDeviceState(stickMode: .simple, now: t0)
     let first = feed(right, &state, report(battery: 0x6E))
     #expect(first.modeCommands == [], "the full mode is held until the read")
-    let second = feed(right, &state, report(battery: 0x6E), at: t0 + 1, battery: true)
+    let second = feed(right, &state, report(battery: 0x6E), at: t0 + 1)
     #expect(second.events == [.batteryRead(level: 75)])
     #expect(second.modeCommands == [.requestSimple])
 }
@@ -282,7 +294,7 @@ private func calibrationReply(side: JoyConSide, centre: (Int, Int), below: (Int,
     #expect(!feed(right, &state, rightReport(), at: t0 + 3).requestCalibration)
     // The stick now reads against the calibrated centre: 2000/2100 is neutral.
     #expect(state.pressed.isEmpty)
-    #expect(feed(right, &state, rightReport(x: 2000, y: 2100), at: t0 + 4).events == [])
+    #expect(feed(right, &state, rightReport(x: 2000, y: 2100), at: t0 + 4).events == [battery0])
 }
 
 @Test func theCalibrationRequestsStopAfterTen() {
@@ -313,5 +325,8 @@ private func calibrationReply(side: JoyConSide, centre: (Int, Int), below: (Int,
             outputs += out
         }
     }
-    #expect(outputs == [.actionStarted(a), .actionEnded(a)])
+    // The second report's battery read (level 0) comes in front of the release and shows the overlay once.
+    #expect(outputs == [.actionStarted(a),
+                        .showConnectionOverlay(name: "Joy-Con (R)", level: 0, low: true, delay: 4.5),
+                        .actionEnded(a)])
 }
