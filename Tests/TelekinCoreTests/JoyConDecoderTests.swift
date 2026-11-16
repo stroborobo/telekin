@@ -36,7 +36,7 @@ let right = JoyConLayout.right
     ]
     for (byte3, byte4, name) in expected {
         let sample = right.decode(rightReport(byte3: byte3, byte4: byte4), deadZonePercent: 15)
-        #expect(sample?.pressed == [Input.button(name)], "\(name)")
+        #expect(sample?.pressed == [inputNamed(name)], "\(name)")
     }
 }
 

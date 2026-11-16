@@ -83,8 +83,8 @@ private func known(_ rows: [Mapping]) -> KnownDeviceType {
 }
 
 @Test func theStickClickIsLabelledInTitleCaseButKeepsItsStoredName() {
-    #expect(Input.button("Stick press").displayName == "Stick Press")
-    #expect(Input.button("Stick press").name == "Stick press")
-    #expect(Input.button("ZR").displayName == "ZR")
-    #expect(known([mapping([.button("ZR")], .button("Stick press"), key("F1"))]).chainDescription(mapping([.button("ZR")], .button("Stick press"), nil)) == "ZR + Stick Press")
+    #expect(known([]).label(of: .press(.joyCon)).name == "Stick Press")
+    #expect(Input.press(.joyCon).name == "Stick press")
+    #expect(known([]).label(of: .button("ZR")).name == "ZR")
+    #expect(known([mapping([.button("ZR")], .press(.joyCon), key("F1"))]).chainDescription(mapping([.button("ZR")], .press(.joyCon), nil)) == "ZR + Stick Press")
 }

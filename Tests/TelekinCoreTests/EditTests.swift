@@ -93,9 +93,10 @@ import Testing
 }
 
 @Test func theFreeStickCantBeSetAsAModifier() {
-    let a = mapping([], .button("A"), key("F12"))
-    let (state, _) = run(connected([a]), [(.setChain(a.id, modifiers: [.freeStick], input: .button("A")), t0)])
-    #expect(state.mapping(a.id) == a)
+    // `setChain` takes `Modifier`s, which have no case for it: it can't be written down.
+    #expect(Input.freeStick.asModifier == nil)
+    #expect(Input.free(.left).asModifier == nil)
+    #expect(Input.stick(.up).asModifier == .stick(.up))
 }
 
 @Test func aStickDirectionCanBeSetAsAModifier() {

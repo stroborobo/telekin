@@ -5,6 +5,8 @@ public enum DeviceEvent: Equatable, Sendable {
     public static let joyConStickID = ""
 
     case connected(DeviceType)
+    /// What the device calls its inputs, sent right after it connected.
+    case described(DeviceType, InputLabels)
     case disconnected(DeviceType)
     case pressed(DeviceType, Input)
     case released(DeviceType, Input)
@@ -17,6 +19,7 @@ public enum DeviceEvent: Equatable, Sendable {
     public var reducerEvent: Event? {
         switch self {
         case let .connected(type): .deviceConnected(type)
+        case let .described(type, labels): .inputsDescribed(type, labels)
         case let .disconnected(type): .deviceDisconnected(type)
         case let .pressed(type, input): .inputPressed(type, input)
         case let .released(type, input): .inputReleased(type, input)

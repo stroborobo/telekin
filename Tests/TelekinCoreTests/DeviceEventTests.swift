@@ -15,8 +15,11 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
 
 @Test func aJoyConsOneStickHasAnInternalIDAndItsInputsStayWithoutOne() {
     #expect(DeviceEvent.joyConStickID == "")
-    #expect(JoyConLayout.right.inputs.allSatisfy { $0.stickID == nil })
-    #expect(JoyConLayout.left.inputs.allSatisfy { $0.stickID == nil })
+    func writesAStickID(_ input: Input) -> Bool {
+        (try? JSONEncoder().encode(input)).flatMap { String(data: $0, encoding: .utf8) }?.contains("stickID") ?? true
+    }
+    #expect(JoyConLayout.right.inputs.allSatisfy { !writesAStickID($0) })
+    #expect(JoyConLayout.left.inputs.allSatisfy { !writesAStickID($0) })
 }
 
 /// The Joy-Con's decoding and the gamepad's reading are one reader: the same deflection, dead zone and held

@@ -1,8 +1,6 @@
 import SwiftUI
 import TelekinCore
 
-private let stickPress = Input.button("Stick press")
-
 /// A menu item with a checkmark on the current choice.
 private func choiceButton(_ title: String, symbol: String? = nil, selected: Bool, action: @escaping () -> Void) -> some View {
     Button(action: action) {
@@ -16,9 +14,9 @@ private func choiceButton(_ title: String, symbol: String? = nil, selected: Bool
     }
 }
 
-/// The menu behind every input chip: Record on Controller…, then Buttons and
-/// Stick (Direction ▸, Free, Press). `excluded` inputs are left out; the free
-/// stick only when `allowFree` is false.
+/// The menu behind every input chip: Record on Controller…, then what the Core
+/// describes (`KnownDeviceType.inputMenu`): the buttons, and per stick its
+/// directions, the free stick and its press.
 struct InputMenuItems: View {
     let known: KnownDeviceType
     let current: Input?
@@ -27,71 +25,26 @@ struct InputMenuItems: View {
     let record: (() -> Void)?
     let choose: (Input) -> Void
 
-    private var inputs: [Input] { TelekinCore.inputs(of: known.deviceType) }
-    private func symbol(for input: Input) -> String? { TelekinCore.symbol(of: input, on: known.deviceType) }
-    private func offered(_ input: Input) -> Bool { !excluded.contains(input) || input == current }
+    private func item(_ item: InputMenuItem) -> some View {
+        choiceButton(item.title, symbol: item.symbol, selected: item.selected) { choose(item.input) }
+    }
 
     var body: some View {
+        let menu = known.inputMenu(current: current, excluded: excluded, allowFree: allowFree)
         if let record, known.connected {
             Button("Record on Controller…", action: record)
             Divider()
         }
-        if known.deviceType.family == .gamepad {
-            gamepadBody
-        } else {
-            joyConBody
-        }
-    }
-
-    /// Buttons (the D-pad among them), then one section per stick.
-    @ViewBuilder private var gamepadBody: some View {
-        let stickButtons = Set([GamepadLayout.leftStick, GamepadLayout.rightStick].map(GamepadLayout.stickButton))
         Section("Buttons") {
-            ForEach(inputs.filter { $0.stick == .none && !stickButtons.contains($0) && offered($0) }, id: \.self) { input in
-                choiceButton(input.displayName, symbol: symbol(for: input), selected: input == current) { choose(input) }
-            }
+            ForEach(menu.buttons, id: \.input) { item($0) }
         }
-        ForEach([(GamepadLayout.leftStick, "Left Stick"), (GamepadLayout.rightStick, "Right Stick")], id: \.0) { id, title in
-            Section(title) {
+        ForEach(menu.sticks, id: \.title) { stick in
+            Section(stick.title) {
                 Menu("Direction") {
-                    ForEach(StickDirection.allCases, id: \.self) { direction in
-                        let input = GamepadLayout.stickInput(id, direction)
-                        if offered(input) {
-                            choiceButton(input.displayName, symbol: symbol(for: input),
-                                         selected: input == current) { choose(input) }
-                        }
-                    }
+                    ForEach(stick.directions, id: \.input) { item($0) }
                 }
-                if allowFree, offered(GamepadLayout.freeStick(id)) {
-                    choiceButton("Free", symbol: symbol(for: GamepadLayout.freeStick(id)), selected: current == GamepadLayout.freeStick(id)) { choose(GamepadLayout.freeStick(id)) }
-                }
-                if offered(GamepadLayout.stickButton(id)) {
-                    choiceButton("Click", symbol: symbol(for: GamepadLayout.stickButton(id)), selected: current == GamepadLayout.stickButton(id)) { choose(GamepadLayout.stickButton(id)) }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private var joyConBody: some View {
-        Section("Buttons") {
-            ForEach(inputs.filter { $0.stick == .none && $0 != stickPress && offered($0) }, id: \.self) { input in
-                choiceButton(input.displayName, symbol: symbol(for: input), selected: input == current) { choose(input) }
-            }
-        }
-        Section("Stick") {
-            Menu("Direction") {
-                ForEach(StickDirection.allCases, id: \.self) { direction in
-                    let input = Input.stick(direction)
-                    if offered(input) {
-                        choiceButton(direction.rawValue.capitalized, symbol: symbol(for: input), selected: input == current) { choose(input) }
-                    }
-                }
-            }
-            if allowFree, offered(.freeStick) {
-                choiceButton("Free", symbol: symbol(for: .freeStick), selected: current == .freeStick) { choose(.freeStick) }
-            }
-            if offered(stickPress) {
-                choiceButton("Press", symbol: symbol(for: stickPress), selected: current == stickPress) { choose(stickPress) }
+                if let free = stick.free { item(free) }
+                if let press = stick.press { item(press) }
             }
         }
     }

@@ -29,14 +29,14 @@ extension JoyConLayout {
     private static let simpleRight: [(input: Input, byte: Int, mask: UInt8)] = [
         (.button("A"), 1, 0x01), (.button("X"), 1, 0x02), (.button("B"), 1, 0x04), (.button("Y"), 1, 0x08),
         (.button("SL"), 1, 0x10), (.button("SR"), 1, 0x20),
-        (.button("+"), 2, 0x02), (.button("Stick press"), 2, 0x08), (.button("Home"), 2, 0x10),
+        (.button("+"), 2, 0x02), (.press(.joyCon), 2, 0x08), (.button("Home"), 2, 0x10),
         (.button("R"), 2, 0x40), (.button("ZR"), 2, 0x80),
     ]
 
     private static let simpleLeft: [(input: Input, byte: Int, mask: UInt8)] = [
         (.button("Left"), 1, 0x01), (.button("Down"), 1, 0x02), (.button("Up"), 1, 0x04), (.button("Right"), 1, 0x08),
         (.button("SL"), 1, 0x10), (.button("SR"), 1, 0x20),
-        (.button("−"), 2, 0x01), (.button("Stick press"), 2, 0x04), (.button("Capture"), 2, 0x20),
+        (.button("−"), 2, 0x01), (.press(.joyCon), 2, 0x04), (.button("Capture"), 2, 0x20),
         (.button("L"), 2, 0x40), (.button("ZL"), 2, 0x80),
     ]
 }

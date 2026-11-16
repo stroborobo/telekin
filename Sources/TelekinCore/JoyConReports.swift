@@ -72,10 +72,10 @@ extension JoyConLayout {
             } else if source == .analogAsHat {
                 // Held in full mode for a game: the stick acts as in the simple mode.
                 let stick = simpleStick(hat: hat(fromStick: sample.stick), previous: device.pressed)
-                publish(sample.pressed.filter { $0.stick == .none }.union(stick.pressed), stick.vector, &device, &result, now: now)
+                publish(sample.pressed.filter { $0.movedStick == nil }.union(stick.pressed), stick.vector, &device, &result, now: now)
             } else {
                 // Full reports while the stick mode is simple: buttons only.
-                publish(sample.pressed.filter { $0.stick == .none }, .zero, &device, &result, now: now)
+                publish(sample.pressed.filter { $0.movedStick == nil }, .zero, &device, &result, now: now)
             }
         case 0x3F:
             guard let simple = decodeSimple(report) else { return (device, result) }

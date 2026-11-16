@@ -84,9 +84,9 @@ struct SettingsView: View {
             // Esc dismisses the sheet; the Cancel button has already ended the recording.
             set: { if !$0 { store.cancelRecording(.escape) } }
         )) {
-            if let recording = store.state.recording {
+            if let recording = store.state.recording, let known = store.known(recording.deviceType) {
                 InputRecordingSheet(
-                    deviceType: recording.deviceType, chain: store.state.recordingChain,
+                    known: known, chain: store.state.recordingChain,
                     startedAt: recording.startedAt, timeout: Config.standard.recordingTimeout,
                     dropsFreeStick: store.state.recordingDropsFreeStick,
                     canSetManually: store.addedForRecording == recording.mappingID,

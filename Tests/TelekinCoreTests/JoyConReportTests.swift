@@ -34,7 +34,7 @@ private let battery0 = DeviceEvent.batteryRead(rt, level: 0)
 /// Equal, the stick vectors to within a hundredth.
 private func same(_ actual: [DeviceEvent], _ expected: [DeviceEvent]) -> Bool {
     actual.count == expected.count && zip(actual, expected).allSatisfy { a, e in
-        if case let .stick(_, aid, av) = a, case let .stick(_, eid, ev) = e { aid == eid && abs(av.x - ev.x) < 0.01 && abs(av.y - ev.y) < 0.01 } else { a == e }
+        if case let .stick(actualType, aid, av) = a, case let .stick(expectedType, eid, ev) = e { actualType == expectedType && aid == eid && abs(av.x - ev.x) < 0.01 && abs(av.y - ev.y) < 0.01 } else { a == e }
     }
 }
 
@@ -55,9 +55,9 @@ func everyRightButtonInFullModeIsPressedThenReleased(name: String, byte: Int, ma
     var state = JoyConDeviceState(stickMode: .precise, now: t0)
     var report = rightReport()
     report[byte] = UInt8(mask)
-    #expect(feed(right, &state, report).events == [.pressed(rt, .button(name))], "the first full report has no battery read")
+    #expect(feed(right, &state, report).events == [.pressed(rt, inputNamed(name))], "the first full report has no battery read")
     #expect(feed(right, &state, report).events == [battery0], "held: nothing new but the battery")
-    #expect(feed(right, &state, rightReport()).events == [battery0, .released(rt, .button(name))])
+    #expect(feed(right, &state, rightReport()).events == [battery0, .released(rt, inputNamed(name))])
 }
 
 @Test(arguments: [
@@ -69,8 +69,8 @@ func everyLeftButtonInFullModeIsPressedThenReleased(name: String, byte: Int, mas
     var state = JoyConDeviceState(stickMode: .precise, now: t0)
     var report = leftReport()
     report[byte] = UInt8(mask)
-    #expect(feed(left, &state, report).events == [.pressed(lt, .button(name))])
-    #expect(feed(left, &state, leftReport()).events == [DeviceEvent.batteryRead(lt, level: 0), .released(lt, .button(name))])
+    #expect(feed(left, &state, report).events == [.pressed(lt, inputNamed(name))])
+    #expect(feed(left, &state, leftReport()).events == [DeviceEvent.batteryRead(lt, level: 0), .released(lt, inputNamed(name))])
 }
 
 @Test(arguments: [
@@ -80,8 +80,8 @@ func everyLeftButtonInFullModeIsPressedThenReleased(name: String, byte: Int, mas
 func everyRightButtonInSimpleModeIsPressedThenReleased(name: String, byte1: Int, byte2: Int) {
     var state = JoyConDeviceState(stickMode: .simple, now: t0)
     let report = simpleReport(UInt8(byte1), UInt8(byte2))
-    #expect(feed(right, &state, report).events == [.pressed(rt, .button(name))])
-    #expect(feed(right, &state, simpleReport()).events == [.released(rt, .button(name))])
+    #expect(feed(right, &state, report).events == [.pressed(rt, inputNamed(name))])
+    #expect(feed(right, &state, simpleReport()).events == [.released(rt, inputNamed(name))])
 }
 
 @Test(arguments: [
@@ -91,8 +91,8 @@ func everyRightButtonInSimpleModeIsPressedThenReleased(name: String, byte1: Int,
 func everyLeftButtonInSimpleModeIsPressedThenReleased(name: String, byte1: Int, byte2: Int) {
     var state = JoyConDeviceState(stickMode: .simple, now: t0)
     let report = simpleReport(UInt8(byte1), UInt8(byte2))
-    #expect(feed(left, &state, report).events == [.pressed(lt, .button(name))])
-    #expect(feed(left, &state, simpleReport()).events == [.released(lt, .button(name))])
+    #expect(feed(left, &state, report).events == [.pressed(lt, inputNamed(name))])
+    #expect(feed(left, &state, simpleReport()).events == [.released(lt, inputNamed(name))])
 }
 
 @Test func twoButtonsAtOnceArePressedInDisplayOrderAndReleasedTogether() {

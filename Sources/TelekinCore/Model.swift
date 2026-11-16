@@ -24,11 +24,11 @@ public struct Action: Hashable, Codable, Sendable {
 public struct Mapping: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public var enabled: Bool
-    public var modifiers: Set<Input>
+    public var modifiers: Set<Modifier>
     public var input: Input?
     public var action: Action?
 
-    public init(id: UUID, enabled: Bool, modifiers: Set<Input>, input: Input?, action: Action?) {
+    public init(id: UUID, enabled: Bool, modifiers: Set<Modifier>, input: Input?, action: Action?) {
         self.id = id
         self.enabled = enabled
         self.modifiers = modifiers
@@ -44,8 +44,11 @@ public struct Mapping: Identifiable, Hashable, Codable, Sendable {
     public var isValid: Bool { isComplete && input?.kind == action?.kind }
     public var isActive: Bool { enabled && isValid }
 
+    /// The modifiers as inputs.
+    public var modifierInputs: Set<Input> { Set(modifiers.map(\.input)) }
+
     /// Modifiers plus the input.
-    public var chain: Set<Input> { modifiers.union(input.map { [$0] } ?? []) }
+    public var chain: Set<Input> { modifierInputs.union(input.map { [$0] } ?? []) }
 }
 
 /// precise: the full report mode with the analog stick (dead zone, speed by
@@ -73,6 +76,8 @@ public struct KnownDeviceType: Equatable, Sendable {
     /// Percent, 0 to 100; nil until read since the last connect (for good on a device that reports none). Live state, never stored.
     public var batteryLevel: Int?
     public var mappings: [Mapping] = []
+    /// What the device calls its inputs; set when it connects, never stored.
+    public var labels = InputLabels()
     public var held: Set<Input> = []
     public var taps: [Input: TapCandidate] = [:]
 
@@ -85,7 +90,7 @@ public struct KnownDeviceType: Equatable, Sendable {
     public var detected: Bool { connected && !configured }
     public func batteryLow(config: Config = .standard) -> Bool { batteryLevel.map { $0 <= config.batteryLowPercent } ?? false }
     public var activeMappings: [Mapping] { mappings.filter(\.isActive) }
-    public var modifierInputs: Set<Input> { activeMappings.reduce(into: []) { $0.formUnion($1.modifiers) } }
+    public var modifierInputs: Set<Input> { activeMappings.reduce(into: []) { $0.formUnion($1.modifierInputs) } }
     public var heldModifiers: Set<Input> { held.intersection(modifierInputs) }
 
     /// Duplicates fire together: same modifier set and the same input, or the
@@ -93,11 +98,15 @@ public struct KnownDeviceType: Equatable, Sendable {
     public func duplicates(of row: Mapping) -> [Mapping] {
         mappings.filter { other in
             other.id != row.id && other.isActive && other.modifiers == row.modifiers
-                && (other.input == row.input
-                    || (other.input?.stick == .free && row.input?.stick == .direction
-                        && other.input?.stickID == row.input?.stickID)
-                    || (other.input?.stick == .direction && row.input?.stick == .free
-                        && other.input?.stickID == row.input?.stickID))
+                && Self.fireTogether(other.input, row.input)
+        }
+    }
+
+    private static func fireTogether(_ a: Input?, _ b: Input?) -> Bool {
+        switch (a, b) {
+        case let (a?, b?): a.firesWith(b)
+        case (nil, nil): true
+        default: false
         }
     }
 

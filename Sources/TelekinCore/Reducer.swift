@@ -7,12 +7,14 @@ public enum Event: Equatable, Sendable {
     /// A percentage (a Joy-Con's five levels are 0, 25, 50, 75 and 100; the first full
     /// report after a connect doesn't count, see `ModeMachine.readsBattery`).
     case batteryRead(DeviceType, level: Int)
+    /// A connected device says what it calls its inputs (a gamepad: GameController's names and symbols by element key).
+    case inputsDescribed(DeviceType, InputLabels)
     case inputPressed(DeviceType, Input)
     case inputReleased(DeviceType, Input)
     case addMapping(DeviceType, id: UUID)
     case setMappingEnabled(UUID, Bool)
     case removeMapping(UUID)
-    case setChain(UUID, modifiers: Set<Input>, input: Input?)
+    case setChain(UUID, modifiers: Set<Modifier>, input: Input?)
     case assignAction(UUID, Action?)
     case quit
     case appStarted(firstStart: Bool, granted: Bool)
@@ -72,6 +74,10 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
             outputs.append(.showConnectionOverlay(name: type.name, level: level, low: level <= low, delay: delay))
         }
 
+    case let .inputsDescribed(type, labels):
+        guard let index = next.devices.firstIndex(where: { $0.deviceType == type }) else { break }
+        next.devices[index].labels = labels
+
     case let .deviceDisconnected(type):
         guard let index = next.devices.firstIndex(where: { $0.deviceType == type }),
               next.devices[index].connectedCount > 0 else { break }
@@ -106,7 +112,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         if known.modifierInputs.contains(input) {
             known.taps[input] = TapCandidate(modifiersAtPress: modsBefore, pressedAt: now, interrupted: false)
         } else {
-            for row in known.activeMappings where row.input == input && row.modifiers == modsBefore {
+            for row in known.activeMappings where row.input == input && row.modifierInputs == modsBefore {
                 next.running.insert(row.id)
                 outputs.append(.actionStarted(row))
             }
@@ -122,7 +128,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
            !tap.interrupted, now.timeIntervalSince(tap.pressedAt) < config.tapDuration {
             // A tap can't stream, so continuous rows ignore it.
             for row in next.devices[index].activeMappings
-            where row.input == input && row.modifiers == tap.modifiersAtPress && row.action?.kind == .trigger {
+            where row.input == input && row.modifierInputs == tap.modifiersAtPress && row.action?.kind == .trigger {
                 outputs.append(.actionTapped(row))
             }
         }
@@ -141,7 +147,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         for index in next.devices.indices { next.devices[index].mappings.removeAll { $0.id == id } }
 
     case let .setChain(id, modifiers, input):
-        guard next.recording == nil, !modifiers.contains(where: { $0.stick == .free }) else { break }
+        guard next.recording == nil else { break }
         outputs += endRunning(&next) { _, row in row.id == id }
         next.updateMapping(id) {
             $0.modifiers = modifiers

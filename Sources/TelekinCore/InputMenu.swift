@@ -1,0 +1,60 @@
+/// One entry of the input menu: what it picks, how it reads, its symbol, and
+/// whether it is the current choice (a checkmark).
+public struct InputMenuItem: Equatable, Sendable {
+    public let input: Input
+    public let title: String
+    public let symbol: String?
+    public let selected: Bool
+}
+
+/// One stick of the input menu: its directions (a submenu, even when every
+/// one is left out), the free stick and its press, in that order.
+public struct InputMenuStick: Equatable, Sendable {
+    public let title: String
+    public let directions: [InputMenuItem]
+    public let free: InputMenuItem?
+    public let press: InputMenuItem?
+}
+
+/// The menu behind every input chip, as the Core describes it: the buttons,
+/// then one section per stick. The view renders this and decides nothing.
+public struct InputMenu: Equatable, Sendable {
+    public let buttons: [InputMenuItem]
+    public let sticks: [InputMenuStick]
+}
+
+extension KnownDeviceType {
+    /// The input menu of this device type. `excluded` inputs are left out
+    /// (the current one never); the free stick only when `allowFree` is false.
+    public func inputMenu(current: Input?, excluded: Set<Input>, allowFree: Bool) -> InputMenu {
+        func item(_ input: Input, title: String? = nil) -> InputMenuItem? {
+            guard !excluded.contains(input) || input == current else { return nil }
+            let label = label(of: input)
+            return InputMenuItem(input: input, title: title ?? label.name, symbol: label.symbol, selected: input == current)
+        }
+
+        switch deviceType.family {
+        case .gamepad:
+            return InputMenu(
+                buttons: GamepadLayout.buttons.compactMap { item($0) },
+                sticks: [(Stick.left, "Left Stick"), (Stick.right, "Right Stick")].map { stick, title in
+                    InputMenuStick(
+                        title: title,
+                        directions: StickDirection.allCases.compactMap { item(.direction($0, stick)) },
+                        free: allowFree ? item(.free(stick), title: "Free") : nil,
+                        press: item(.press(stick), title: "Click"))
+                })
+        case .joyCon:
+            let buttons = (JoyConLayout.forDeviceType(deviceType)?.inputs ?? []).filter { input in
+                if case .button = input { true } else { false }
+            }
+            return InputMenu(
+                buttons: buttons.compactMap { item($0) },
+                sticks: [InputMenuStick(
+                    title: "Stick",
+                    directions: StickDirection.allCases.compactMap { item(.stick($0), title: $0.rawValue.capitalized) },
+                    free: allowFree ? item(.freeStick, title: "Free") : nil,
+                    press: item(.press(.joyCon), title: "Press"))])
+        }
+    }
+}

@@ -8,45 +8,61 @@ public struct InputLabel: Equatable, Sendable {
     public init(name: String, symbol: String? = nil) { self.name = name; self.symbol = symbol }
 }
 
-/// What the connected gamepads call their inputs. The stored key stays the
-/// same on every brand ("Button A"); what the user sees follows the device in
-/// hand, from GameController's `localizedName` and `sfSymbolsName`. Filled by
-/// the app shell on connect; a key nobody described shows as itself.
-public final class DeviceLabels: @unchecked Sendable {
-    public static let shared = DeviceLabels()
+/// What a gamepad type calls its inputs. The stored key stays the same on
+/// every brand ("Button A"); what the user sees follows the device in hand,
+/// from GameController's `localizedName` and `sfSymbolsName`. Filled by an
+/// event when the device connects; a key nobody described shows as itself.
+public struct InputLabels: Equatable, Sendable {
+    private var byKey: [String: InputLabel]
 
-    private let lock = NSLock()
-    private var byKey: [String: InputLabel] = [:]
-    private var symbolByName: [String: String] = [:]
+    public init(_ byKey: [String: InputLabel] = [:]) { self.byKey = byKey }
 
-    public func register(_ labels: [String: InputLabel]) {
-        lock.lock(); defer { lock.unlock() }
-        for (key, label) in labels {
-            byKey[key] = label
-            if let symbol = label.symbol { symbolByName[label.name] = symbol }
-        }
-    }
-
-    public func knows(_ key: String) -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        return byKey[key] != nil
-    }
-
-    public func label(for input: Input) -> InputLabel {
-        lock.lock(); defer { lock.unlock() }
-        if let label = byKey[input.name] { return label }
+    func label(of input: Input) -> InputLabel {
+        if let described = byKey[input.name] { return described }
         // The free stick has no element of its own in GameController.
-        if input.stick == .free, let id = input.stickID {
-            let side = id.hasPrefix("Left") ? "Left" : id.hasPrefix("Right") ? "Right" : id
-            return InputLabel(name: "\(side) Stick", symbol: id.hasPrefix("Right") ? "r.joystick" : "l.joystick")
+        switch input {
+        case .free(.left): return InputLabel(name: "Left Stick", symbol: "l.joystick")
+        case .free(.right): return InputLabel(name: "Right Stick", symbol: "r.joystick")
+        default: return InputLabel(name: input.name)
         }
-        return InputLabel(name: input.name)
+    }
+}
+
+extension KnownDeviceType {
+    /// How the user sees one input of this device type: its name and, when it
+    /// has one, an SF Symbol name (then chips show the symbol alone). A
+    /// gamepad's come from the device (`labels`); a Joy-Con's from a fixed
+    /// table in the same symbol family, l.* on the left Joy-Con, r.* on the right.
+    public func label(of input: Input) -> InputLabel {
+        switch deviceType.family {
+        case .gamepad: labels.label(of: input)
+        case .joyCon: joyConLabel(of: input)
+        }
     }
 
-    /// The symbol of the input a chip shows under this text.
-    public func symbol(forDisplayName name: String) -> String? {
-        lock.lock(); defer { lock.unlock() }
-        return symbolByName[name]
+    private func joyConLabel(of input: Input) -> InputLabel {
+        let side = JoyConLayout.forDeviceType(deviceType)?.side == .left ? "l" : "r"
+        switch input {
+        case .press: return InputLabel(name: "Stick Press", symbol: "\(side).joystick.press.down")
+        case .free: return InputLabel(name: input.name, symbol: "\(side).joystick")
+        case let .direction(direction, _):
+            return InputLabel(name: input.name, symbol: "\(side).joystick.tilt.\(direction.rawValue)")
+        case let .button(key):
+            let symbol: String? = switch key {
+            case "ZR": "zr.rectangle.roundedtop"
+            case "ZL": "zl.rectangle.roundedtop"
+            case "R": "r.rectangle.roundedbottom"
+            case "L": "l.rectangle.roundedbottom"
+            case "A", "B", "X", "Y": "\(key.lowercased()).circle"
+            case "+": "plus.circle"
+            case "−": "minus.circle"
+            case "Home": "house.circle"
+            case "Capture": "camera.circle"
+            case "Up", "Down", "Left", "Right": "dpad.\(key.lowercased()).fill"
+            default: nil
+            }
+            return InputLabel(name: key, symbol: symbol)
+        }
     }
 }
 
@@ -58,14 +74,12 @@ public enum GamepadLayout {
     public static let leftStick = "Left Thumbstick"
     public static let rightStick = "Right Thumbstick"
 
-    public static func stickInput(_ id: String, _ direction: StickDirection) -> Input {
-        Input(name: "\(id) \(direction.rawValue.capitalized)", stick: .direction, stickID: id)
-    }
+    public static func stickInput(_ stick: Stick, _ direction: StickDirection) -> Input { .direction(direction, stick) }
 
-    public static func freeStick(_ id: String) -> Input { Input(name: id, stick: .free, stickID: id) }
+    public static func freeStick(_ stick: Stick) -> Input { .free(stick) }
 
     /// The click of a stick is a button; the stick belongs to it by name only.
-    public static func stickButton(_ id: String) -> Input { .button("\(id) Button") }
+    public static func stickButton(_ stick: Stick) -> Input { .press(stick) }
 
     public static let buttons: [Input] = [
         "Left Shoulder", "Right Shoulder", "Left Trigger", "Right Trigger",
@@ -74,11 +88,11 @@ public enum GamepadLayout {
         "Button Menu", "Button Options", "Button Home",
     ].map(Input.button)
 
-    public static func stickInputs(_ id: String) -> [Input] {
-        [stickButton(id)] + StickDirection.allCases.map { stickInput(id, $0) } + [freeStick(id)]
+    public static func stickInputs(_ stick: Stick) -> [Input] {
+        [stickButton(stick)] + StickDirection.allCases.map { stickInput(stick, $0) } + [freeStick(stick)]
     }
 
-    public static let inputs: [Input] = buttons + stickInputs(leftStick) + stickInputs(rightStick)
+    public static let inputs: [Input] = buttons + stickInputs(.left) + stickInputs(.right)
 }
 
 /// Every input a device type offers, in display order; empty for a type
@@ -87,39 +101,5 @@ public func inputs(of type: DeviceType) -> [Input] {
     switch type.family {
     case .joyCon: JoyConLayout.forDeviceType(type)?.inputs ?? []
     case .gamepad: GamepadLayout.inputs
-    }
-}
-
-/// The SF Symbol a chip shows for an input instead of its name, or nil when it
-/// has none (then the name is shown as text). A gamepad's come from the device
-/// (`DeviceLabels`); a Joy-Con's from a fixed table in the same symbol family,
-/// l.* on the left Joy-Con and r.* on the right.
-public func symbol(of input: Input, on type: DeviceType) -> String? {
-    switch type.family {
-    case .gamepad:
-        return DeviceLabels.shared.label(for: input).symbol
-    case .joyCon:
-        let side = JoyConLayout.forDeviceType(type)?.side == .left ? "l" : "r"
-        switch input.stick {
-        case .free: return "\(side).joystick"
-        case .direction:
-            guard let direction = StickDirection.allCases.first(where: { .stick($0) == input }) else { return nil }
-            return "\(side).joystick.tilt.\(direction.rawValue)"
-        case .none:
-            switch input.name {
-            case "ZR": return "zr.rectangle.roundedtop"
-            case "ZL": return "zl.rectangle.roundedtop"
-            case "R": return "r.rectangle.roundedbottom"
-            case "L": return "l.rectangle.roundedbottom"
-            case "A", "B", "X", "Y": return "\(input.name.lowercased()).circle"
-            case "+": return "plus.circle"
-            case "−": return "minus.circle"
-            case "Home": return "house.circle"
-            case "Capture": return "camera.circle"
-            case "Stick press": return "\(side).joystick.press.down"
-            case "Up", "Down", "Left", "Right": return "dpad.\(input.name.lowercased()).fill"
-            default: return nil
-            }
-        }
     }
 }

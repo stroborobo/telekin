@@ -15,7 +15,7 @@ func aCardinalHatPressesThatDirectionAndTheFreeStick(hat: Hat, direction: StickD
 
 @Test func aDiagonalPressesAtMostOneDirection() {
     for hat in [Hat.upRight, .upLeft, .downRight, .downLeft] {
-        let directions = simpleStick(hat: hat, previous: []).pressed.filter { $0.stick == .direction }
+        let directions = simpleStick(hat: hat, previous: []).pressed.filter { $0.movedStick != nil && $0.kind == .trigger }
         #expect(directions.count == 1)
     }
 }

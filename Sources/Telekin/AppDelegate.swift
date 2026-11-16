@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let output = ActionOutput(stick: { [weak self] id in
             guard let self, let owner = store.state.devices.first(where: { $0.mappings.contains { $0.id == id } })
             else { return .zero }
-            let key = owner.mappings.first { $0.id == id }?.input?.stickID ?? DeviceEvent.joyConStickID
+            let key = owner.mappings.first { $0.id == id }?.input?.movedStick?.id ?? DeviceEvent.joyConStickID
             return sticks[owner.deviceType]?[key] ?? .zero
         })
         store.perform = { [weak self] action in

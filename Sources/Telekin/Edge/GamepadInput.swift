@@ -55,13 +55,13 @@ final class GamepadInput {
               let gamepad = controller.extendedGamepad else { return }
         let pad = Pad(controller: controller, type: type)
         pads[ObjectIdentifier(controller)] = pad
-        DeviceLabels.shared.register(Self.labels(of: controller))
         gamepad.valueChangedHandler = { [weak self, weak pad] gamepad, _ in
             guard let self, let pad else { return }
             update(pad, from: gamepad)
         }
         log("gamepad connected: \(type.name) (\(controller.vendorName ?? "no name"))")
         onEvent(.connected(type))
+        onEvent(.described(type, InputLabels(Self.labels(of: controller))))
         readBattery(pad)
         // A battery GameController doesn't know (the Elite 2 gives level 0 with state unknown) comes through Bluetooth.
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self, weak pad] in

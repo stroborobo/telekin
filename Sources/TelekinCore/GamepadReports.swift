@@ -44,15 +44,16 @@ public func readGamepad(_ gamepad: GamepadSnapshot, type: DeviceType, state: Gam
     add(.button("Button Menu"), gamepad.buttonMenu)
     add(.button("Button Options"), gamepad.buttonOptions)
     add(.button("Button Home"), gamepad.buttonHome)
-    add(GamepadLayout.stickButton(GamepadLayout.leftStick), gamepad.leftThumbstickButton)
-    add(GamepadLayout.stickButton(GamepadLayout.rightStick), gamepad.rightThumbstickButton)
+    add(GamepadLayout.stickButton(.left), gamepad.leftThumbstickButton)
+    add(GamepadLayout.stickButton(.right), gamepad.rightThumbstickButton)
 
-    for (id, stick) in [(GamepadLayout.leftStick, gamepad.leftStick), (GamepadLayout.rightStick, gamepad.rightStick)] {
+    for (which, stick) in [(Stick.left, gamepad.leftStick), (Stick.right, gamepad.rightStick)] {
+        let id = which.id
         let read = StickReading.read(x: stick.x, y: stick.y, deadZonePercent: deadZonePercent, held: next.heldDirection[id])
         next.heldDirection[id] = read.direction
         if let direction = read.direction {
-            pressed.insert(GamepadLayout.stickInput(id, direction))
-            pressed.insert(GamepadLayout.freeStick(id))
+            pressed.insert(GamepadLayout.stickInput(which, direction))
+            pressed.insert(GamepadLayout.freeStick(which))
         }
         if read.vector != (next.vectors[id] ?? .zero) {
             next.vectors[id] = read.vector

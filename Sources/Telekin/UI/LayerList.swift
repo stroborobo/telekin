@@ -36,7 +36,7 @@ struct LayerList<Footer: View>: View {
                     // for 12 rows or 100 (measured: 110 -> 40 ms to switch at 12 rows, 960 -> 50 ms at 100).
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(known.layers) { layer in
-                            LayerTitle(layer: layer, deviceType: known.deviceType)
+                            LayerTitle(layer: layer, known: known)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                                 .padding(.init(top: 16, leading: 6, bottom: 6, trailing: 0))
@@ -125,7 +125,7 @@ struct LayerList<Footer: View>: View {
         var longest: CGFloat = 0
         for row in known.mappings {
             var width = row.input.map(chipWidth) ?? Self.textChipWidth("Choose Input")
-            for modifier in row.modifiers { width += chipWidth(modifier) + 16 }
+            for modifier in row.modifiers { width += chipWidth(modifier.input) + 16 }
             if known.tapOnly(row) { width += 30 }
             longest = max(longest, width)
         }
@@ -133,7 +133,8 @@ struct LayerList<Footer: View>: View {
     }
 
     private func chipWidth(_ input: Input) -> CGFloat {
-        symbol(of: input, on: known.deviceType) == nil ? Self.textChipWidth(input.displayName) : 32
+        let label = known.label(of: input)
+        return label.symbol == nil ? Self.textChipWidth(label.name) : 32
     }
 
     private static func textChipWidth(_ text: String) -> CGFloat { CGFloat(text.count) * 7.5 + 24 }

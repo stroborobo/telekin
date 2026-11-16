@@ -25,9 +25,9 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
     func row(_ input: Input, _ effect: Effect) -> Mapping {
         Mapping(id: UUID(), enabled: true, modifiers: [], input: input, action: Action(effect: effect, keys: nil))
     }
-    let free = row(GamepadLayout.freeStick(GamepadLayout.leftStick), .mouseMove)
-    let sameStick = row(GamepadLayout.stickInput(GamepadLayout.leftStick, .up), .missionControl)
-    let otherStick = row(GamepadLayout.stickInput(GamepadLayout.rightStick, .up), .missionControl)
+    let free = row(GamepadLayout.freeStick(.left), .mouseMove)
+    let sameStick = row(GamepadLayout.stickInput(.left, .up), .missionControl)
+    let otherStick = row(GamepadLayout.stickInput(.right, .up), .missionControl)
     known.mappings = [free, sameStick, otherStick]
     #expect(known.duplicates(of: free).map(\.id) == [sameStick.id])
 }
@@ -51,7 +51,7 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
     #expect(try String(data: encoder.encode(Input.freeStick), encoding: .utf8) == #"{"name":"Stick","stick":"free"}"#)
-    let left = GamepadLayout.stickInput(GamepadLayout.leftStick, .up)
+    let left = GamepadLayout.stickInput(.left, .up)
     #expect(try JSONDecoder().decode(Input.self, from: encoder.encode(left)) == left)
 }
 
@@ -61,7 +61,7 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
     var known = KnownDeviceType(deviceType: pad, deadZonePercent: 20)
     known.configured = true
     known.mappings = [Mapping(id: UUID(), enabled: true, modifiers: [.button("Left Shoulder")],
-                              input: GamepadLayout.freeStick(GamepadLayout.rightStick),
+                              input: GamepadLayout.freeStick(.right),
                               action: Action(effect: .scroll, keys: nil))]
     let file = SettingsFile(url: url)
     try file.save(AppState(devices: [known]))
@@ -72,13 +72,24 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
 }
 
 @Test func labelsFollowTheDeviceAndFallBackToTheKey() {
-    DeviceLabels.shared.register(["Button A": InputLabel(name: "A Button", symbol: "a.circle")])
-    #expect(Input.button("Button A").displayName == "A Button")
-    #expect(DeviceLabels.shared.symbol(forDisplayName: "A Button") == "a.circle")
-    #expect(Input.button("Button Y").displayName == "Button Y")
-    #expect(GamepadLayout.freeStick(GamepadLayout.leftStick).displayName == "Left Stick")
-    #expect(GamepadLayout.freeStick(GamepadLayout.rightStick).displayName == "Right Stick")
-    #expect(Input.button("Stick press").displayName == "Stick Press")
+    let labels = InputLabels(["Button A": InputLabel(name: "A Button", symbol: "a.circle")])
+    #expect(label(of: .button("Button A"), on: pad, labels).name == "A Button")
+    #expect(label(of: .button("Button A"), on: pad, labels).symbol == "a.circle")
+    #expect(label(of: .button("Button Y"), on: pad, labels).name == "Button Y")
+    #expect(label(of: GamepadLayout.freeStick(.left), on: pad, labels).name == "Left Stick")
+    #expect(label(of: GamepadLayout.freeStick(.right), on: pad, labels).name == "Right Stick")
+    #expect(label(of: .press(.joyCon), on: DeviceType(name: "Joy-Con (R)")).name == "Stick Press")
+}
+
+/// How a known device type of `type` with these labels shows `input`.
+private func label(of input: Input, on type: DeviceType, _ labels: InputLabels = InputLabels()) -> InputLabel {
+    var known = KnownDeviceType(deviceType: type, deadZonePercent: 15)
+    known.labels = labels
+    return known.label(of: input)
+}
+
+private func symbol(of input: Input, on type: DeviceType, _ labels: InputLabels = InputLabels()) -> String? {
+    label(of: input, on: type, labels).symbol
 }
 
 // MARK: stick
@@ -111,9 +122,9 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
 private let leftID = GamepadLayout.leftStick
 private let rightID = GamepadLayout.rightStick
 
-private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Input>, input: Input)? {
+private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Modifier>, input: Input)? {
     var recogniser = ChainRecogniser()
-    var result: (modifiers: Set<Input>, input: Input)?
+    var result: (modifiers: Set<Modifier>, input: Input)?
     for (down, input) in steps {
         if down { recogniser.pressed(input) } else if let chain = recogniser.released(input) { result = chain }
     }
@@ -121,31 +132,31 @@ private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Input>, input: 
 }
 
 @Test func aGamepadStickMovedOneWayRecordsThatSticksDirection() {
-    let up = GamepadLayout.stickInput(leftID, .up)
-    let chain = record([(true, up), (true, GamepadLayout.freeStick(leftID)), (false, GamepadLayout.freeStick(leftID)), (false, up)])
+    let up = GamepadLayout.stickInput(.left, .up)
+    let chain = record([(true, up), (true, GamepadLayout.freeStick(.left)), (false, GamepadLayout.freeStick(.left)), (false, up)])
     #expect(chain?.input == up)
     #expect(chain?.modifiers == [])
 }
 
 @Test func aGamepadStickMovedSeveralWaysRecordsItsFreeStick() {
-    let up = GamepadLayout.stickInput(leftID, .up), side = GamepadLayout.stickInput(leftID, .left)
+    let up = GamepadLayout.stickInput(.left, .up), side = GamepadLayout.stickInput(.left, .left)
     let chain = record([(true, up), (false, up), (true, side), (false, side)])
-    #expect(chain?.input == GamepadLayout.freeStick(leftID))
+    #expect(chain?.input == GamepadLayout.freeStick(.left))
 }
 
 @Test func theTwoSticksOfAGamepadDontMerge() {
-    let l = GamepadLayout.stickInput(leftID, .up), r = GamepadLayout.stickInput(rightID, .down)
+    let l = GamepadLayout.stickInput(.left, .up), r = GamepadLayout.stickInput(.right, .down)
     let chain = record([(true, l), (true, r), (false, l), (false, r)])
-    #expect(chain?.modifiers == [l])
+    #expect(chain?.modifiers == [.direction(.up, .left)])
     #expect(chain?.input == r)
 }
 
 @Test func aFreeGamepadStickBeforeTheLastInputIsLeftOutAndWarned() {
     var recogniser = ChainRecogniser()
-    let a = GamepadLayout.stickInput(leftID, .up), b = GamepadLayout.stickInput(leftID, .down)
+    let a = GamepadLayout.stickInput(.left, .up), b = GamepadLayout.stickInput(.left, .down)
     recogniser.pressed(a); recogniser.pressed(b); recogniser.pressed(.button("Button A"))
     #expect(recogniser.dropsFreeStick)
-    #expect(recogniser.chainSoFar == [GamepadLayout.freeStick(leftID), .button("Button A")])
+    #expect(recogniser.chainSoFar == [GamepadLayout.freeStick(.left), .button("Button A")])
     _ = recogniser.released(a); _ = recogniser.released(b)
     let chain = recogniser.released(.button("Button A"))
     #expect(chain?.modifiers == [])
@@ -159,13 +170,9 @@ private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Input>, input: 
 }
 
 @Test func noFreeStickOfAGamepadIsAModifier() {
-    let modifier = GamepadLayout.freeStick(rightID)
-    var known = KnownDeviceType(deviceType: pad, deadZonePercent: 15)
-    known.configured = true
-    let id = UUID()
-    known.mappings = [Mapping(id: id, enabled: true, modifiers: [], input: nil, action: nil)]
-    let state = AppState(devices: [known])
-    #expect(reduce(state, .setChain(id, modifiers: [modifier], input: .button("Button A")), now: t0).0 == state)
+    #expect(GamepadLayout.freeStick(.right).asModifier == nil)
+    #expect(GamepadLayout.freeStick(.left).asModifier == nil)
+    #expect(GamepadLayout.stickInput(.right, .up).asModifier == .direction(.up, .right))
 }
 
 // MARK: chip symbols
@@ -177,7 +184,7 @@ private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Input>, input: 
     #expect(symbol(of: .button("−"), on: leftType) == "minus.circle")
     #expect(symbol(of: .freeStick, on: right) == "r.joystick")
     #expect(symbol(of: .freeStick, on: leftType) == "l.joystick")
-    #expect(symbol(of: .button("Stick press"), on: leftType) == "l.joystick.press.down")
+    #expect(symbol(of: .press(.joyCon), on: leftType) == "l.joystick.press.down")
     #expect(symbol(of: .stick(.up), on: right) == "r.joystick.tilt.up")
     #expect(symbol(of: .stick(.left), on: leftType) == "l.joystick.tilt.left")
 }
@@ -188,9 +195,9 @@ private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Input>, input: 
 }
 
 @Test func aGamepadSymbolComesFromTheDevice() {
-    DeviceLabels.shared.register(["Left Shoulder": InputLabel(name: "Left Bumper", symbol: "lb.rectangle.roundedbottom")])
-    #expect(symbol(of: .button("Left Shoulder"), on: pad) == "lb.rectangle.roundedbottom")
-    #expect(symbol(of: GamepadLayout.freeStick(GamepadLayout.rightStick), on: pad) == "r.joystick")
+    let labels = InputLabels(["Left Shoulder": InputLabel(name: "Left Bumper", symbol: "lb.rectangle.roundedbottom")])
+    #expect(symbol(of: .button("Left Shoulder"), on: pad, labels) == "lb.rectangle.roundedbottom")
+    #expect(symbol(of: GamepadLayout.freeStick(.right), on: pad) == "r.joystick")
 }
 
 @Test func theLeftJoyConArrowButtonsHaveDpadSymbols() {
@@ -204,4 +211,62 @@ private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Input>, input: 
         #expect(symbol(of: .button("SL"), on: DeviceType(name: side)) == nil)
         #expect(symbol(of: .button("SR"), on: DeviceType(name: side)) == nil)
     }
+}
+
+// MARK: the stick reader at its exact boundaries
+
+@Test func aMagnitudeEqualToTheDeadZoneIsStillNeutral() {
+    #expect(StickReading.read(x: 0.5, y: 0, deadZonePercent: 50, held: nil) == .neutral)
+    #expect(StickReading.read(x: 0, y: -0.5, deadZonePercent: 50, held: nil) == .neutral)
+    // The first value above it presses, with a vector that has only just left zero.
+    let above = StickReading.read(x: 0.5.nextUp, y: 0, deadZonePercent: 50, held: nil)
+    #expect(above.direction == .right)
+    #expect(above.free)
+    #expect(above.vector.x > 0 && above.vector.x < 1e-12)
+}
+
+@Test func aHeldStickAtTheDeadZoneKeepsItsDirectionWithAZeroVector() {
+    #expect(StickReading.read(x: 0.5, y: 0, deadZonePercent: 50, held: .right)
+            == StickReading(direction: .right, vector: .zero))
+}
+
+@Test func aHeldStickIsReleasedAtTheReleaseThresholdAndNotAboveIt() {
+    let threshold = 0.5 - StickReading.releaseBand
+    #expect(StickReading.read(x: threshold, y: 0, deadZonePercent: 50, held: .right) == .neutral)
+    #expect(StickReading.read(x: threshold.nextUp, y: 0, deadZonePercent: 50, held: .right)
+            == StickReading(direction: .right, vector: .zero))
+    #expect(StickReading.read(x: threshold.nextUp, y: 0, deadZonePercent: 50, held: nil) == .neutral,
+            "a stick that wasn't pressed needs the whole dead zone")
+}
+
+@Test func theReleaseThresholdNeverGoesBelowZero() {
+    #expect(StickReading.read(x: 0.001, y: 0, deadZonePercent: 3, held: .right).direction == .right)
+    #expect(StickReading.read(x: 0, y: 0, deadZonePercent: 3, held: .right) == .neutral)
+}
+
+@Test func anAxisExactly25PercentStrongerDoesNotSwitchTheHeldDirection() {
+    let held = 0.4
+    let exactly = held * StickReading.switchRatio
+    #expect(StickReading.switchRatio == 1.25)
+    #expect(StickReading.read(x: held, y: exactly, deadZonePercent: 15, held: .right).direction == .right)
+    #expect(StickReading.read(x: held, y: exactly.nextUp, deadZonePercent: 15, held: .right).direction == .up)
+    #expect(StickReading.read(x: exactly, y: held, deadZonePercent: 15, held: .up).direction == .up)
+    #expect(StickReading.read(x: exactly.nextUp, y: held, deadZonePercent: 15, held: .up).direction == .right)
+    #expect(StickReading.read(x: -exactly.nextUp, y: held, deadZonePercent: 15, held: .up).direction == .left)
+    #expect(StickReading.read(x: held, y: -exactly.nextUp, deadZonePercent: 15, held: .right).direction == .down)
+}
+
+@Test func theExactDiagonalPicksTheVerticalDirectionUnlessAnotherIsHeld() {
+    #expect(StickReading.read(x: 0.5, y: 0.5, deadZonePercent: 15, held: nil).direction == .up)
+    #expect(StickReading.read(x: -0.5, y: 0.5, deadZonePercent: 15, held: nil).direction == .up)
+    #expect(StickReading.read(x: 0.5, y: -0.5, deadZonePercent: 15, held: nil).direction == .down)
+    #expect(StickReading.read(x: -0.5, y: -0.5, deadZonePercent: 15, held: nil).direction == .down)
+    #expect(StickReading.read(x: 0.5, y: 0.5, deadZonePercent: 15, held: .right).direction == .right)
+    #expect(StickReading.read(x: 0.5, y: 0.5, deadZonePercent: 15, held: .up).direction == .up)
+    #expect(StickReading.read(x: -0.5, y: -0.5, deadZonePercent: 15, held: .left).direction == .left)
+    #expect(StickReading.read(x: -0.5, y: -0.5, deadZonePercent: 15, held: .down).direction == .down)
+}
+
+@Test func aHeldDirectionThatPointsTheOtherWayDoesNotHoldOnToTheStick() {
+    #expect(StickReading.read(x: -0.5, y: 0.5, deadZonePercent: 15, held: .right).direction == .up)
 }

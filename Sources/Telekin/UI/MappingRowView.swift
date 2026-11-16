@@ -69,25 +69,27 @@ struct MappingRowView: View {
         HStack(spacing: 4) {
             ForEach(sortedModifiers, id: \.self) { modifier in
                 Menu {
-                    InputMenuItems(known: known, current: modifier, excluded: row.chain, allowFree: false, record: nil) { choice in
-                        setChain(modifiers: row.modifiers.subtracting([modifier]).union([choice]), input: row.input)
+                    InputMenuItems(known: known, current: modifier.input, excluded: row.chain, allowFree: false, record: nil) { choice in
+                        // The menu offers no free stick here.
+                        setChain(modifiers: row.modifiers.subtracting([modifier]).union(choice.asModifier.map { [$0] } ?? []),
+                                 input: row.input)
                     }
                     Divider()
                     Button("Remove") { setChain(modifiers: row.modifiers.subtracting([modifier]), input: row.input) }
                 } label: {
-                    Chip(input: modifier, on: known.deviceType, dimmed: true)
+                    Chip(input: modifier.input, on: known, dimmed: true)
                 }
                 .chipMenu()
                 Text("+").foregroundStyle(.tertiary)
             }
             Menu {
-                InputMenuItems(known: known, current: row.input, excluded: row.modifiers, allowFree: true,
+                InputMenuItems(known: known, current: row.input, excluded: row.modifierInputs, allowFree: true,
                                record: { store.send(.startInputRecording(row.id)) }) { choice in
-                    setChain(modifiers: row.modifiers.subtracting([choice]), input: choice)
+                    setChain(modifiers: row.modifiers.filter { $0.input != choice }, input: choice)
                 }
             } label: {
                 if let input = row.input {
-                    Chip(input: input, on: known.deviceType)
+                    Chip(input: input, on: known)
                 } else {
                     Chip(text: "Choose Input", dashed: true)
                 }
@@ -97,7 +99,7 @@ struct MappingRowView: View {
                 Text("tap")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .help("\(input.displayName) is a modifier in \(chainsUsing(input)). "
+                    .help("\(known.label(of: input).name) is a modifier in \(chainsUsing(input)). "
                           + "Only a short press triggers this; holding and dragging don't work.")
             }
             controls
@@ -110,7 +112,7 @@ struct MappingRowView: View {
             HStack(spacing: 4) {
             Menu {
                 InputMenuItems(known: known, current: nil, excluded: row.chain, allowFree: false, record: nil) { choice in
-                    setChain(modifiers: row.modifiers.union([choice]), input: row.input)
+                    setChain(modifiers: row.modifiers.union(choice.asModifier.map { [$0] } ?? []), input: row.input)
                 }
             } label: {
                 Chip(text: "", dashed: true, symbol: "plus")
@@ -130,11 +132,11 @@ struct MappingRowView: View {
         }
     }
 
-    private var sortedModifiers: [Input] {
-        TelekinCore.inputs(of: known.deviceType).filter(row.modifiers.contains)
+    private var sortedModifiers: [Modifier] {
+        TelekinCore.inputs(of: known.deviceType).compactMap(\.asModifier).filter(row.modifiers.contains)
     }
 
-    private func setChain(modifiers: Set<Input>, input: Input?) {
+    private func setChain(modifiers: Set<Modifier>, input: Input?) {
         store.send(.setChain(row.id, modifiers: modifiers, input: input))
     }
 
@@ -290,7 +292,7 @@ struct MappingRowView: View {
             switch known.status(of: row) {
             case .invalid:
                 Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
-                    .help("\(row.input?.displayName ?? "Input") and \(row.action.map { effectLabel($0.effect) } ?? "action") don't fit together.")
+                    .help("\(row.input.map { known.label(of: $0).name } ?? "Input") and \(row.action.map { effectLabel($0.effect) } ?? "action") don't fit together.")
                     .accessibilityLabel("Invalid")
             case .duplicate:
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)

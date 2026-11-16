@@ -45,10 +45,10 @@ enum Snapshots {
                 Sample.device(populated.mappings + [draftRow]), selection: draftRow.id, keyDrafts: [draftRow.id: [.command]]))),
             Case(name: "chips-zl-sl", size: CGSize(width: 260, height: 60), view: AnyView(
                 HStack(spacing: 10) {
-                    Chip(input: .button("ZL"), on: Sample.l)
-                    Chip(input: .button("SL"), on: Sample.l)
-                    Chip(input: .button("SR"), on: Sample.l)
-                    Chip(input: .button("L"), on: Sample.l)
+                    Chip(input: .button("ZL"), on: KnownDeviceType(deviceType: Sample.l, deadZonePercent: 15))
+                    Chip(input: .button("SL"), on: KnownDeviceType(deviceType: Sample.l, deadZonePercent: 15))
+                    Chip(input: .button("SR"), on: KnownDeviceType(deviceType: Sample.l, deadZonePercent: 15))
+                    Chip(input: .button("L"), on: KnownDeviceType(deviceType: Sample.l, deadZonePercent: 15))
                 }.padding().background(Color(nsColor: .windowBackgroundColor)))),
             Case(name: "device-narrow", size: CGSize(width: 640, height: 560), view: AnyView(Telekin.page(populated))),
             Case(name: "device-statuses", size: page, view: AnyView(Telekin.page(Sample.statuses))),

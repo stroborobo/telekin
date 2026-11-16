@@ -16,7 +16,7 @@ private let rightJoyCon = JoyConLayout.right
 ])
 func everyRightButtonHasItsOwnBitInSimpleMode(name: String, byte1: Int, byte2: Int) {
     let sample = rightJoyCon.decodeSimple(report(UInt8(byte1), UInt8(byte2)))
-    #expect(sample?.pressed == [.button(name)])
+    #expect(sample?.pressed == [inputNamed(name)])
     #expect(sample?.hat == nil)
 }
 
@@ -57,7 +57,7 @@ func theHatGoesClockwiseFromLeftOnTheRightJoyCon(value: Int, expected: Hat) {
 ])
 func everyLeftButtonHasItsOwnBitInSimpleMode(name: String, byte1: Int, byte2: Int) {
     let sample = JoyConLayout.left.decodeSimple(report(UInt8(byte1), UInt8(byte2)))
-    #expect(sample?.pressed == [.button(name)])
+    #expect(sample?.pressed == [inputNamed(name)])
     #expect(sample?.hat == nil)
 }
 

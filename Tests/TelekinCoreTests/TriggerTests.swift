@@ -10,7 +10,7 @@ func key(_ label: String, _ code: Int = 111) -> Action {
     Action(effect: .keyCombo, keys: KeyCombo(modifiers: [], key: label))
 }
 
-func mapping(_ modifiers: Set<Input> = [], _ input: Input?, _ action: Action?, enabled: Bool = true) -> Mapping {
+func mapping(_ modifiers: Set<Modifier> = [], _ input: Input?, _ action: Action?, enabled: Bool = true) -> Mapping {
     Mapping(id: UUID(), enabled: enabled, modifiers: modifiers, input: input, action: action)
 }
 
@@ -29,7 +29,7 @@ func expectInvariants(_ state: AppState) {
         #expect(known.connectedCount >= 0)
         #expect(known.configured || known.connectedCount > 0, "known means listed")
         for row in known.mappings {
-            #expect(!row.modifiers.contains(.freeStick), "free stick never a modifier")
+            #expect(row.modifierInputs.allSatisfy { $0.kind == .trigger }, "free stick never a modifier")
         }
     }
     for id in state.running {
@@ -44,6 +44,11 @@ func run(_ state: AppState, _ steps: [(Event, Date)]) -> (AppState, [Output]) {
         expectInvariants(next)
         return (next, acc.1 + outputs)
     }
+}
+
+/// The input the settings file calls `name`, as a button or a stick's press.
+func inputNamed(_ name: String) -> Input {
+    try! JSONDecoder().decode(Input.self, from: Data(#"{"name":"\#(name)","stick":"none"}"#.utf8))
 }
 
 func press(_ name: String) -> Event { .inputPressed(joyConR, .button(name)) }

@@ -27,15 +27,15 @@ private nonisolated(unsafe) let buttonCases: [(String, WritableKeyPath<GamepadSn
         var state = GamepadState()
         var snapshot = GamepadSnapshot()
         snapshot[keyPath: path] = true
-        #expect(read(snapshot, &state) == [.pressed(pad, .button(name))], "\(name)")
+        #expect(read(snapshot, &state) == [.pressed(pad, inputNamed(name))], "\(name)")
         #expect(read(snapshot, &state) == [], "\(name) held")
-        #expect(read(GamepadSnapshot(), &state) == [.released(pad, .button(name))], "\(name)")
+        #expect(read(GamepadSnapshot(), &state) == [.released(pad, inputNamed(name))], "\(name)")
     }
 }
 
 @Test func theButtonsCoverEveryButtonInputOfTheLayout() {
-    let named = Set(buttonCases.map { Input.button($0.0) })
-    let layoutButtons = Set(GamepadLayout.inputs.filter { $0.stick == .none })
+    let named = Set(buttonCases.map { inputNamed($0.0) })
+    let layoutButtons = Set(GamepadLayout.inputs.filter { $0.movedStick == nil })
     #expect(named == layoutButtons)
 }
 
@@ -46,8 +46,8 @@ private func sampleIs(_ actual: [DeviceEvent], leading: [DeviceEvent] = [],
                       released: [Input] = [], pressed: [Input] = []) -> Bool {
     guard actual.count == leading.count + released.count + pressed.count else { return false }
     for (a, e) in zip(actual, leading) {
-        if case let .stick(pad, id: aid, av) = a, case let .stick(pad, id: eid, ev) = e {
-            guard aid == eid, abs(av.x - ev.x) < 0.01, abs(av.y - ev.y) < 0.01 else { return false }
+        if case let .stick(actualPad, id: aid, av) = a, case let .stick(expectedPad, id: eid, ev) = e {
+            guard actualPad == expectedPad, aid == eid, abs(av.x - ev.x) < 0.01, abs(av.y - ev.y) < 0.01 else { return false }
         } else if a != e { return false }
     }
     func names(_ events: ArraySlice<DeviceEvent>) -> [String] { events.map { "\($0)" }.sorted() }
@@ -73,7 +73,7 @@ private let rightID = GamepadLayout.rightStick
     snapshot.leftStick = StickVector(x: 0, y: 1)
     let events = read(snapshot, &state)
     #expect(sampleIs(events, leading: [.stick(pad, id: leftID, StickVector(x: 0, y: 1))],
-                     pressed: [GamepadLayout.stickInput(leftID, .up), GamepadLayout.freeStick(leftID)]))
+                     pressed: [GamepadLayout.stickInput(.left, .up), GamepadLayout.freeStick(.left)]))
     #expect(state.vectors[leftID] == StickVector(x: 0, y: 1))
 }
 
@@ -84,12 +84,12 @@ private let rightID = GamepadLayout.rightStick
     snapshot.rightStick = StickVector(x: 0, y: -1)
     #expect(sampleIs(read(snapshot, &state),
                      leading: [.stick(pad, id: leftID, StickVector(x: -1, y: 0)), .stick(pad, id: rightID, StickVector(x: 0, y: -1))],
-                     pressed: [GamepadLayout.stickInput(leftID, .left), GamepadLayout.freeStick(leftID),
-                               GamepadLayout.stickInput(rightID, .down), GamepadLayout.freeStick(rightID)]))
+                     pressed: [GamepadLayout.stickInput(.left, .left), GamepadLayout.freeStick(.left),
+                               GamepadLayout.stickInput(.right, .down), GamepadLayout.freeStick(.right)]))
     snapshot.leftStick = .zero
     #expect(sampleIs(read(snapshot, &state), leading: [.stick(pad, id: leftID, .zero)],
-                     released: [GamepadLayout.stickInput(leftID, .left), GamepadLayout.freeStick(leftID)]))
-    #expect(state.pressed == [GamepadLayout.stickInput(rightID, .down), GamepadLayout.freeStick(rightID)])
+                     released: [GamepadLayout.stickInput(.left, .left), GamepadLayout.freeStick(.left)]))
+    #expect(state.pressed == [GamepadLayout.stickInput(.right, .down), GamepadLayout.freeStick(.right)])
 }
 
 @Test func withinOneSampleTheLeftStickComesBeforeTheRightThenReleasesThenPresses() {
@@ -105,9 +105,9 @@ private let rightID = GamepadLayout.rightStick
     second.rightStick = .zero
     #expect(sampleIs(read(second, &state),
                      leading: [.stick(pad, id: leftID, StickVector(x: -1, y: 0)), .stick(pad, id: rightID, .zero)],
-                     released: [.button("Button A"), GamepadLayout.stickInput(leftID, .up),
-                                GamepadLayout.stickInput(rightID, .right), GamepadLayout.freeStick(rightID)],
-                     pressed: [.button("Button B"), GamepadLayout.stickInput(leftID, .left)]))
+                     released: [.button("Button A"), GamepadLayout.stickInput(.left, .up),
+                                GamepadLayout.stickInput(.right, .right), GamepadLayout.freeStick(.right)],
+                     pressed: [.button("Button B"), GamepadLayout.stickInput(.left, .left)]))
 }
 
 @Test func aStickThroughAFullCircleCountsOneDirectionAtATime() {
@@ -122,18 +122,18 @@ private let rightID = GamepadLayout.rightStick
         let events = read(snapshot, &state)
         if let previous, previous != direction {
             // Release before press: a switch never holds both.
-            #expect(sampleIs(events, leading: leading, released: [GamepadLayout.stickInput(rightID, previous)],
-                             pressed: [GamepadLayout.stickInput(rightID, direction)]), "\(degrees)°")
+            #expect(sampleIs(events, leading: leading, released: [GamepadLayout.stickInput(.right, previous)],
+                             pressed: [GamepadLayout.stickInput(.right, direction)]), "\(degrees)°")
         } else if previous == nil {
             #expect(sampleIs(events, leading: leading,
-                             pressed: [GamepadLayout.stickInput(rightID, direction), GamepadLayout.freeStick(rightID)]), "\(degrees)°")
+                             pressed: [GamepadLayout.stickInput(.right, direction), GamepadLayout.freeStick(.right)]), "\(degrees)°")
         } else {
             #expect(sampleIs(events, leading: leading), "\(degrees)°")
         }
-        #expect(StickDirection.allCases.filter { state.pressed.contains(GamepadLayout.stickInput(rightID, $0)) } == [direction])
+        #expect(StickDirection.allCases.filter { state.pressed.contains(GamepadLayout.stickInput(.right, $0)) } == [direction])
         previous = direction
     }
-    #expect(state.pressed == [GamepadLayout.stickInput(rightID, .right), GamepadLayout.freeStick(rightID)])
+    #expect(state.pressed == [GamepadLayout.stickInput(.right, .right), GamepadLayout.freeStick(.right)])
 }
 
 @Test func aStickAcrossTheDeadZoneAndBackUsesTheReleaseBand() {
@@ -145,9 +145,9 @@ private let rightID = GamepadLayout.rightStick
     }
     #expect(push(0.12) == [], "inside the 15 % dead zone")
     #expect(sampleIs(push(0.2), leading: [.stick(pad, id: leftID, StickVector(x: 0, y: 0.05 / 0.85))],
-                     pressed: [GamepadLayout.stickInput(leftID, .up), GamepadLayout.freeStick(leftID)]))
+                     pressed: [GamepadLayout.stickInput(.left, .up), GamepadLayout.freeStick(.left)]))
     #expect(push(0.12) == [.stick(pad, id: leftID, .zero)], "still pressed inside the band, vector zero")
-    #expect(sampleIs(push(0.09), released: [GamepadLayout.stickInput(leftID, .up), GamepadLayout.freeStick(leftID)]))
+    #expect(sampleIs(push(0.09), released: [GamepadLayout.stickInput(.left, .up), GamepadLayout.freeStick(.left)]))
     #expect(state.pressed.isEmpty)
     #expect(state.vectors[leftID] == .zero)
 }
@@ -162,8 +162,8 @@ private let rightID = GamepadLayout.rightStick
     let vector = 0.1 / 0.6
     #expect(sampleIs(read(snapshot, &state, deadZone: 40),
                      leading: [.stick(pad, id: leftID, StickVector(x: vector, y: 0)), .stick(pad, id: rightID, StickVector(x: 0, y: vector))],
-                     pressed: [GamepadLayout.stickInput(leftID, .right), GamepadLayout.freeStick(leftID),
-                               GamepadLayout.stickInput(rightID, .up), GamepadLayout.freeStick(rightID)]))
+                     pressed: [GamepadLayout.stickInput(.left, .right), GamepadLayout.freeStick(.left),
+                               GamepadLayout.stickInput(.right, .up), GamepadLayout.freeStick(.right)]))
 }
 
 @Test func aGamepadButtonThroughTheReducerStartsItsKey() {

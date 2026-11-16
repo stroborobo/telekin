@@ -16,11 +16,11 @@ struct Chip: View {
     var outlined = false
 
     /// An input as its symbol alone; one without a symbol as its name in a symbol-like outline.
-    init(input: Input, on type: DeviceType, dimmed: Bool = false, live: Bool = false) {
-        let symbol = TelekinCore.symbol(of: input, on: type)
-        self.init(text: symbol == nil ? input.displayName : "", dimmed: dimmed, live: live, symbol: symbol,
-                  name: input.displayName)
-        outlined = symbol == nil
+    init(input: Input, on known: KnownDeviceType, dimmed: Bool = false, live: Bool = false) {
+        let label = known.label(of: input)
+        self.init(text: label.symbol == nil ? label.name : "", dimmed: dimmed, live: live, symbol: label.symbol,
+                  name: label.name)
+        outlined = label.symbol == nil
     }
 
     init(text: String, dimmed: Bool = false, dashed: Bool = false, live: Bool = false, symbol: String? = nil, name: String? = nil) {
@@ -74,20 +74,20 @@ struct Chip: View {
 }
 
 extension Layer: Identifiable {
-    public var id: String { modifiers.map(\.name).joined(separator: "+") }
+    public var id: String { modifiers.map(\.input.name).joined(separator: "+") }
 }
 
 /// The title of a layer: "No Modifier", or the modifier chips and "held".
 struct LayerTitle: View {
     let layer: Layer
-    let deviceType: DeviceType
+    let known: KnownDeviceType
 
     var body: some View {
         if layer.modifiers.isEmpty {
             Text("No Modifier")
         } else {
             HStack(spacing: 4) {
-                ForEach(layer.modifiers, id: \.self) { Chip(input: $0, on: deviceType) }
+                ForEach(layer.modifiers, id: \.self) { Chip(input: $0.input, on: known) }
                 Text("held")
             }
         }

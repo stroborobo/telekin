@@ -14,7 +14,7 @@ enum Sample {
         Action(effect: .keyCombo, keys: KeyCombo(modifiers: modifiers, key: key))
     }
 
-    static func row(_ modifiers: Set<Input> = [], _ input: Input?, _ action: Action?, enabled: Bool = true) -> Mapping {
+    static func row(_ modifiers: Set<Modifier> = [], _ input: Input?, _ action: Action?, enabled: Bool = true) -> Mapping {
         Mapping(id: UUID(), enabled: enabled, modifiers: modifiers, input: input, action: action)
     }
 
@@ -96,7 +96,7 @@ func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil
 #Preview("device: empty") { both { page(Sample.device([])) } }
 
 func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false) -> some View {
-    InputRecordingSheet(deviceType: Sample.r, chain: chain, startedAt: Date(), timeout: 10,
+    InputRecordingSheet(known: KnownDeviceType(deviceType: Sample.r, deadZonePercent: 15), chain: chain, startedAt: Date(), timeout: 10,
                         dropsFreeStick: dropsFreeStick, canSetManually: fromAdd, cancel: {}, setManually: {})
 }
 

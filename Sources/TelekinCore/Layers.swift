@@ -3,7 +3,7 @@ import Foundation
 /// The mappings that share one modifier set: one section in Settings.
 public struct Layer: Equatable, Sendable {
     /// In the device type's canonical input order.
-    public let modifiers: [Input]
+    public let modifiers: [Modifier]
     /// In canonical input order of the input; rows without input last.
     public let rows: [Mapping]
 }
@@ -17,14 +17,14 @@ extension KnownDeviceType {
 
     /// The active mappings in which `input` is held as a modifier.
     public func chainsUsingAsModifier(_ input: Input) -> [Mapping] {
-        activeMappings.filter { $0.modifiers.contains(input) }
+        activeMappings.filter { $0.modifierInputs.contains(input) }
     }
 
     /// "ZR + R + A": modifiers in canonical order, then the input.
     public func chainDescription(_ row: Mapping) -> String {
         let order = canonicalOrder
-        let modifiers = row.modifiers.sorted { (order[$0] ?? Int.max) < (order[$1] ?? Int.max) }
-        let names = modifiers.map(\.displayName) + [row.input?.displayName ?? "No Input"]
+        let modifiers = row.modifiers.sorted { (order[$0.input] ?? Int.max) < (order[$1.input] ?? Int.max) }
+        let names = modifiers.map { label(of: $0.input).name } + [row.input.map { label(of: $0).name } ?? "No Input"]
         return names.count == 1 && row.input == nil ? "No Input" : names.joined(separator: " + ")
     }
 
@@ -32,12 +32,12 @@ extension KnownDeviceType {
     /// canonical order of the modifiers.
     public var layers: [Layer] {
         let order = canonicalOrder
-        let rank = { (input: Input) in order[input] ?? Int.max }
+        let rank = { (modifier: Modifier) in order[modifier.input] ?? Int.max }
         let grouped = Dictionary(grouping: mappings) { row in row.modifiers.sorted { rank($0) < rank($1) } }
         return grouped
             .map { modifiers, rows in
                 Layer(modifiers: modifiers, rows: rows.sorted { a, b in
-                    (a.input.map(rank) ?? Int.max) < (b.input.map(rank) ?? Int.max)
+                    (a.input.flatMap { order[$0] } ?? Int.max) < (b.input.flatMap { order[$0] } ?? Int.max)
                 })
             }
             .sorted { a, b in
