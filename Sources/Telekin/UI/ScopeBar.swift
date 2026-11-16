@@ -1,13 +1,6 @@
 import AppKit
 import SwiftUI
 import TelekinCore
-import UniformTypeIdentifiers
-
-extension UTType {
-    /// A dragged mapping row: its id, visible to Telekin's own process only (`only_its_own_row`). Declared in
-    /// Info.plist; nothing from another app conforms to it, so such a drag is refused.
-    static let mappingRow = UTType(exportedAs: "de.kbct.autoforge.telekin.mapping-row")
-}
 
 /// What the views know of the apps on this Mac; the composition root fills it from the Edge (R5: views call no
 /// system API).
@@ -197,7 +190,7 @@ private struct ScopeDrop: DropDelegate {
         guard validateDrop(info: info), let provider = info.itemProviders(for: [.mappingRow]).first else { return false }
         // Read now: the keys may be let go before the payload arrives.
         let copies = copies, app = target.app, drop = drop
-        _ = provider.loadDataRepresentation(forTypeIdentifier: UTType.mappingRow.identifier) { data, _ in
+        _ = provider.loadDataRepresentation(for: .mappingRow) { data, _ in
             let id = data.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
             DispatchQueue.main.async { drop(id, app, copies) }
         }

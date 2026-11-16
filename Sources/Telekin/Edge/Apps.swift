@@ -2,6 +2,13 @@ import AppKit
 import TelekinCore
 import UniformTypeIdentifiers
 
+extension UTType {
+    /// A dragged mapping row: its id, visible to Telekin's own process only (`only_its_own_row`). Declared in
+    /// Info.plist; nothing from another app conforms to it, so such a drag is refused. Here, not in the views:
+    /// they use it as `.mappingRow` without importing the framework (R5).
+    static let mappingRow = UTType(exportedAs: "de.kbct.autoforge.telekin.mapping-row")
+}
+
 /// Reports the app in front, as macOS names it (the one whose menu bar shows): once at start, then on every
 /// activation. Lives as long as the app.
 final class FrontApp {
