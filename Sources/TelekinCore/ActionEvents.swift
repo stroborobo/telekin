@@ -8,6 +8,31 @@ public struct Point: Equatable, Sendable {
     public static let zero = Point(x: 0, y: 0)
 }
 
+/// A display's bounds in global coordinates (origin top left). The left and top edges belong to it, the right and bottom ones don't.
+public struct Rect: Equatable, Sendable {
+    public var x: Double
+    public var y: Double
+    public var width: Double
+    public var height: Double
+    public init(x: Double, y: Double, width: Double, height: Double) {
+        self.x = x; self.y = y; self.width = width; self.height = height
+    }
+    var minX: Double { x }
+    var maxX: Double { x + width }
+    var minY: Double { y }
+    var maxY: Double { y + height }
+
+    func contains(_ point: Point) -> Bool { point.x >= minX && point.x < maxX && point.y >= minY && point.y < maxY }
+}
+
+/// Keeps the cursor on a display: a point off every display is clamped to the
+/// display it came from (the first one when it came from none; unchanged `from` with no display at all).
+public func keepOnADisplay(_ point: Point, from: Point, displays: [Rect]) -> Point {
+    if displays.contains(where: { $0.contains(point) }) { return point }
+    guard let home = displays.first(where: { $0.contains(from) }) ?? displays.first else { return from }
+    return Point(x: min(max(point.x, home.minX), home.maxX - 1), y: min(max(point.y, home.minY), home.maxY - 1))
+}
+
 public enum MouseButton: Equatable, Sendable { case left, right, middle }
 
 /// Which kind of pointer event a movement is: with a button held, macOS

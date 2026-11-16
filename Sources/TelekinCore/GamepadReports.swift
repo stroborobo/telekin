@@ -18,7 +18,16 @@ public struct GamepadState: Equatable, Sendable {
     public var pressed: Set<Input> = []
     public var heldDirection: [String: StickDirection] = [:]
     public var vectors: [String: StickVector] = [:]
+    /// The last battery level read, as read (not clamped), so the same level is reported once.
+    public var batteryLevel: Int?
     public init() {}
+
+    /// The event for a battery level of the gamepad, or nil when it is the level already reported.
+    public mutating func readBattery(_ level: Int, type: DeviceType) -> DeviceEvent? {
+        guard batteryLevel != level else { return nil }
+        batteryLevel = level
+        return .batteryRead(type, level: min(100, max(0, level)))
+    }
 }
 
 /// Turns the gamepad's current inputs and its last state into the next state

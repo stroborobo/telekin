@@ -12,7 +12,6 @@ final class GamepadInput {
         let type: DeviceType
         /// What the Core remembers between samples.
         var state = GamepadState()
-        var batteryLevel: Int?
         init(controller: GCController, type: DeviceType) { self.controller = controller; self.type = type }
     }
 
@@ -46,8 +45,8 @@ final class GamepadInput {
 
     /// The gamepad's type, or nil for what Telekin doesn't read here.
     private func type(of controller: GCController) -> DeviceType? {
-        guard controller.extendedGamepad != nil, !controller.productCategory.contains("Joy-Con") else { return nil }
-        return DeviceType(name: controller.productCategory, family: .gamepad)
+        guard controller.extendedGamepad != nil else { return nil }
+        return DeviceType.gamepad(productCategory: controller.productCategory)
     }
 
     private func connected(_ controller: GCController) {
@@ -65,7 +64,7 @@ final class GamepadInput {
         readBattery(pad)
         // A battery GameController doesn't know (the Elite 2 gives level 0 with state unknown) comes through Bluetooth.
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self, weak pad] in
-            guard let self, let pad, pads[ObjectIdentifier(pad.controller)] === pad, pad.batteryLevel == nil,
+            guard let self, let pad, pads[ObjectIdentifier(pad.controller)] === pad, pad.state.batteryLevel == nil,
                   let name = pad.controller.vendorName else { return }
             if bluetooth == nil {
                 bluetooth = BluetoothBattery { [weak self] name, level in self?.bluetoothLevel(name, level) }
@@ -144,8 +143,7 @@ final class GamepadInput {
     }
 
     private func report(_ level: Int, for pad: Pad) {
-        guard pad.batteryLevel != level else { return }
-        pad.batteryLevel = level
-        onEvent(.batteryRead(pad.type, level: min(100, max(0, level))))
+        guard let event = pad.state.readBattery(level, type: pad.type) else { return }
+        onEvent(event)
     }
 }

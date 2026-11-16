@@ -140,16 +140,14 @@ final class ActionOutput {
         return Point(x: location.x, y: location.y)
     }
 
-    /// Keeps the cursor on a display: a point off every display is clamped to
-    /// the display it came from (global coordinates, origin top left).
+    /// Keeps the cursor on a display (global coordinates, origin top left): the Core decides, from the displays' bounds.
     static func clampToDisplays(_ point: CGPoint, from: CGPoint) -> CGPoint {
         var count: UInt32 = 0
         CGGetActiveDisplayList(0, nil, &count)
         var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
         CGGetActiveDisplayList(count, &displays, &count)
-        let bounds = displays.map(CGDisplayBounds)
-        if bounds.contains(where: { $0.contains(point) }) { return point }
-        guard let home = bounds.first(where: { $0.contains(from) }) ?? bounds.first else { return from }
-        return CGPoint(x: min(max(point.x, home.minX), home.maxX - 1), y: min(max(point.y, home.minY), home.maxY - 1))
+        let bounds = displays.map(CGDisplayBounds).map { Rect(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height) }
+        let kept = keepOnADisplay(Point(x: point.x, y: point.y), from: Point(x: from.x, y: from.y), displays: bounds)
+        return CGPoint(x: kept.x, y: kept.y)
     }
 }

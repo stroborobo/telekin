@@ -70,9 +70,24 @@ private func plus(_ rows: [Mapping] = [], id: UUID = UUID()) -> (state: AppState
 
 @Test func theSidebarsAddOnADetectedTypeIsStillOnlyAnAddMapping() {
     let (detected, _) = reduce(AppState(), .deviceConnected(joyConR), now: t0)
-    let (state, outputs) = reduce(detected, .addMapping(joyConR, id: UUID()), now: t0)
+    let id = UUID()
+    let (state, outputs) = reduce(detected, .addMapping(joyConR, id: id), now: t0)
     #expect(state.recording == nil)
     #expect(outputs.isEmpty)
+    #expect(state.mapping(id) == Mapping(id: id, enabled: true, modifiers: [], input: nil, action: nil))
+    #expect(state.known(joyConR)?.configured == true)
+    #expect(state.settings.map(\.deviceType) == [joyConR])
+}
+
+@Test func plusOnATypeWithARunningActionEndsTheActionBeforeItAsksForTheTimeout() {
+    let held = mapping([], .button("A"), key("F12"))
+    let (running, _) = run(connected([held]), [(press("A"), t0)])
+    #expect(running.running == [held.id])
+    let id = UUID()
+    let (state, outputs) = reduce(running, .plusPressed(joyConR, id: id), now: t0 + 1)
+    #expect(outputs == [.actionEnded(held), .startRecordingTimeout(RecordingID(number: 1), after: 10)])
+    #expect(state.running.isEmpty)
+    #expect(state.recording?.mappingID == id)
 }
 
 // MARK: cancel and "Set Manually"
@@ -145,6 +160,19 @@ private func plus(_ rows: [Mapping] = [], id: UUID = UUID()) -> (state: AppState
     let (fromRow, _) = reduce(connected([row]), .startInputRecording(row.id), now: t0)
     let (_, rowOutputs) = run(fromRow, [(press("Y"), t0 + 1), (release("Y"), t0 + 2)])
     #expect(rowOutputs == [.followRow(row.id, focusAction: false)])
+}
+
+@Test func theSameRowRecordedAndCompletedTwiceInARowIsFollowedBothTimes() {
+    let row = mapping([], nil, key("F1"))
+    let (started, _) = reduce(connected([row]), .startInputRecording(row.id), now: t0)
+    let (first, firstOutputs) = run(started, [(press("Y"), t0 + 1), (release("Y"), t0 + 2)])
+    #expect(firstOutputs == [.followRow(row.id, focusAction: false)])
+    #expect(first.recording == nil)
+    let (again, _) = reduce(first, .startInputRecording(row.id), now: t0 + 3)
+    #expect(again.recording?.id == RecordingID(number: 2))
+    let (second, secondOutputs) = run(again, [(press("Y"), t0 + 4), (release("Y"), t0 + 5)])
+    #expect(secondOutputs == [.followRow(row.id, focusAction: false)])
+    #expect(second.mapping(row.id)?.input == .button("Y"))
 }
 
 @Test func aChainChangeThatMovesTheRowFollowsItWithoutFocus() {

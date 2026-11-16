@@ -103,3 +103,11 @@ public func inputs(of type: DeviceType) -> [Input] {
     case .gamepad: GamepadLayout.inputs
     }
 }
+
+extension DeviceType {
+    /// The type of the gamepad whose GameController `productCategory` is given; nil for a Joy-Con, which
+    /// GameController also lists and JoyConHID reads as raw HID.
+    public static func gamepad(productCategory: String) -> DeviceType? {
+        productCategory.contains("Joy-Con") ? nil : DeviceType(name: productCategory, family: .gamepad)
+    }
+}
