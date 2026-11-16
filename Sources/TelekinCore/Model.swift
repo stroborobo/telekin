@@ -183,15 +183,22 @@ public struct AppState: Equatable, Sendable {
     public var lastRecordingEnd: RecordingEnd?
     /// How many input recordings have started; the next one is named by it (`RecordingID`).
     public internal(set) var recordingsStarted = 0
+    /// What each gamepad device type's device described last, as the cache file holds it (never the settings file).
+    public internal(set) var rememberedLabels: [DeviceType: InputLabels] = [:]
     var recogniser = ChainRecogniser()
 
     public init(devices: [KnownDeviceType] = []) {
         self.devices = devices
     }
 
-    /// At start: the stored settings, nothing connected.
-    public init(settings: [DeviceSettings]) {
+    /// At start: the stored settings, nothing connected; a gamepad type that isn't connected shows what its
+    /// device described last, when the cache has it.
+    public init(settings: [DeviceSettings], rememberedLabels: [DeviceType: InputLabels] = [:]) {
+        self.rememberedLabels = rememberedLabels
         devices = settings.map(KnownDeviceType.init(settings:))
+        for index in devices.indices {
+            if let labels = rememberedLabels[devices[index].deviceType] { devices[index].runtime.labels = labels }
+        }
     }
 
     /// What goes to disk, as a whole. When this changes, the settings file is saved.

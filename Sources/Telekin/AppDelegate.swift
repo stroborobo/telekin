@@ -14,7 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Lazy so the debug probe modes (snapshots, overlay probes) never open Bo's real settings file.
     private lazy var store = Store(file: SettingsFile(url: FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Telekin/settings.json")))
+            .appendingPathComponent("Telekin/settings.json")),
+        labelCache: LabelCacheFile(url: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Telekin/gamepad-labels.json")))
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
@@ -57,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         hid?.start()
         gamepads = GamepadInput(deadZone: deadZone) { [weak self] event in self?.handle(event) }
+        store.send(.genericLabelsDescribed(GamepadInput.genericLabels()))
         gamepads?.start()
         gameWatcher = GameWatcher { [weak self] running in self?.hid?.gameChanged(running) }
         gameWatcher?.start()

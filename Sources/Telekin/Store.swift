@@ -24,12 +24,15 @@ final class Store: ObservableObject {
     let settingsReopened = PassthroughSubject<Void, Never>()
 
     private let file: SettingsFile
+    /// What a gamepad's device described last: a cache, lost without a message when it can't be read or written.
+    private let labelCache: LabelCacheFile
     var perform: (Output) -> Void = { _ in }
 
-    init(file: SettingsFile) {
+    init(file: SettingsFile, labelCache: LabelCacheFile) {
         self.file = file
+        self.labelCache = labelCache
         let loaded = file.load()
-        state = AppState(settings: loaded.devices)
+        state = AppState(settings: loaded.devices, rememberedLabels: labelCache.load())
         storageError = loaded.error
         if let error = loaded.error { log(error) }
     }
@@ -37,6 +40,7 @@ final class Store: ObservableObject {
     /// For previews: a fixed state, saved nowhere useful.
     init(previewing state: AppState) {
         file = SettingsFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("telekin-preview.json"))
+        labelCache = LabelCacheFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("telekin-preview-labels.json"))
         self.state = state
     }
 
@@ -47,6 +51,8 @@ final class Store: ObservableObject {
         for output in outputs {
             if case let .followRow(rowID, focusAction) = output {
                 follow = Follow(rowID: rowID, focusAction: focusAction)
+            } else if case let .rememberLabels(cache) = output {
+                do { try labelCache.save(cache) } catch { log("label cache not written: \(error.localizedDescription)") }
             } else {
                 perform(output)
             }

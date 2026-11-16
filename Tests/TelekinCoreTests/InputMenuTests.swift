@@ -145,7 +145,7 @@ private func known(_ type: DeviceType, configured: Bool = false, labels: InputLa
     state.devices[0].runtime.connectedCount = 1
     let described = InputLabels(["Button A": InputLabel(name: "A Button", symbol: "a.circle")])
     let (next, outputs) = reduce(state, .inputsDescribed(xbox, described), now: t0)
-    #expect(outputs.isEmpty)
+    #expect(outputs == [.rememberLabels([xbox: described])])
     #expect(next.devices[0].runtime.label(of: .button("Button A")) == InputLabel(name: "A Button", symbol: "a.circle"))
     #expect(next.devices[0].runtime.label(of: .button("Button Y")) == InputLabel(name: "Button Y", symbol: nil))
     #expect(next.devices[0].runtime.label(of: GamepadLayout.freeStick(.left)) == InputLabel(name: "Left Stick", symbol: "l.joystick"))

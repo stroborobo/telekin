@@ -2,7 +2,7 @@ import Foundation
 
 /// How the user sees one gamepad input: its name and, when the device gave
 /// one, an SF Symbol name.
-public struct InputLabel: Equatable, Sendable {
+public struct InputLabel: Equatable, Codable, Sendable {
     public var name: String
     public var symbol: String?
     public init(name: String, symbol: String? = nil) { self.name = name; self.symbol = symbol }
@@ -12,10 +12,17 @@ public struct InputLabel: Equatable, Sendable {
 /// every brand ("Button A"); what the user sees follows the device in hand,
 /// from GameController's `localizedName` and `sfSymbolsName`. Filled by an
 /// event when the device connects; a key nobody described shows as itself.
-public struct InputLabels: Equatable, Sendable {
+public struct InputLabels: Equatable, Codable, Sendable {
     private var byKey: [String: InputLabel]
 
     public init(_ byKey: [String: InputLabel] = [:]) { self.byKey = byKey }
+
+    public init(from decoder: Decoder) throws { byKey = try decoder.singleValueContainer().decode([String: InputLabel].self) }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(byKey)
+    }
 
     func label(of input: Input) -> InputLabel {
         if let described = byKey[input.name] { return described }

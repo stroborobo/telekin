@@ -40,6 +40,43 @@ enum Sample {
         row([], .button("X"), nil),
         row([], nil, nil),
     ])
+
+    /// An Xbox controller that isn't connected: the rows name its bumpers and triggers.
+    static let xbox = DeviceType(name: "Xbox One", family: .gamepad)
+    private static let gamepadRows = [
+        row([], .button("Left Shoulder"), key("F5")),
+        row([], .button("Right Shoulder"), key("F6")),
+        row([], .button("Left Trigger"), key("F7")),
+        row([], .button("Right Trigger"), key("F8")),
+        row([.button("Left Trigger")], .button("Button A"), key("Return")),
+        row([], GamepadLayout.freeStick(.right), Action(effect: .scroll, keys: nil)),
+    ]
+    /// What the Xbox controller described last (the cache file's content).
+    static let xboxLabels = InputLabels([
+        "Left Shoulder": InputLabel(name: "LB", symbol: "lb.rectangle.roundedbottom"),
+        "Right Shoulder": InputLabel(name: "RB", symbol: "rb.rectangle.roundedbottom"),
+        "Left Trigger": InputLabel(name: "LT", symbol: "lt.rectangle.roundedtop"),
+        "Right Trigger": InputLabel(name: "RT", symbol: "rt.rectangle.roundedtop"),
+        "Button A": InputLabel(name: "A Button", symbol: "a.circle"),
+    ])
+    /// What GameController's generic extended gamepad calls them.
+    static let genericLabels = InputLabels([
+        "Left Shoulder": InputLabel(name: "L1 Button", symbol: "l1.rectangle.roundedbottom"),
+        "Right Shoulder": InputLabel(name: "R1 Button", symbol: "r1.rectangle.roundedbottom"),
+        "Left Trigger": InputLabel(name: "L2 Button", symbol: "l2.rectangle.roundedtop"),
+        "Right Trigger": InputLabel(name: "R2 Button", symbol: "r2.rectangle.roundedtop"),
+        "Button A": InputLabel(name: "A Button", symbol: "a.circle"),
+    ])
+    private static func gamepad(_ state: AppState) -> KnownDeviceType { state.devices[0] }
+    /// Not connected, with the symbols its device described last.
+    static let gamepadRemembered = gamepad(AppState(
+        settings: [DeviceSettings(deviceType: xbox, deadZonePercent: 15, mappings: gamepadRows)],
+        rememberedLabels: [xbox: xboxLabels]))
+    /// Not connected, nothing remembered: the generic gamepad's symbols.
+    static let gamepadGeneric = gamepad(reduce(
+        AppState(settings: [DeviceSettings(deviceType: xbox, deadZonePercent: 15, mappings: gamepadRows)]),
+        .genericLabelsDescribed(genericLabels), now: Date()).0)
+
     static let statuses: KnownDeviceType = {
         let duplicate = key("Delete")
         return device([
@@ -90,6 +127,8 @@ func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil
     return both { page(known, selection: row.id, keyDrafts: [row.id: [.command]]) }
 }
 #Preview("device: disconnected") { both { page(Sample.device(Sample.populated.mappings, connected: false)) } }
+#Preview("device: gamepad remembered") { both { page(Sample.gamepadRemembered) } }
+#Preview("device: gamepad generic") { both { page(Sample.gamepadGeneric) } }
 #Preview("device: no permission") { both { page(Sample.populated, granted: false) } }
 #Preview("device: empty") { both { page(Sample.device([])) } }
 

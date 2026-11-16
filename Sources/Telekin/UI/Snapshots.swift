@@ -60,6 +60,8 @@ enum Snapshots {
                  view: AnyView(Telekin.page(populated, keyRecordingRow: Sample.dictation.id))),
             Case(name: "device-no-permission", size: page, view: AnyView(Telekin.page(populated, granted: false))),
             Case(name: "device-empty", size: page, view: AnyView(Telekin.page(Sample.device([])))),
+            Case(name: "device-gamepad-remembered", size: page, view: AnyView(Telekin.page(Sample.gamepadRemembered))),
+            Case(name: "device-gamepad-generic", size: page, view: AnyView(Telekin.page(Sample.gamepadGeneric))),
             overlayCase("overlay-connected-100", Sample.r.name, 100, low: false),
             overlayCase("overlay-connected-50", Sample.r.name, 50, low: false),
             overlayCase("overlay-low-25", Sample.l.name, 25, low: true),

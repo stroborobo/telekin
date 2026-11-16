@@ -120,7 +120,7 @@ public struct ActionEventState: Sendable {
             start(row, env, &result)
             end(row, env, &result)
         case .openSettings, .showConnectionOverlay, .followRow, .startRecordingTimeout, .stickModeChanged, .setLoginItem,
-             .openAccessibilitySettings: break
+             .openAccessibilitySettings, .rememberLabels: break
         }
         return result
     }

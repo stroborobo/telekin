@@ -9,6 +9,9 @@ public enum Event: Equatable, Sendable {
     case batteryRead(DeviceType, level: Int)
     /// A connected device says what it calls its inputs (a gamepad: GameController's names and symbols by element key).
     case inputsDescribed(DeviceType, InputLabels)
+    /// What GameController's generic extended gamepad calls its inputs, at app start: shown by a gamepad type that
+    /// isn't connected and has no remembered description.
+    case genericLabelsDescribed(InputLabels)
     case inputPressed(DeviceType, Input)
     case inputReleased(DeviceType, Input)
     case addMapping(DeviceType, id: UUID)
@@ -63,6 +66,8 @@ public enum Output: Equatable, Sendable {
     case setLoginItem(enabled: Bool)
     /// Put Telekin into the Accessibility list and open that pane.
     case openAccessibilitySettings
+    /// Write this as the cache file's content: what each gamepad device type's device described last.
+    case rememberLabels([DeviceType: InputLabels])
 }
 
 /// The spec's rules as one pure function. A rule whose `requires` fail leaves
@@ -99,6 +104,19 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
     case let .inputsDescribed(type, labels):
         guard let index = next.devices.firstIndex(where: { $0.deviceType == type }) else { break }
         next.devices[index].runtime.labels = labels
+        // Joy-Cons have fixed symbols and no entry.
+        if type.family == .gamepad, next.rememberedLabels[type] != labels {
+            next.rememberedLabels[type] = labels
+            outputs.append(.rememberLabels(next.rememberedLabels))
+        }
+
+    case let .genericLabelsDescribed(labels):
+        for index in next.devices.indices {
+            let known = next.devices[index]
+            if known.deviceType.family == .gamepad, !known.connected, next.rememberedLabels[known.deviceType] == nil {
+                next.devices[index].runtime.labels = labels
+            }
+        }
 
     case let .deviceDisconnected(type):
         guard let index = next.devices.firstIndex(where: { $0.deviceType == type }),

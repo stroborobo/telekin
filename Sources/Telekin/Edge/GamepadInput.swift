@@ -112,6 +112,12 @@ final class GamepadInput {
         events.forEach(onEvent)
     }
 
+    /// What GameController's generic extended gamepad (a software controller, not listed among the connected ones)
+    /// calls its inputs: shown by a gamepad type that isn't connected and has no remembered description.
+    static func genericLabels() -> InputLabels {
+        InputLabels(labels(of: GCController.withExtendedGamepad()))
+    }
+
     /// What the device calls its inputs: GameController's names and SF Symbols, by element key.
     private static func labels(of controller: GCController) -> [String: InputLabel] {
         var labels: [String: InputLabel] = [:]
