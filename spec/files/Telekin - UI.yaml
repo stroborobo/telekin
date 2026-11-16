@@ -88,13 +88,73 @@ device_page:
         behaviour:
           connected: AddMapping, then StartInputRecording for the new mapping (input_recording_overlay, started_from add)
           disconnected: AddMapping only, then layers.follow_row
+        scope: the new mapping belongs to what scope_picker shows (AddMapping's for_app; none under All Apps)
         note: UI sequence of two existing events; no rule change.
         suggestion: "a toolbar button"
       - id: more
         symbol: ellipsis.circle
         menu:
           - { label: "Remove Device…", event: RemoveDeviceType, confirm: true }
+          - label: "Remove “<app>”…"
+            when: scope_picker shows an app
+            event: RemoveKnownApp
+            confirm: "when the app has mappings: says how many, and that they go on every controller"
+            then: scope_picker shows All Apps
         suggestion: "a toolbar menu; a confirmation dialog before removing"
+  scope_picker:
+    description: >
+      Which mappings the page shows and edits: the general ones (All Apps)
+      or one app's. The device type is the upper level (sidebar), the app
+      the lower one: a mapping always belongs to one device type, and
+      there to all apps or to one. Only the list of known apps is shared,
+      so every device page shows the same apps; what an app has on this
+      device type shows at its name (count).
+    place: >
+      A scope bar: a narrow bar directly below the toolbar, part of the
+      window's frame (the toolbar's background, one hairline below both),
+      over the whole width of the page. It doesn't scroll with the list;
+      the banner and the list sit below it.
+    look: >
+      Flat text buttons in a row, left-aligned: All Apps, then the apps,
+      then +. The selected one has a backing; the others are secondary
+      text.
+    items:
+      - { id: all_apps, label: All Apps }
+      - each: KnownApp
+        label: name
+        icon: "the app's icon, small; the generic app icon while the app can't be found"
+        order: as added
+        count: the number of the app's mappings on this device type, a small muted number after the name; no number at zero
+        without_mappings: name and icon dimmed; still selectable, to add the first mapping
+      - id: add_app
+        symbol: plus
+        menu: >
+          the apps running now that have a Dock icon, by name, each with
+          its icon; without Telekin and the apps already known; a disabled
+          line "No Other Apps Running" when there is none
+        event: AddKnownApp
+        then: the new app becomes the selection
+    selection: >
+      One selection for the window, kept when switching between device
+      pages; All Apps whenever Settings opens. Not stored. It never follows
+      the app in front: with Settings open, Telekin is in front.
+    after_move: >
+      The picker stays where it is after MoveMapping and CopyMapping. A
+      row that left the view, or its copy, shows in the count of where it
+      went.
+    drop_target: >
+      All Apps and every app take a dragged row (row.drag), except the
+      scope the row is in, and not +. The item under the row is
+      highlighted (accent outline).
+    overflow: >
+      Apps that don't fit the width go into a "»" menu at the end of the
+      bar, before +, with their icons and counts; the selected app always
+      stays in the bar.
+    suggestion: >
+      a titlebar accessory below the toolbar (NSTitlebarAccessoryViewController),
+      or a top safe-area inset with the bar's material; buttons in the
+      accessory-bar button style (unverified: that SwiftUI's accessoryBar
+      style gives the scope-bar look on macOS 26)
   banner:
     when: not app.permission_granted
     style: warning                  # yellow, full width, above the list
@@ -104,7 +164,7 @@ device_page:
     suggestion: "a custom row with a tinted rounded background and a link-style button"
   content: [layers, controller_settings]
   empty_state:
-    when: no mappings
+    when: no mappings (under All Apps; an app without mappings shows layers.scope.app.empty)
     title: No Mappings
     text: Press + and then the buttons on your controller.
     button: { label: Add Mapping, behaves_like: toolbar.add }
@@ -121,6 +181,41 @@ layers:
     source: "Joy-Con: shoulder buttons, face buttons, Plus/Home, Stick Press, stick directions, free stick. Gamepad: bumpers, triggers, face buttons, D-pad, Menu/View/Home, left stick (click, directions, free), right stick (the same). The device layer's display order"
     rows_without_input: last in their section
   sorting: always immediate; no deferred sorting
+  scope:
+    all_apps: the general mappings (Mapping.for_app = null); nothing of an app shows here
+    app:
+      description: >
+        What the controller does while this app is in front: the app's own
+        mappings and, below them, the general ones.
+      own: the app's mappings in their layers, on top; edited like every row
+      general:
+        place: below the app's layers, under the header "All Apps"
+        shows: the general mappings in their layers
+        look: dimmed (secondary); switch, chips and keycaps show their values
+        read_only: >
+          Not edited here: no menus on chips and keycaps, no switch, no
+          record or delete, not selectable. A general mapping is edited
+          under All Apps, where it is clear that the change is for every
+          app. What a general row offers here: override, and being
+          dragged (row.drag).
+        override:
+          label: Override
+          look: a link-style text button (accent colour) at the end of the row, shown while the row is hovered; a word, no symbol
+          tooltip: "Copy to <app> and change it there. Other apps keep this mapping."
+          event: CopyMapping to this app
+          then: the copy sits in the app's layers; layers.follow_row; the general row shows Replaced
+          not_on: a replaced row
+        replaced:
+          when: an active mapping of this app is in the row's Mapping.same_place
+          look: dimmed further, with the muted text "Replaced" at the end of the row, always shown, in the place where other rows show Override
+          tooltip: "Replaced in <app> by <the app's row>."
+        tap_badge: also when an active mapping of this app uses the row's input as a modifier
+      empty:
+        when: the app has no mappings on this device type
+        look: a compact hint above the general rows, not a full-page empty state
+        title: "No Mappings for <app>"
+        text: Press + and then the buttons on your controller. The mappings from All Apps below keep working.
+      suggestion: "the same list; the general rows as disabled rows in sections after a plain header row"
   suggestion: >
     a list with selection and one section per layer, inset style.
     A grouped form looks closer to System Settings but has no row selection,
@@ -133,6 +228,7 @@ layers:
       - input_recording_overlay closes with Set Manually
       - toolbar.add while disconnected
       - a chain change moves the row into another layer
+      - a general row copied into the app's layers (layers.scope.app.general.override)
     steps:
       - id: select
         what: the row becomes the selection and stays selected until the user selects something else
@@ -255,10 +351,42 @@ row:
       suggestion: "tinted SF Symbols with tooltips"
     hover_controls:
       - { id: delete, symbol: trash, event: RemoveMapping }
+  drag:
+    what: one row, dragged onto an item of device_page.scope_picker; also a dimmed general row in an app's view
+    default: >
+      The drop that takes the mapping from no app where it applied: onto
+      an app it copies (CopyMapping), from an app onto All Apps it moves
+      (MoveMapping).
+    modifiers: "⌥ copies and ⌘ moves, whatever the default, as in Finder"
+    feedback: >
+      Only the system's drag pointer says move or copy: it carries the
+      green plus while the drop would copy, as in Finder. Telekin draws
+      nothing of its own for it, neither on the dragged row's image nor
+      on the target. The image that follows the pointer is the system's
+      default for a dragged row, nothing custom. All Telekin draws for a
+      drag is the highlight of the target (scope_picker.drop_target).
+    conflict: target_conflict
+    suggestion: >
+      a drop delegate on the scope bar's items that proposes move or copy
+      from the modifier keys (unverified: that a row dragged out of a
+      SwiftUI list reports ⌥ and ⌘ during the drag; probe first; the
+      context menu does the same without dragging)
+  target_conflict:
+    when: >
+      The target already has a mapping on the same place (Mapping.same_place),
+      active or not; the same for a drop, the context menu and Override.
+    kind: an alert, before anything changes
+    text: "“<target>” already has a mapping for <chain>."
+    buttons:
+      - { label: Replace, does: "the event with replace: the target's mapping is removed" }
+      - { label: Keep Both, does: "the event without replace: both mappings stay on the same place and fire together; both rows show the duplicate status" }
+      - { label: Cancel, default: true }
   context_menu:
     - Record on Controller…
     - Record Keys…
     - Enable / Disable
+    - "Move to ▸ All Apps, then the known apps; without where the row is (MoveMapping); left out while no app is known"
+    - "Copy to ▸ the same list (CopyMapping)"
     - Delete
 
 menus:
@@ -505,6 +633,7 @@ connection_overlay:
 
 controller_settings:
   label: Stick
+  scope: shown under All Apps only (scope_picker); the settings are the device type's, the same in every app
   place: provisional - below the layers, in the same scroll view (DD-17)
   portable: >
     Self-contained block: it reads and writes only the device type's own
@@ -586,6 +715,10 @@ previews:
     - { id: gamepad_generic, shows: "a gamepad that isn't connected and has no remembered description: the generic gamepad's symbols (L1, R1, L2, R2), no key as text" }
     - { id: no_permission, shows: "banner above the list" }
     - { id: empty, shows: "empty_state" }
+    - { id: scope_no_apps, shows: "scope_picker without a known app: All Apps and +" }
+    - { id: scope_app, shows: "an app selected among three, two with a count and one without mappings dimmed: its own layers on top, below them All Apps dimmed, one general row marked Replaced, Override on a hovered general row" }
+    - { id: scope_drag, shows: "a row dragged onto an app in the scope bar: only what Telekin draws: the target highlighted. Pointer and drag image are the system's and not drawn" }
+    - { id: scope_app_empty, shows: "an app without mappings on this device type: the hint above the dimmed general rows" }
   input_recording_overlay:
     - { id: waiting, shows: "nothing pressed yet, countdown running" }
     - { id: partial, shows: "two chips plus \"?\"" }
@@ -598,7 +731,7 @@ previews:
     - { id: page_switch, shows: "a device page and General side by side: identical window chrome (P7)" }
   by_hand:
     note: Open menus can't be previewed; check them in the running app.
-    items: [input_menu, effect_menu, modifier_menu, key_menu, context_menu]
+    items: [input_menu, effect_menu, modifier_menu, key_menu, context_menu, scope_picker.add_app, "context_menu's Move to and Copy to", "row.drag with ⌥ and ⌘", target_conflict]
 
 decisions:
   - id: DD-01
@@ -774,3 +907,60 @@ decisions:
       designer's PNGs, 2026-11-06)
     rejected:
       - { option: "The designer's PNGs", reason: "A second source that drifts from the SVG" }
+  - id: DD-25
+    topic: Mappings per app
+    chosen: >
+      An app's mappings lie over the general ones. The general ones apply
+      in every app; where an app has a mapping on the same place, the
+      app's wins (Bo, 2026-11-16)
+    reason: >
+      Most mappings are the same everywhere (dictation, send, scroll); an
+      app adds a few or changes a key. Started with Claude, World of
+      Warcraft and Teams
+    rejected:
+      - { option: "A full set of mappings per app (profiles)", reason: "Every app would need the general ones again, and a change to them in every copy" }
+      - { option: "An app switches a general mapping off", reason: "Not for now, no case for it (Bo, 2026-11-16)" }
+  - id: DD-26
+    topic: Where an app's mappings are edited
+    chosen: >
+      On the device page, by a scope bar directly below the toolbar (All
+      Apps, the apps, +); an app shows its own rows on top and the general
+      ones dimmed below (Bo, 2026-11-16, chosen among three variants shown
+      side by side)
+    reason: >
+      The controller stays the thing that is set up; the app's view shows
+      everything the controller does in that app. A scope bar switches
+      what the list below refers to, which is what happens here, and the
+      apps with their counts stay visible
+    rejected:
+      - { option: "A segmented strip inside the content (first draft)", reason: "Should stick to the toolbar and not look like part of the list (Bo, 2026-11-16)" }
+      - { option: "A pop-up button in the toolbar", reason: "Apps and counts show only after a click" }
+      - { option: "Apps as children of the device type in the sidebar", reason: "The most standard control, but every app repeats under every device type and the sidebar gets long; the choice again with clearly more than five apps" }
+      - { option: "General rows editable in an app's view", reason: "The change would be for every app without saying so" }
+  - id: DD-27
+    topic: Moving and copying a mapping between All Apps and an app
+    chosen: >
+      By dragging the row onto an app in the scope bar, with ⌥ and ⌘ as
+      in Finder, and by the context menu. The default takes the mapping
+      from no app where it applied: onto an app it copies, back to All
+      Apps it moves. A general row in an app's view offers Override,
+      which copies it (Bo, 2026-11-16)
+    reason: >
+      The common case is a variant for one app: copy, then change the
+      action. Moving is rarer (the first sorting, a button that should do
+      nothing elsewhere) and the risky one: the mapping silently stops
+      working in every other app
+    rejected:
+      - { option: "Dragging always moves, ⌥ copies (first proposal)", reason: "The wrong default for the common case" }
+      - { option: "An arrow symbol that moves a general row up (first draft)", reason: "Not self-explanatory, and it took the mapping from every other app (Bo, 2026-11-16)" }
+      - { option: "Symbols for Override and Replaced", reason: "No symbol says it; two words in one place do" }
+      - { option: "The picker follows the moved row", reason: "Sorting several rows would switch the view after each one; the count shows where the row went" }
+      - { option: "Two mappings on one place without asking", reason: "A duplicate in a view that isn't shown; the alert asks, and Keep Both is there because Telekin can fire both (Bo, 2026-11-16)" }
+      - { option: "The mockup draws the pointer and the dragged row", reason: "Both are the system's; drawn, they suggest positions and looks to build that nobody decided (Bo, 2026-11-16)" }
+  - id: DD-28
+    topic: Seeing which apps have mappings on a device type
+    chosen: A count at each app in the picker; an app without mappings there is dimmed (Bo, 2026-11-16)
+    reason: >
+      The apps are one list for all device types, so an app can be listed
+      on a page where it has nothing; without the count that only shows
+      after selecting it

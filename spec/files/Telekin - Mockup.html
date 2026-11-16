@@ -171,6 +171,26 @@ h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
 .sheet .btns .pbtn { margin: 0; }
 .hint { color: var(--text3); }
 
+.toolbar.nob { border-bottom: 0; }
+.scopebar { display: flex; align-items: center; gap: 2px; padding: 0 12px 7px; background: var(--win); border-bottom: .5px solid var(--sep); }
+.sb { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 6px; color: var(--text2); font-size: 12px; white-space: nowrap; }
+.sb.on { background: var(--tab); color: var(--text); font-weight: 500; box-shadow: inset 0 0 0 .5px var(--sep); }
+.sb.none { color: var(--text3); }
+.sb.none .appic { opacity: .4; }
+.sb.plusb { padding: 3px 6px; position: relative; }
+.sb .menu { color: var(--text); font-weight: 400; }
+.appic { width: 14px; height: 14px; border-radius: 4px; flex: none; display: inline-block; }
+.cnt { color: var(--text3); font-size: 11px; font-variant-numeric: tabular-nums; font-weight: 400; }
+.sec.scopehead { margin-top: 26px; font-size: 13px; color: var(--text); }
+.row.ro > .sw, .row.ro .chain, .row.ro .action { opacity: .5; }
+.row.ro.repl > .sw, .row.ro.repl .chain, .row.ro.repl .action { opacity: .25; }
+.trail { white-space: nowrap; }
+.rotext { color: var(--text3); font-size: 11px; }
+.trail .mini-btn { font-size: 12px; }
+.sb.drop { position: relative; background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--text); }
+.apphint { text-align: center; color: var(--text2); padding: 18px 20px 6px; }
+.apphint h2 { color: var(--text); font-size: 14px; margin: 0 0 3px; font-weight: 600; }
+
 .ic { flex: none; display: block; }
 .legend { margin-top: 18px; color: var(--text2); font-size: 12px; }
 </style>
@@ -255,6 +275,28 @@ const base = () => [
 ];
 const find = (L, li, input) => L[li].rows.find(r => r.in === input);
 
+// Known apps: one list for all device types. n = the app's mappings on this device type.
+// The coloured squares stand in for the apps' icons.
+const APPS = [
+  { id: 'claude', name: 'Claude', color: '#d97757', n: 3 },
+  { id: 'wow', name: 'World of Warcraft', color: '#2b4a7a', n: 2 },
+  { id: 'teams', name: 'Microsoft Teams', color: '#5b5fc7', n: 0 }
+];
+const RUNNING = [['Finder', '#3b9cf5'], ['Obsidian', '#7c5cd6'], ['Safari', '#1f9bd8'], ['Terminal', '#3a3a3d']];
+const appic = c => `<span class="appic" style="background:${c}"></span>`;
+const OWN = {
+  claude: [
+    { mods: [], rows: [
+      { in: '+', act: { t: 'keys', k: ['⌘', 'N'] } },
+      { in: 'SL', act: { t: 'keys', k: ['⌃', '⇥'] } }
+    ]},
+    { mods: ['ZR'], rows: [
+      { in: 'A', act: { t: 'keys', k: ['⌘', '↩'] } }
+    ]}
+  ],
+  teams: []
+};
+
 const STATES = [
   { id: 'populated', label: 'Populated',
     caption: 'Your mappings in three layers. <code>R</code> carries the muted <code>tap</code> badge because R is a modifier in ZR + R. Rows without an action show <code>Choose Action</code>.',
@@ -298,6 +340,24 @@ const STATES = [
   { id: 'empty', label: 'Empty',
     caption: 'No mappings yet. <code>Add Mapping</code> behaves like <code>+</code>. See <code>device_page.empty_state</code>.',
     empty: true, mut: L => L },
+  { id: 'scope_none', label: 'No apps',
+    caption: 'No app known yet: the scope bar below the toolbar shows <code>All Apps</code> and <code>+</code>. It belongs to the window\'s frame and doesn\'t scroll with the list. Every mapping is a general one. See <code>device_page.scope_picker</code>.',
+    noApps: true, mut: L => L },
+  { id: 'scope_add', label: 'Add app',
+    caption: '<code>+</code> lists the apps running now that have a Dock icon, without Telekin and the apps already known. The new app becomes the selection.',
+    addMenu: true, mut: L => L },
+  { id: 'scope_app', label: 'App',
+    caption: '<code>Claude</code> selected: its own rows on top, edited like every row. Below them <code>All Apps</code>, dimmed and not edited here: what else the controller does in Claude. <code>SL</code> is marked <code>Replaced</code>, because Claude has a mapping on the same place. On the hovered <code>Y</code>, <code>Override</code> copies the row into Claude\'s rows. The number at an app counts its mappings on this controller; <code>Microsoft Teams</code> has none here and is dimmed. No Stick block: those settings are the controller\'s, under <code>All Apps</code>. See <code>layers.scope</code>.',
+    scope: 'claude', mut: L => { find(L, 0, 'SL').repl = true; find(L, 0, 'Y').hover = true; return L; } },
+  { id: 'scope_app_empty', label: 'App, empty',
+    caption: 'An app without mappings on this controller: a hint above the general rows, which keep working there. See <code>layers.scope.app.empty</code>.',
+    scope: 'teams', mut: L => L },
+  { id: 'scope_move', label: 'Move to',
+    caption: 'Under <code>All Apps</code> the context menu moves or copies a row to an app; dragging does the same (tab <code>Drag</code>). The scope bar stays where it is; the row leaves this list and the app\'s count goes up. See <code>row.context_menu</code>, DD-27.',
+    mut: L => { const r = find(L, 0, 'A'); r.sel = true; r.ctx = true; return L; } },
+  { id: 'scope_drag', label: 'Drag',
+    caption: 'While a row is dragged over an app in the scope bar, the app lights up; here <code>A</code> over <code>Claude</code>. That is all Telekin draws. The pointer, its green plus when the drop copies, and the image of the dragged row are the system\'s and not drawn here. Onto an app the drop copies (⌘ moves); from an app onto <code>All Apps</code> it moves (⌥ copies). If the target already has a mapping on the same place, an alert asks first: Replace, Keep Both or Cancel. See <code>row.drag</code>, <code>row.target_conflict</code>.',
+    dragTo: 'claude', mut: L => { find(L, 0, 'A').sel = true; return L; } },
   { id: 'general', label: 'General',
     caption: 'General page, pinned to the bottom of the sidebar. See <code>general_page</code>.',
     general: true, mut: L => L }
@@ -309,7 +369,7 @@ function rowHTML(r, mods, st) {
   const chain = mods.map(m => chip(m, 'dim')).join('') + chip(r.in) +
     (r.tap ? `<span class="tap" title="R is a modifier in ZR + R + Stick. Only a short press triggers this; holding and dragging don't work.">tap</span>` : '') +
     `<span class="chip add hc" title="Add Modifier">${ic('plus', 10)}</span>` +
-    `<span class="icbtn hc ${dis}" title="Record on Controller…">${ic('record')}</span>`;
+    `<span class="icbtn hc ${dis}" title="Record on Controller…">${ic('record')}</span>` + (r.ctx ? CTX_MENU : '');
   let action;
   if (!r.act) action = `<span class="ph ${r.focus ? 'focus' : ''}">Choose Action</span>`;
   else if (r.act.t === 'keys') {
@@ -330,6 +390,48 @@ function rowHTML(r, mods, st) {
   </div>`;
 }
 
+const CTX_MENU = `
+<div class="menu" role="menu" style="left:150px;top:30px">
+  <div class="mi"><span class="ck"></span>Record on Controller…</div>
+  <div class="mi"><span class="ck"></span>Record Keys…</div>
+  <div class="mi"><span class="ck"></span>Disable</div>
+  <div class="mi hot"><span class="ck"></span><span class="grow">Move to</span><span class="sub">›</span></div>
+  <div class="mi"><span class="ck"></span><span class="grow">Copy to</span><span class="sub">›</span></div>
+  <div class="mi"><span class="ck"></span>Delete</div>
+</div>
+<div class="menu" role="menu" style="left:364px;top:96px;width:200px">
+  ${APPS.map((a, i) => `<div class="mi ${i === 0 ? 'hot' : ''}">${appic(a.color)}${a.name}</div>`).join('')}
+</div>`;
+
+// A general row in an app's view: dimmed, not edited; its one control moves it up into the app's rows.
+function roRowHTML(r, mods, app) {
+  const cls = ['row', 'ro', r.repl && 'repl', r.hover && 'hover', r.enabled === false && 'off'].filter(Boolean).join(' ');
+  const chain = mods.map(m => chip(m, 'dim')).join('') + chip(r.in) + (r.tap ? '<span class="tap">tap</span>' : '');
+  const action = !r.act ? '<span class="ph">Choose Action</span>'
+    : r.act.t === 'keys' ? effBtn('keyboard') + (r.act.k ? keycaps(r.act.k) : '<span class="ph">Choose Keys</span>')
+    : effBtn(r.act.sym) + `<span class="eff">${r.act.name}</span>`;
+  const trail = r.repl ? `<span class="rotext" title="Replaced in ${app.name} by SL → ⌃⇥.">Replaced</span>`
+    : `<span class="mini-btn hc" title="Copy to ${app.name} and change it there. Other apps keep this mapping.">Override</span>`;
+  return `<div class="${cls}">
+    <span class="sw ${r.enabled === false ? 'off' : ''}" role="img" aria-label="${r.enabled === false ? 'Disabled' : 'Enabled'}"></span>
+    <div class="cell chain">${chain}</div>
+    <span class="arrow">${ic('arrow', 13)}</span>
+    <div class="cell action">${action}</div>
+    <div class="trail">${trail}</div>
+  </div>`;
+}
+
+function scopePicker(st) {
+  const sel = st.scope || 'all';
+  const apps = st.noApps ? [] : APPS;
+  const addMenu = st.addMenu ? `<div class="menu" role="menu" style="top:26px;width:180px">${RUNNING.map(([n, c], i) => `<div class="mi ${i === 1 ? 'hot' : ''}">${appic(c)}${n}</div>`).join('')}</div>` : '';
+  return `<div class="scopebar" role="group" aria-label="Apps">
+    <span class="sb ${sel === 'all' ? 'on' : ''}">All Apps</span>
+    ${apps.map(a => `<span class="sb ${sel === a.id ? 'on' : ''} ${a.n ? '' : 'none'} ${st.dragTo === a.id ? 'drop' : ''}">${appic(a.color)}${a.name}${a.n ? `<span class="cnt">${a.n}</span>` : ''}</span>`).join('')}
+    <span class="sb plusb" title="Add App">${ic('plus', 13)}${addMenu}</span>
+  </div>`;
+}
+
 function sidebar(st) {
   return `<div class="side">
     <div class="lights"><span></span><span></span><span></span></div>
@@ -343,7 +445,7 @@ function sidebar(st) {
 
 function toolbar(st) {
   if (st.general) return `<div class="toolbar"><div class="title"><div class="t1">General</div></div></div>`;
-  return `<div class="toolbar">
+  return `<div class="toolbar nob">
     <div class="title"><div class="t1">Joy-Con (R)</div>
       <div class="t2" style="display:flex;align-items:center;gap:4px">${st.disconnected ? 'Not Connected' : '<span class="dot"></span>Connected'}</div></div>
     <span class="tbtn" title="Add Mapping (⌘N)">${ic('plus', 15)}</span>
@@ -382,13 +484,16 @@ function overlay(kind) {
 function deviceBody(st, L) {
   let h = st.permission ? banner : '';
   if (st.empty) return h + `<div class="cuv">${ic('pad', 44)}<h2>No Mappings</h2><div>Press + and then the buttons on your controller.</div><span class="pbtn">Add Mapping</span></div>`;
-  L.forEach(layer => {
-    const title = layer.mods.length
-      ? layer.mods.map(m => `<span class="chip sm">${m}</span>`).join('<span class="plus">+</span>') + '&nbsp;held'
-      : 'No Modifier';
-    h += `<div class="sec">${title}</div><div class="group">${layer.rows.map(r => rowHTML(r, layer.mods, st)).join('')}</div>`;
-  });
-  return h + stickSection(30);
+  const title = layer => layer.mods.length
+    ? layer.mods.map(m => `<span class="chip sm">${m}</span>`).join('<span class="plus">+</span>') + '&nbsp;held'
+    : 'No Modifier';
+  const layers = (LL, row) => LL.map(layer => `<div class="sec">${title(layer)}</div><div class="group">${layer.rows.map(r => row(r, layer.mods)).join('')}</div>`).join('');
+  const app = APPS.find(a => a.id === st.scope);
+  if (!app) return h + layers(L, (r, mods) => rowHTML(r, mods, st)) + stickSection(30);
+  const own = OWN[app.id];
+  h += own.length ? layers(own, (r, mods) => rowHTML(r, mods, st))
+    : `<div class="apphint"><h2>No Mappings for ${app.name}</h2><div>Press + and then the buttons on your controller. The mappings from All Apps below keep working.</div></div>`;
+  return h + `<div class="sec scopehead">All Apps</div>` + layers(L, (r, mods) => roRowHTML(r, mods, app));
 }
 
 function generalBody() {
@@ -402,7 +507,7 @@ function render(id) {
   const st = STATES.find(s => s.id === id);
   const L = st.mut(base());
   document.getElementById('win').innerHTML = sidebar(st) +
-    `<div class="main">${toolbar(st)}<div class="body">${st.general ? generalBody() : deviceBody(st, L)}</div>${st.overlay ? overlay(st.overlay) : ''}</div>`;
+    `<div class="main">${toolbar(st)}${st.general ? '' : scopePicker(st)}<div class="body">${st.general ? generalBody() : deviceBody(st, L)}</div>${st.overlay ? overlay(st.overlay) : ''}</div>`;
   document.getElementById('caption').innerHTML = st.caption;
   document.querySelectorAll('#states button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.state === id)));
   const r = document.getElementById('dzr');

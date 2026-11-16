@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.2.10
+-- version: 1.3.0
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -8,14 +8,18 @@
 --   gamepads macOS's GameController framework reads with its extended
 --   profile (Xbox, PlayStation and others), first an Xbox Elite 2.
 -- Includes: device types and their connections, mappings (modifier set,
---   input, action), input recording, triggering actions, the permission
+--   input, action), mappings for one app that lie over the general ones,
+--   input recording, triggering actions, the permission
 --   to send events, the battery level shown in an overlay on connect and
 --   when it runs low (where the device reports one), a battery log for
 --   Joy-Cons.
 -- Excludes:
 --   - Individual devices and profiles (later; mappings belong to a type;
 --     Joy-Cons can be told apart by their serial number)
---   - Per-app mappings (not wanted for now)
+--   - An app switching a general mapping off: an app can only put its
+--     own mapping on the same place (not wanted for now)
+--   - Dead zone and stick mode per app: they stay per device type
+--   - Choosing an app that isn't running (from /Applications)
 --   - Controllers that are neither Joy-Con (R) or (L) nor an extended
 --     gamepad in GameController (Siri Remote, other micro gamepads);
 --     they never appear
@@ -150,6 +154,7 @@ enum CancelReason { escape | button | timeout | device_disconnected }
 entity Telekin {
     permission_granted: Boolean
     open_at_login: Boolean
+    front_app_id: String?     -- bundle identifier of the app in front, as macOS reports it; null while unknown or for an app without one
     input_recordings: InputRecording with app = this
     running_recording: input_recordings where status = running
 }
@@ -169,8 +174,8 @@ entity KnownDeviceType {
 
     connected: connected_count > 0
     detected: connected and not configured
-    active_mappings: mappings where is_active
-    modifier_inputs: union_of(active_mappings, m => m.modifiers)
+    applying_mappings: mappings where applies
+    modifier_inputs: union_of(applying_mappings, m => m.modifiers)
     held_inputs: held -> input
     held_modifiers: held where input in modifier_inputs -> input
     battery_low: battery_level != null and battery_level <= config.battery_low_percent
@@ -184,10 +189,29 @@ entity KnownDeviceType {
     }
 }
 
+-- An app the user set up for mappings of its own, e.g. Claude or World
+-- of Warcraft. One list for all device types.
+-- Stored: the known apps and each mapping's app are part of the settings
+-- file. Settings written by 1.2.x are read as they are: every mapping
+-- there is a general one, no app is known, nothing is lost. The file's
+-- format version goes up (3), because an older Telekin can't read an
+-- app's mappings and must not drop them silently (it moves a file of a
+-- version it doesn't know aside); the version 2 file is kept beside the
+-- new one (settings.v2.json), as the version 1 file was.
+entity KnownApp {
+    bundle_id: String         -- how macOS identifies the app; the same across its updates
+    name: String              -- as macOS showed it when the app was added; shown also while the app isn't running
+
+    mappings: Mapping with for_app = this
+    in_front: app.front_app_id = bundle_id
+}
+
 -- One mapping: modifiers (a set, order irrelevant), an input and an
--- action.
+-- action. A general mapping (for_app = null) is for every app; an app's
+-- mapping only while that app is in front.
 entity Mapping {
     owner: KnownDeviceType
+    for_app: KnownApp?
     enabled: Boolean
     modifiers: Set<Input>
     input: Input?
@@ -198,17 +222,42 @@ entity Mapping {
     is_valid: is_complete and input?.kind = action?.kind
     is_active: enabled and is_valid
     -- Fires only on a short press: the input is a modifier in an active
-    -- mapping, so holding it means the modifier (rule InputReleased).
-    tap_only: input != null and input in owner.modifier_inputs
-    -- Duplicates fire together: same modifier set and the same input, or the
-    -- free stick against any direction of the same stick.
-    has_duplicate: owner.mappings.any(m =>
-        m != this and m.is_active and m.modifiers = modifiers
-        and (m.input = input
-            or (m.input?.stick = free and input?.stick = direction
-                and m.input?.stick_id = input?.stick_id)
-            or (m.input?.stick = direction and input?.stick = free
-                and m.input?.stick_id = input?.stick_id)))
+    -- mapping, so holding it means the modifier (rule InputReleased). What
+    -- the row shows, so it doesn't follow the app in front: a general
+    -- mapping looks at the general ones, an app's mapping at the general
+    -- ones and its app's.
+    tap_only: input != null and owner.mappings.any(m =>
+        m.is_active and input in m.modifiers
+        and (m.for_app = null or m.for_app = for_app))
+    -- The mappings on the same place of the controller, this one among
+    -- them: same modifier set and the same input, or the free stick against
+    -- any direction of the same stick. They would fire together.
+    same_place: owner.mappings where modifiers = this.modifiers
+        and (input = this.input
+            or (input?.stick = free and this.input?.stick = direction
+                and input?.stick_id = this.input?.stick_id)
+            or (input?.stick = direction and this.input?.stick = free
+                and input?.stick_id = this.input?.stick_id))
+    -- Duplicates fire together: two active mappings on the same place that
+    -- are both general or both the same app's.
+    has_duplicate: same_place.any(m =>
+        m != this and m.is_active and m.for_app = for_app)
+    -- A general mapping gives way while the app in front has an active
+    -- mapping on the same place: the app's wins, the general one does
+    -- nothing there. An app's mapping that is switched off, incomplete or
+    -- invalid replaces nothing.
+    -- Example: "A -> Return" is general, "A -> Space" is World of
+    -- Warcraft's. In World of Warcraft A sends Space, everywhere else
+    -- Return. Example: the free stick moves the mouse in general, World of
+    -- Warcraft maps "stick up -> W": there the stick no longer moves the
+    -- mouse, in any direction.
+    replaced: for_app = null and same_place.any(m =>
+        m.is_active and m.for_app?.in_front = true)
+    -- Applies now: what an input can fire. The general mappings apply in
+    -- every app, also in one that has mappings of its own, unless replaced
+    -- there.
+    applies: is_active and not replaced
+        and (for_app = null or for_app?.in_front = true)
     status:
         if not is_complete: incomplete
         else if not is_valid: invalid
@@ -507,11 +556,12 @@ rule BatteryReads {
 -- Setting up mappings --------------------------------------
 
 rule AddMapping {
-    when: AddMapping(user, known)
+    when: AddMapping(user, known, for_app?)
     ensures:
         known.configured = true
         Mapping.created(
             owner: known,
+            for_app: for_app,
             enabled: true,
             modifiers: {},
             input: null,
@@ -553,6 +603,55 @@ rule RemoveMapping {
     ensures: not exists mapping
 }
 
+rule MoveMapping {
+    when: MoveMapping(user, mapping, for_app?, replace)
+    requires: app.running_recording.count = 0
+    requires: mapping.for_app != for_app
+    ensures:
+        if replace:
+            for m in mapping.same_place:
+                if m != mapping and m.for_app = for_app:
+                    not exists m
+        mapping.for_app = for_app
+
+    -- replace: if the target (the app, or the general mappings) already
+    -- has a mapping on the same place, active or not, the user is asked
+    -- first: replace it, keep both, or cancel. Replacing removes the
+    -- target's mapping. Keeping both (replace = false) leaves two
+    -- mappings on one place: duplicates, which fire together
+    -- (Mapping.has_duplicate). Without such a mapping nothing is asked.
+    -- From the general mappings to an app, back (for_app = null), or from
+    -- one app to another. The mapping stays as it is (chain, action,
+    -- enabled) and stays with its device type. Its running action ends if
+    -- it no longer applies (MappingStopsApplying).
+    -- Example: all mappings from 1.2.x are general; "A -> F12" moved to
+    -- Claude fires only in Claude from then on.
+}
+
+rule CopyMapping {
+    when: CopyMapping(user, mapping, for_app?, replace)
+    requires: app.running_recording.count = 0
+    requires: mapping.for_app != for_app
+    ensures:
+        if replace:
+            for m in mapping.same_place:
+                if m != mapping and m.for_app = for_app:
+                    not exists m
+        Mapping.created(
+            owner: mapping.owner,
+            for_app: for_app,
+            enabled: mapping.enabled,
+            modifiers: mapping.modifiers,
+            input: mapping.input,
+            action: mapping.action
+        )
+
+    -- The usual way to an app's variant: copy a general mapping to the
+    -- app, then change its action there. The general one stays for every
+    -- other app and is replaced in this one (Mapping.replaced). replace:
+    -- as in MoveMapping.
+}
+
 rule RemoveDeviceType {
     when: RemoveDeviceType(user, known)
     requires: known.configured
@@ -561,11 +660,17 @@ rule RemoveDeviceType {
         for m in known.mappings:
             not exists m
         known.configured = false
+        known.dead_zone_percent = config.default_dead_zone_percent
+        known.stick_mode = precise
         if not known.connected:
             not exists known
 
     -- Asked for confirmation first; deleting the mappings is part of this
     -- explicit command, never a side effect of another one.
+    -- Removing removes everything at once: dead zone and stick mode are
+    -- the defaults again right away, also while the device type stays
+    -- connected (a Joy-Con in simple mode switches to precise), the same
+    -- as after a restart. Nothing of a removed device type is left over.
 }
 
 rule SetDeadZone {
@@ -588,6 +693,56 @@ rule SetStickMode {
     requires: known.configured
     requires: known.device_type.family = joy_con
     ensures: known.stick_mode = mode
+}
+
+-- Apps ---------------------------------------------------
+
+rule AddKnownApp {
+    when: AddKnownApp(user, bundle_id, name)
+    requires: not KnownApps.any(a => a.bundle_id = bundle_id)
+    ensures: KnownApp.created(bundle_id: bundle_id, name: name)
+
+    -- Chosen from the apps running now: those with a Dock icon, without
+    -- Telekin itself and without the apps already known. An app stays known
+    -- without mappings, until it is removed.
+}
+
+rule RemoveKnownApp {
+    when: RemoveKnownApp(user, known_app)
+    requires: app.running_recording.count = 0
+    ensures:
+        for m in known_app.mappings:
+            not exists m
+        not exists known_app
+
+    -- Removes the app's mappings on every device type; the general
+    -- mappings stay. Asked for confirmation first if it has mappings.
+}
+
+rule FrontAppChanges {
+    when: FrontAppChanged(bundle_id?)
+    ensures:
+        app.front_app_id = bundle_id
+        for t in TapCandidates:
+            t.interrupted = true
+
+    -- The app in front is the one macOS names as frontmost, whose menu bar
+    -- shows. Which mappings apply follows it at once (Mapping.applies).
+    -- A mapping that stops applying ends its running action
+    -- (MappingStopsApplying): the key an app's mapping holds is released
+    -- when another app comes to the front. Nothing starts by itself: an
+    -- input held through the change fires nothing until it is pressed
+    -- again, and a tap that began before the change doesn't count. A held
+    -- modifier keeps counting as held.
+    -- With Telekin's own Settings in front only the general mappings
+    -- apply: Telekin is never a known app.
+
+    @guidance
+        -- NSWorkspace.shared.frontmostApplication at start and
+        -- didActivateApplicationNotification afterwards; the adapter that
+        -- watches for running games already listens to NSWorkspace.
+        -- Unverified: that a game in full screen (World of Warcraft) is
+        -- reported the same way; probe it before building on it.
 }
 
 -- Recording an input chain --------------------------------
@@ -702,7 +857,7 @@ rule InputPressedAsTrigger {
         HeldInput.created(owner: known, input: input)
         for t in known.tap:
             t.interrupted = true
-        for m in known.active_mappings
+        for m in known.applying_mappings
                 where input = input and modifiers = mods_before:
             RunningAction.created(mapping: m)
             ActionStarted(mapping: m)
@@ -779,7 +934,7 @@ rule InputReleased {
             not exists tap
             if not tap.interrupted
                     and now - tap.pressed_at < config.tap_duration:
-                for m in known.active_mappings
+                for m in known.applying_mappings
                         where input = input
                         and modifiers = tap.modifiers_at_press:
                     ActionTapped(mapping: m)
@@ -791,8 +946,8 @@ rule InputReleased {
     -- (under tap_duration) sends F12; holding ZR sends nothing.
 }
 
-rule MappingStopsBeingActive {
-    when: mapping: Mapping.is_active transitions_to false
+rule MappingStopsApplying {
+    when: mapping: Mapping.applies transitions_to false
     ensures:
         for r in RunningActions where mapping = mapping:
             not exists r
@@ -860,9 +1015,15 @@ invariant AtMostOneInputRecording {
             a != b and a.status = running implies b.status != running
 }
 
-invariant RunningActionsAreActive {
+invariant RunningActionsApply {
     for r in RunningActions:
-        r.mapping.is_active
+        r.mapping.applies
+}
+
+invariant KnownAppsAreDistinct {
+    for a in KnownApps:
+        for b in KnownApps:
+            a != b implies a.bundle_id != b.bundle_id
 }
 
 ------------------------------------------------------------
@@ -889,6 +1050,7 @@ surface SystemEvents {
     provides:
         AppStarted(first_start, granted)
         PermissionChecked(granted)
+        FrontAppChanged(bundle_id?)
         DeviceConnected(device_type)
         DeviceDisconnected(device_type)
         BatteryRead(device_type, level)
@@ -922,7 +1084,12 @@ surface DeviceSettings {
         known.dead_zone_percent
         known.stick_mode
         app.permission_granted
+        for a in KnownApps:
+            a.name
+            a.bundle_id
         for m in known.mappings:
+            m.for_app
+            m.same_place
             m.enabled
             m.modifiers
             m.input
@@ -931,7 +1098,10 @@ surface DeviceSettings {
             m.tap_only
 
     provides:
-        AddMapping(user, known)
+        AddMapping(user, known, for_app?)
+        AddKnownApp(user, bundle_id, name)
+        for a in KnownApps:
+            RemoveKnownApp(user, a)
         RemoveDeviceType(user, known) when known.configured
         SetDeadZone(user, known, percent) when known.configured
         SetStickMode(user, known, mode)
@@ -941,6 +1111,8 @@ surface DeviceSettings {
             AssignAction(user, m, action)
             SetMappingEnabled(user, m, enabled)
             RemoveMapping(user, m)
+            MoveMapping(user, m, for_app?, replace)
+            CopyMapping(user, m, for_app?, replace)
             StartInputRecording(user, m) when known.connected
         for d in app.running_recording:
             CancelInputRecording(user, d, reason)
