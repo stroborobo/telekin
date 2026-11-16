@@ -501,3 +501,48 @@ None blocking.
 ## Simplifications from planning
 
 CoreBluetooth battery needs a delegate state machine and a permission flow for one device; it gives the only battery on the Elite 2, so it stays, but it is the largest untestable part.
+
+---
+
+# Round: mappings per app (snapshot 1.3.0, source `32bc95c`)
+
+Earlier plans above are finished. This covers the 1.3.0 diff: known apps, mappings for one app that lie over the general ones, moving and copying mappings, the scope bar on the device page, settings file version 3.
+
+## Dependency graph
+
+```
+KnownApp, Mapping.forApp, AppState.apps/frontAppID   (core)
+  ├─ applies / replaced / samePlace / duplicates per app / tap_only per row   (core, pure)
+  ├─ events: frontAppChanged, addKnownApp, removeKnownApp, moveMapping, copyMapping, addMapping/plusPressed forApp   (core)
+  └─ settings file version 3 (apps, forApp), v2 read as general, settings.v2.json kept   (core)
+        │
+FrontApp watcher, RunningApps + icons   (edge)  ── AppDelegate wiring
+        │
+Scope bar, app view (own rows, dimmed general rows, Override, Replaced, hint), context menu Move/Copy,
+drag onto the scope bar (⌥/⌘), conflict alert, Remove app, previews   (UI)
+```
+
+## Architecture decisions (open points, decided here)
+
+- `Mapping.forApp` is the app's bundle identifier (nil = general); `KnownApp` holds `bundleID` and `name`. A file whose mapping names an app that isn't in its list, or that lists an app twice, is unreadable (moved aside), never repaired.
+- Which mappings apply is one Core function (`AppState.applyingMappings(of:)`), used by pressing, tapping, the modifiers and ending running actions; it replaces `activeMappings(of:)`.
+- The running apps to offer are chosen in the Core (`addableApps`): sorted by name, without Telekin and the known apps; the Edge lists apps with a Dock icon (`activationPolicy == .regular`). Icons come from the Edge through closures the composition root hands to the views (R5).
+- `copyMapping` carries the new row's id, like `addMapping`; the Core emits `followRow` for the copy, and the list follows only a row it shows (so a copy into another scope never becomes a hidden selection that Delete would remove).
+- The scope bar is a top safe-area inset of the device page with the bar material and custom flat buttons (not the accessory-bar style, which is unverified); overflow measured with the system font.
+- Drag: rows are dragged as their id (plain text); the drop delegate reads ⌥/⌘ from `NSEvent.modifierFlags` and proposes copy or move, so the system pointer shows the green plus.
+
+## Task list
+
+See `tasks/todo.md`, Tasks 56-60.
+
+## Risks and mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Full-screen games reported differently as front app | Med | Probe the notification with ordinary apps; game untested, in the report |
+| Drag modifiers in SwiftUI | Med | Read modifier flags in the drop delegate; context menu does the same without dragging |
+| Older Telekin reads a v3 file | Low | It moves an unknown version aside; settings.v2.json stays |
+
+## Open questions
+
+None blocking.
