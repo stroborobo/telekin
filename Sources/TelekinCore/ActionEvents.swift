@@ -94,7 +94,8 @@ public struct ActionEventState: Sendable {
         case let .actionTapped(row):
             start(row, env, &result)
             end(row, env, &result)
-        case .openSettings, .showConnectionOverlay: break
+        case .openSettings, .showConnectionOverlay, .followRow, .startRecordingTimeout, .stickModeChanged, .setLoginItem,
+             .openAccessibilitySettings: break
         }
         return result
     }

@@ -5,11 +5,13 @@ import AppKit
 final class StatusMenu: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let onSettings: () -> Void
+    private let onGrant: () -> Void
     private let onQuit: () -> Void
     private lazy var warning = entry("Telekin can't send keys – Grant Permission…", #selector(grant))
 
-    init(onSettings: @escaping () -> Void, onQuit: @escaping () -> Void) {
+    init(onSettings: @escaping () -> Void, onGrant: @escaping () -> Void, onQuit: @escaping () -> Void) {
         self.onSettings = onSettings
+        self.onGrant = onGrant
         self.onQuit = onQuit
         super.init()
         let menu = NSMenu()
@@ -44,7 +46,7 @@ final class StatusMenu: NSObject {
         return image
     }()
 
-    @objc private func grant() { Permission.openSystemSettings() }
+    @objc private func grant() { onGrant() }
 
     private func entry(_ title: String, _ action: Selector) -> NSMenuItem {
         let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")

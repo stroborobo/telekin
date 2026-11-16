@@ -82,21 +82,21 @@ struct SettingsView: View {
         .sheet(isPresented: Binding(
             get: { store.state.recording != nil },
             // Esc dismisses the sheet; the Cancel button has already ended the recording.
-            set: { if !$0 { store.cancelRecording(.escape) } }
+            set: { if !$0 { store.send(.cancelInputRecording(.escape)) } }
         )) {
             if let recording = store.state.recording, let known = store.known(recording.deviceType) {
                 InputRecordingSheet(
                     runtime: known.runtime, chain: store.state.recordingChain,
                     startedAt: recording.startedAt, timeout: Config.standard.recordingTimeout,
                     dropsFreeStick: store.state.recordingDropsFreeStick,
-                    canSetManually: store.addedForRecording == recording.mappingID,
-                    cancel: { store.cancelRecording(.button) }, setManually: store.setManually)
+                    canSetManually: recording.startedFromAdd,
+                    cancel: { store.send(.cancelInputRecording(.button)) }, setManually: { store.send(.setRecordingManually) })
             }
         }
         // The toolbar belongs to the window, not to a page: switching pages must not reshape the title bar.
         .toolbar {
             ToolbarItem {
-                Button { currentDevice.map(store.addMapping) } label: { Label("Add Mapping", systemImage: "plus") }
+                Button { currentDevice.map { store.send(.plusPressed($0.deviceType, id: UUID())) } } label: { Label("Add Mapping", systemImage: "plus") }
                     .keyboardShortcut("n", modifiers: .command)
                     .disabled(currentDevice == nil)
             }

@@ -1,14 +1,17 @@
 import SwiftUI
+import TelekinCore
 
 /// Shown above the mappings for as long as the Accessibility grant is missing.
 /// Everything can still be set up; nothing reaches macOS.
 struct PermissionBanner: View {
+    let grant: () -> Void
+
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
             Text("Telekin can't send input to macOS until it has Accessibility access.")
             Spacer()
-            Button("Grant Access…") { Permission.openSystemSettings() }
+            Button("Grant Access…", action: grant)
                 .buttonStyle(.link)
         }
         .padding(10)

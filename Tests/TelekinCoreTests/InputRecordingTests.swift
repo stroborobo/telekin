@@ -19,7 +19,8 @@ func freeStick(pressed: Bool) -> Event {
 
 @Test func startingInputRecordingCreatesARunningInputRecording() {
     let state = recording()
-    #expect(state.recording == InputRecording(mappingID: empty.id, deviceType: joyConR, startedAt: t0))
+    #expect(state.recording == InputRecording(id: RecordingID(number: 1), mappingID: empty.id, deviceType: joyConR,
+                                              startedAt: t0, startedFromAdd: false))
 }
 
 @Test func inputRecordingNeedsAConnectedDevice() {
@@ -38,7 +39,7 @@ func freeStick(pressed: Bool) -> Event {
 @Test func startingInputRecordingEndsRunningActionsAndForgetsHeldInputs() {
     let a = mapping([], .button("A"), key("F12"))
     let (state, outputs) = run(connected([a, empty]), [(press("A"), t0), (.startInputRecording(empty.id), t0 + 1)])
-    #expect(outputs == [.actionStarted(a), .actionEnded(a)])
+    #expect(outputs == [.actionStarted(a), .actionEnded(a), .startRecordingTimeout(RecordingID(number: 1), after: 10)])
     #expect(state.devices[0].runtime.held.isEmpty)
 }
 
@@ -46,7 +47,7 @@ func freeStick(pressed: Bool) -> Event {
     let (state, outputs) = run(recording(), [
         (press("ZR"), t0 + 1), (press("A"), t0 + 2), (release("A"), t0 + 3), (release("ZR"), t0 + 4),
     ])
-    #expect(outputs == [])
+    #expect(outputs == [.followRow(empty.id, focusAction: false)])
     #expect(state.recording == nil)
     #expect(state.mapping(empty.id)?.modifiers == [.button("ZR")])
     #expect(state.mapping(empty.id)?.input == .button("A"))
@@ -91,10 +92,8 @@ func freeStick(pressed: Bool) -> Event {
     #expect(state.mapping(empty.id)?.input == .stick(.down))
 }
 
-@Test func inputRecordingTimesOutAfterTenSeconds() {
-    let (early, _) = reduce(recording(), .tick, now: t0 + 9.9)
-    #expect(early.recording != nil)
-    let (state, _) = reduce(recording(), .tick, now: t0 + 10)
+@Test func inputRecordingTimesOutWhenTheShellReportsItsTimeout() {
+    let (state, _) = reduce(recording(), .recordingTimedOut(RecordingID(number: 1)), now: t0 + 10)
     #expect(state.recording == nil)
     #expect(state.mapping(empty.id) == empty)
 }
@@ -163,7 +162,7 @@ func freeStick(pressed: Bool) -> Event {
     let (clicked, _) = reduce(recording(), .cancelInputRecording(.button), now: t0 + 1)
     #expect(clicked.lastRecordingEnd == RecordingEnd(mappingID: empty.id, outcome: .cancelled(.button)))
 
-    let (timedOut, _) = reduce(recording(), .tick, now: t0 + 10)
+    let (timedOut, _) = reduce(recording(), .recordingTimedOut(RecordingID(number: 1)), now: t0 + 10)
     #expect(timedOut.lastRecordingEnd == RecordingEnd(mappingID: empty.id, outcome: .cancelled(.timeout)))
 
     let (disconnected, _) = reduce(recording(), .deviceDisconnected(joyConR), now: t0 + 1)

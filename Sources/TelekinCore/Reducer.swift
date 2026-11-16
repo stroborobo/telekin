@@ -22,11 +22,21 @@ public enum Event: Equatable, Sendable {
     case setDeadZone(DeviceType, Int)
     case setStickMode(DeviceType, StickMode)
     case removeDeviceType(DeviceType)
-    case setOpenAtLogin(Bool)
+    /// What the user wants for "Open at Login"; the shell asks macOS and reports back (`openAtLoginReported`).
+    case openAtLoginWanted(Bool)
+    /// What macOS says about the login item.
+    case openAtLoginReported(Bool)
+    /// "Grant Access…" was chosen.
+    case grantAccessRequested
+    /// "+" (the toolbar, the empty page): adds a mapping to the device type; when the type is connected, its input
+    /// recording starts at once and remembers that "+" started it.
+    case plusPressed(DeviceType, id: UUID)
     case startInputRecording(UUID)
     case cancelInputRecording(CancelReason)
-    /// Time passes: lets an input recording time out.
-    case tick
+    /// "Set Manually" in the input recording a "+" started: stops it and keeps the empty row.
+    case setRecordingManually
+    /// The shell reports that the time asked for by `startRecordingTimeout` has passed.
+    case recordingTimedOut(RecordingID)
 }
 
 /// What the app shell has to do after an event.
@@ -41,6 +51,18 @@ public enum Output: Equatable, Sendable {
     case openSettings(permissionPrompt: Bool)
     /// Show the connection overlay (it closes by itself after `Config.overlayDuration`).
     case showConnectionOverlay(name: String, level: Int, low: Bool, delay: TimeInterval)
+    /// Settings shows a row (`layers.follow_row`): select it, scroll to it, highlight it; with `focusAction`, "Choose
+    /// Action" gets the focus. Once per output, so the same row counts again.
+    case followRow(UUID, focusAction: Bool)
+    /// Report `recordingTimedOut` for this recording once `after` seconds have passed.
+    case startRecordingTimeout(RecordingID, after: TimeInterval)
+    /// The stick mode of this device type changed (the state already holds the new one): switch its connected
+    /// Joy-Cons to the report mode that fits.
+    case stickModeChanged(DeviceType)
+    /// Register or remove the login item, then report what macOS says (`openAtLoginReported`).
+    case setLoginItem(enabled: Bool)
+    /// Put Telekin into the Accessibility list and open that pane.
+    case openAccessibilitySettings
 }
 
 /// The spec's rules as one pure function. A rule whose `requires` fail leaves
@@ -100,6 +122,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
                 $0.input = chain.input
             }
             next.endRecording(.completed)
+            outputs.append(.followRow(recording.mappingID, focusAction: recording.startedFromAdd))
         }
 
     case let .inputPressed(type, input):
@@ -136,10 +159,15 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         }
 
     case let .addMapping(type, id):
-        guard let index = next.devices.firstIndex(where: { $0.deviceType == type }) else { break }
-        var settings = next.devices[index].settings ?? DeviceSettings(deviceType: type, deadZonePercent: config.defaultDeadZonePercent)
-        settings.mappings.append(Mapping(id: id, enabled: true, modifiers: [], input: nil, action: nil))
-        next.devices[index].settings = settings
+        next.addMapping(type, id, defaultDeadZone: config.defaultDeadZonePercent)
+
+    case let .plusPressed(type, id):
+        guard next.addMapping(type, id, defaultDeadZone: config.defaultDeadZonePercent) else { break }
+        if next.known(type)?.connected == true {
+            outputs += next.startRecording(id, fromAdd: true, now: now, config: config)
+        } else {
+            outputs.append(.followRow(id, focusAction: true))
+        }
 
     case let .setMappingEnabled(id, enabled):
         guard next.recording == nil else { break }
@@ -147,15 +175,18 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case let .removeMapping(id):
         guard next.recording == nil else { break }
-        for index in next.devices.indices { next.devices[index].settings?.mappings.removeAll { $0.id == id } }
+        next.removeMapping(id)
 
     case let .setChain(id, modifiers, input):
         guard next.recording == nil else { break }
         outputs += endRunning(&next) { _, row in row.id == id }
+        let moves = next.mapping(id).map { $0.modifiers != modifiers } ?? false
         next.updateMapping(id) {
             $0.modifiers = modifiers
             $0.input = input
         }
+        // Another modifier set is another layer: the list shows the row where it went.
+        if moves { outputs.append(.followRow(id, focusAction: false)) }
 
     case let .assignAction(id, action):
         guard next.recording == nil else { break }
@@ -179,36 +210,46 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case let .setStickMode(type, mode):
         guard type.family == .joyCon,
-              let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
+              let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }),
+              next.devices[index].settings?.stickMode != mode else { break }
         next.devices[index].settings?.stickMode = mode
+        outputs.append(.stickModeChanged(type))
 
     case let .removeDeviceType(type):
         guard next.recording == nil,
               let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
+        // Without settings the type is read as precise again: a connected Joy-Con has to follow.
+        if next.devices[index].settings?.stickMode != .precise { outputs.append(.stickModeChanged(type)) }
         next.devices[index].settings = nil
         if !next.devices[index].connected { next.devices.remove(at: index) }
 
-    case let .setOpenAtLogin(enabled):
+    case let .openAtLoginWanted(enabled):
+        outputs.append(.setLoginItem(enabled: enabled))
+
+    case let .openAtLoginReported(enabled):
         next.openAtLogin = enabled
 
+    case .grantAccessRequested:
+        outputs.append(.openAccessibilitySettings)
+
     case let .startInputRecording(id):
-        guard next.recording == nil,
-              let index = next.devices.firstIndex(where: { $0.mappings.contains { $0.id == id } }),
-              next.devices[index].connected else { break }
-        let type = next.devices[index].deviceType
-        next.recording = InputRecording(mappingID: id, deviceType: type, startedAt: now)
-        next.recogniser = ChainRecogniser()
-        outputs += endRunning(&next) { owner, _ in owner == type }
-        next.devices[index].runtime.held = []
-        next.devices[index].runtime.taps = [:]
+        outputs += next.startRecording(id, fromAdd: false, now: now, config: config)
 
     case let .cancelInputRecording(reason):
+        guard let recording = next.recording else { break }
         next.endRecording(.cancelled(reason))
+        // Esc and Cancel take the row a "+" added with them; a timeout and a disconnect keep it (they never come here).
+        if recording.startedFromAdd { next.removeMapping(recording.mappingID) }
 
-    case .tick:
-        if let recording = next.recording, now.timeIntervalSince(recording.startedAt) >= config.recordingTimeout {
-            next.endRecording(.cancelled(.timeout))
-        }
+    case .setRecordingManually:
+        guard let recording = next.recording, recording.startedFromAdd else { break }
+        next.endRecording(.cancelled(.button))
+        outputs.append(.followRow(recording.mappingID, focusAction: true))
+
+    case let .recordingTimedOut(id):
+        // Named by identity, never by time: the report of an earlier recording of the same row changes nothing.
+        guard next.recording?.id == id else { break }
+        next.endRecording(.cancelled(.timeout))
     }
 
     // MappingStopsBeingActive: whatever made a mapping inactive (or removed
@@ -230,6 +271,39 @@ extension AppState {
         guard let recording, matches(recording) else { return }
         lastRecordingEnd = RecordingEnd(mappingID: recording.mappingID, outcome: outcome)
         self.recording = nil
+    }
+
+    /// Adds an empty, enabled mapping to a listed device type (a detected one becomes configured, with the defaults).
+    /// False when the type isn't listed.
+    @discardableResult
+    mutating func addMapping(_ type: DeviceType, _ id: UUID, defaultDeadZone: Int) -> Bool {
+        guard let index = devices.firstIndex(where: { $0.deviceType == type }) else { return false }
+        var settings = devices[index].settings ?? DeviceSettings(deviceType: type, deadZonePercent: defaultDeadZone)
+        settings.mappings.append(Mapping(id: id, enabled: true, modifiers: [], input: nil, action: nil))
+        devices[index].settings = settings
+        return true
+    }
+
+    mutating func removeMapping(_ id: UUID) {
+        for index in devices.indices { devices[index].settings?.mappings.removeAll { $0.id == id } }
+    }
+
+    /// Starts the input recording of a mapping of a connected device type, unless one is running: the type's
+    /// running actions and held inputs end, and the shell is asked for the timeout.
+    mutating func startRecording(_ id: UUID, fromAdd: Bool, now: Date, config: Config) -> [Output] {
+        guard recording == nil,
+              let index = devices.firstIndex(where: { $0.mappings.contains { $0.id == id } }),
+              devices[index].connected else { return [] }
+        let type = devices[index].deviceType
+        recordingsStarted += 1
+        let recordingID = RecordingID(number: recordingsStarted)
+        recording = InputRecording(id: recordingID, mappingID: id, deviceType: type, startedAt: now, startedFromAdd: fromAdd)
+        recogniser = ChainRecogniser()
+        var outputs = endRunning(&self) { owner, _ in owner == type }
+        devices[index].runtime.held = []
+        devices[index].runtime.taps = [:]
+        outputs.append(.startRecordingTimeout(recordingID, after: config.recordingTimeout))
+        return outputs
     }
 
     mutating func updateMapping(_ id: UUID, _ change: (inout Mapping) -> Void) {

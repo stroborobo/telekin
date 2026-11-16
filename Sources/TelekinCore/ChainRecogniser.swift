@@ -1,10 +1,19 @@
 import Foundation
 
+/// Names one input recording: the n-th since the app started. What a recording's timeout reports back, so a
+/// report for an earlier recording of the same row changes nothing.
+public struct RecordingID: Equatable, Sendable {
+    public let number: Int
+}
+
 /// A running input recording: fills one mapping's chain from the device.
 public struct InputRecording: Equatable, Sendable {
+    public var id: RecordingID
     public var mappingID: UUID
     public var deviceType: DeviceType
     public var startedAt: Date
+    /// "+" started it: cancelling it takes the new, empty row with it, and "Set Manually" is offered.
+    public var startedFromAdd: Bool
 }
 
 public enum CancelReason: Equatable, Sendable { case escape, button, timeout, deviceDisconnected }

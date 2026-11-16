@@ -181,6 +181,8 @@ public struct AppState: Equatable, Sendable {
     public var recording: InputRecording?
     /// How the most recent input recording ended; nil until one has.
     public var lastRecordingEnd: RecordingEnd?
+    /// How many input recordings have started; the next one is named by it (`RecordingID`).
+    public internal(set) var recordingsStarted = 0
     var recogniser = ChainRecogniser()
 
     public init(devices: [KnownDeviceType] = []) {

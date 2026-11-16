@@ -35,7 +35,8 @@ import Testing
     let (state, outputs) = run(connected([a]), [
         (press("A"), t0), (.setChain(a.id, modifiers: [.button("ZR")], input: .button("B")), t0 + 1),
     ])
-    #expect(outputs == [.actionStarted(a), .actionEnded(a)])
+    // The row moved into another layer, so the list follows it (without the focus on "Choose Action").
+    #expect(outputs == [.actionStarted(a), .actionEnded(a), .followRow(a.id, focusAction: false)])
     #expect(state.mapping(a.id)?.chain == [.button("ZR"), .button("B")])
 }
 
@@ -90,7 +91,7 @@ import Testing
 }
 
 @Test func openAtLoginIsRecorded() {
-    let (state, _) = reduce(AppState(), .setOpenAtLogin(true), now: t0)
+    let (state, _) = reduce(AppState(), .openAtLoginReported(true), now: t0)
     #expect(state.openAtLogin)
 }
 

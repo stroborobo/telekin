@@ -30,7 +30,9 @@ struct DeviceDetail: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !store.state.permissionGranted { PermissionBanner().padding([.horizontal, .top]) }
+            if !store.state.permissionGranted {
+                PermissionBanner(grant: { store.send(.grantAccessRequested) }).padding([.horizontal, .top])
+            }
             if known.mappings.isEmpty {
                 ContentUnavailableView {
                     Label("No Mappings", systemImage: "gamecontroller")
@@ -71,5 +73,5 @@ struct DeviceDetail: View {
             : Text("Not Connected")
     }
 
-    private func add() { store.addMapping(to: known) }
+    private func add() { store.send(.plusPressed(known.deviceType, id: UUID())) }
 }

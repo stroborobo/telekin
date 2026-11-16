@@ -138,7 +138,7 @@ enum OverlayProbe {
         guard let flag = arguments.firstIndex(of: "--overlay-demo"), arguments.count > flag + 3 else { return false }
         let name = arguments[flag + 1], level = Int(arguments[flag + 2]) ?? 100
         NSApp.appearance = NSAppearance(named: arguments[flag + 3] == "dark" ? .darkAqua : .aqua)
-        let menu = StatusMenu(onSettings: {}, onQuit: {})
+        let menu = StatusMenu(onSettings: {}, onGrant: {}, onQuit: {})
         let rest = Array(arguments.dropFirst(flag + 4))
         let overlay = ConnectionOverlay(anchor: { menu.itemFrame })
         kept = (menu, overlay)

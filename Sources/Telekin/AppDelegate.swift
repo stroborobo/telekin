@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import ServiceManagement
 import SwiftUI
 import TelekinCore
@@ -10,7 +9,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hid: JoyConHID?
     private lazy var overlay = ConnectionOverlay(anchor: { [weak self] in self?.menu?.itemFrame })
     private var gameWatcher: GameWatcher?
-    private var stickModeWatch: AnyCancellable?
     /// Latest stick position per device type, for continuous actions.
     /// By device type and stick key; a Joy-Con's one stick has the key "".
     private var sticks: [DeviceType: [String: StickVector]] = [:]
@@ -29,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if OverlayProbe.demo(CommandLine.arguments) { return }
         #endif
         menu = StatusMenu(onSettings: { [weak self] in self?.showSettings() },
+                          onGrant: { [weak self] in self?.store.send(.grantAccessRequested) },
                           onQuit: { NSApp.terminate(nil) })
         let output = ActionOutput(stick: { [weak self] id in
             guard let self, let owner = store.state.devices.first(where: { $0.mappings.contains { $0.id == id } })
@@ -42,6 +41,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if case .openSettings = action { self?.showSettings() }
             if case let .showConnectionOverlay(name, level, low, delay) = action {
                 self?.overlay.show(OverlayContent(name: name, level: level, low: low), delay: delay)
+            }
+            switch action {
+            case let .startRecordingTimeout(id, after):
+                DispatchQueue.main.asyncAfter(deadline: .now() + after) { [weak self] in
+                    self?.store.send(.recordingTimedOut(id))
+                }
+            // The state already holds the new mode: switch the connected Joy-Con's report mode at once.
+            case let .stickModeChanged(type): self?.hid?.stickModeChanged(for: type)
+            case let .setLoginItem(enabled):
+                do {
+                    if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                } catch {
+                    log("open at login: \(error.localizedDescription)")
+                }
+                self?.store.send(.openAtLoginReported(SMAppService.mainApp.status == .enabled))
+            case .openAccessibilitySettings: Permission.openSystemSettings()
+            default: break
             }
             output.perform(action)
         }
@@ -57,16 +73,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         gamepads?.start()
         gameWatcher = GameWatcher { [weak self] running in self?.hid?.gameChanged(running) }
         gameWatcher?.start()
-        // A stick mode changed in Settings switches the connected Joy-Con's report mode at once.
-        stickModeWatch = store.$state
-            .map { Dictionary(uniqueKeysWithValues: $0.devices.map { ($0.deviceType, $0.settings?.stickMode ?? .precise) }) }
-            .removeDuplicates()
-            .dropFirst()
-            // @Published fires before the value changes; look again on the next turn.
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] modes in modes.keys.forEach { self?.hid?.stickModeChanged(for: $0) } }
 
-        store.send(.setOpenAtLogin(SMAppService.mainApp.status == .enabled))
+        store.send(.openAtLoginReported(SMAppService.mainApp.status == .enabled))
         let firstStart = !UserDefaults.standard.bool(forKey: "launchedBefore")
         UserDefaults.standard.set(true, forKey: "launchedBefore")
         store.send(.appStarted(firstStart: firstStart, granted: Permission.granted()))
