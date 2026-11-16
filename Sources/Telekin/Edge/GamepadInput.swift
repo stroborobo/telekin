@@ -10,9 +10,8 @@ final class GamepadInput {
     private final class Pad {
         let controller: GCController
         let type: DeviceType
-        var pressed: Set<Input> = []
-        var heldDirection: [String: StickDirection] = [:]
-        var vectors: [String: StickVector] = [:]
+        /// What the Core remembers between samples.
+        var state = GamepadState()
         var batteryLevel: Int?
         init(controller: GCController, type: DeviceType) { self.controller = controller; self.type = type }
     }
@@ -79,7 +78,7 @@ final class GamepadInput {
         guard let pad = pads.removeValue(forKey: ObjectIdentifier(controller)) else { return }
         // A disconnect drops what is held and releases nothing: turning held inputs into releases would let a
         // modifier pressed shortly before it fire its tap (spec DeviceDisconnects).
-        for id in pad.vectors.keys { onEvent(.stickOf(pad.type, id, .zero)) }
+        for id in pad.state.vectors.keys { onEvent(.stickOf(pad.type, id, .zero)) }
         if let name = controller.vendorName { bluetooth?.forget(name: name) }
         log("gamepad disconnected: \(pad.type.name)")
         onEvent(.disconnected(pad.type))
@@ -88,45 +87,36 @@ final class GamepadInput {
     // MARK: input
 
     private func update(_ pad: Pad, from gamepad: GCExtendedGamepad) {
-        var pressed = Set<Input>()
-        func add(_ input: Input, _ down: Bool?) { if down == true { pressed.insert(input) } }
-        add(.button("Left Shoulder"), gamepad.leftShoulder.isPressed)
-        add(.button("Right Shoulder"), gamepad.rightShoulder.isPressed)
-        add(.button("Left Trigger"), gamepad.leftTrigger.isPressed)
-        add(.button("Right Trigger"), gamepad.rightTrigger.isPressed)
-        add(.button("Button A"), gamepad.buttonA.isPressed)
-        add(.button("Button B"), gamepad.buttonB.isPressed)
-        add(.button("Button X"), gamepad.buttonX.isPressed)
-        add(.button("Button Y"), gamepad.buttonY.isPressed)
-        add(.button("Direction Pad Up"), gamepad.dpad.up.isPressed)
-        add(.button("Direction Pad Left"), gamepad.dpad.left.isPressed)
-        add(.button("Direction Pad Right"), gamepad.dpad.right.isPressed)
-        add(.button("Direction Pad Down"), gamepad.dpad.down.isPressed)
-        add(.button("Button Menu"), gamepad.buttonMenu.isPressed)
-        add(.button("Button Options"), gamepad.buttonOptions?.isPressed)
-        add(.button("Button Home"), gamepad.buttonHome?.isPressed)
-        add(GamepadLayout.stickButton(GamepadLayout.leftStick), gamepad.leftThumbstickButton?.isPressed)
-        add(GamepadLayout.stickButton(GamepadLayout.rightStick), gamepad.rightThumbstickButton?.isPressed)
+        var snapshot = GamepadSnapshot()
+        snapshot.leftShoulder = gamepad.leftShoulder.isPressed
+        snapshot.rightShoulder = gamepad.rightShoulder.isPressed
+        snapshot.leftTrigger = gamepad.leftTrigger.isPressed
+        snapshot.rightTrigger = gamepad.rightTrigger.isPressed
+        snapshot.buttonA = gamepad.buttonA.isPressed
+        snapshot.buttonB = gamepad.buttonB.isPressed
+        snapshot.buttonX = gamepad.buttonX.isPressed
+        snapshot.buttonY = gamepad.buttonY.isPressed
+        snapshot.dpadUp = gamepad.dpad.up.isPressed
+        snapshot.dpadLeft = gamepad.dpad.left.isPressed
+        snapshot.dpadRight = gamepad.dpad.right.isPressed
+        snapshot.dpadDown = gamepad.dpad.down.isPressed
+        snapshot.buttonMenu = gamepad.buttonMenu.isPressed
+        snapshot.buttonOptions = gamepad.buttonOptions?.isPressed ?? false
+        snapshot.buttonHome = gamepad.buttonHome?.isPressed ?? false
+        snapshot.leftThumbstickButton = gamepad.leftThumbstickButton?.isPressed ?? false
+        snapshot.rightThumbstickButton = gamepad.rightThumbstickButton?.isPressed ?? false
+        snapshot.leftStick = StickVector(x: Double(gamepad.leftThumbstick.xAxis.value), y: Double(gamepad.leftThumbstick.yAxis.value))
+        snapshot.rightStick = StickVector(x: Double(gamepad.rightThumbstick.xAxis.value), y: Double(gamepad.rightThumbstick.yAxis.value))
 
-        let zone = deadZone(pad.type)
-        for (id, stick) in [(GamepadLayout.leftStick, gamepad.leftThumbstick), (GamepadLayout.rightStick, gamepad.rightThumbstick)] {
-            let read = GamepadStick.read(x: Double(stick.xAxis.value), y: Double(stick.yAxis.value),
-                                         deadZonePercent: zone, held: pad.heldDirection[id])
-            pad.heldDirection[id] = read.direction
-            if let direction = read.direction {
-                pressed.insert(GamepadLayout.stickInput(id, direction))
-                pressed.insert(GamepadLayout.freeStick(id))
-            }
-            if read.vector != (pad.vectors[id] ?? .zero) {
-                pad.vectors[id] = read.vector
-                onEvent(.stickOf(pad.type, id, read.vector))
+        let (state, events) = readGamepad(snapshot, state: pad.state, deadZonePercent: deadZone(pad.type))
+        pad.state = state
+        for event in events {
+            switch event {
+            case let .pressed(input): onEvent(.pressed(pad.type, input))
+            case let .released(input): onEvent(.released(pad.type, input))
+            case let .stickOf(id, vector): onEvent(.stickOf(pad.type, id, vector))
             }
         }
-
-        // Release before press, so a stick moving from up to left never holds both.
-        for input in pad.pressed.subtracting(pressed) { onEvent(.released(pad.type, input)) }
-        for input in pressed.subtracting(pad.pressed) { onEvent(.pressed(pad.type, input)) }
-        pad.pressed = pressed
     }
 
     /// What the device calls its inputs: GameController's names and SF Symbols, by element key.

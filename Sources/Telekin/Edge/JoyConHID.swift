@@ -28,21 +28,15 @@ final class JoyConHID {
         let handle: IOHIDDevice
         let layout: JoyConLayout
         let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 64)
-        var pressed: Set<Input> = []
-        var stick = StickVector.zero
         var packetCounter: UInt8 = 0
         var lastModeRequest = Date.distantPast
-        var machine: ModeMachine
-        /// First byte of the last report: 0x30 full mode, 0x3F simple mode.
-        var lastReportID: UInt8?
-        var calibration: StickCalibration?
-        var calibrationRequests = 0
-        var lastCalibrationRequest = Date.distantPast
+        /// What the Core remembers between reports.
+        var state: JoyConDeviceState
 
         init(handle: IOHIDDevice, layout: JoyConLayout, stickMode: StickMode) {
             self.handle = handle
             self.layout = layout
-            machine = ModeMachine(stickMode: stickMode, now: Date())
+            state = JoyConDeviceState(stickMode: stickMode, now: Date())
         }
 
         deinit { buffer.deallocate() }
@@ -88,7 +82,7 @@ final class JoyConHID {
     private func sleepIdleDevices() {
         let now = Date()
         for device in devices.values {
-            apply(device.machine.tick(now: now, holdingInput: !device.pressed.isEmpty), to: device)
+            apply(device.state.machine.tick(now: now, holdingInput: !device.state.pressed.isEmpty), to: device)
         }
     }
 
@@ -97,18 +91,18 @@ final class JoyConHID {
         gameRunning = running
         log("game \(running ? "running: holding full mode" : "quit: usual report modes")")
         let now = Date()
-        for device in devices.values { apply(device.machine.gameChanged(running, now: now), to: device) }
+        for device in devices.values { apply(device.state.machine.gameChanged(running, now: now), to: device) }
     }
 
     /// The stick mode of a device type changed in Settings: switch its
     /// connected Joy-Cons to the report mode that fits.
     func stickModeChanged(for type: DeviceType) {
         for device in devices.values where device.layout.deviceType == type {
-            apply(device.machine.stickModeChanged(to: stickMode(type), now: Date()), to: device)
+            apply(device.state.machine.stickModeChanged(to: stickMode(type), now: Date()), to: device)
             // The request can get lost and the Joy-Con may stay silent: look again soon.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self, weak device] in
                 guard let self, let device, devices[device.handle] === device else { return }
-                apply(device.machine.tick(now: Date(), holdingInput: !device.pressed.isEmpty), to: device)
+                apply(device.state.machine.tick(now: Date(), holdingInput: !device.state.pressed.isEmpty), to: device)
             }
         }
     }
@@ -147,7 +141,7 @@ final class JoyConHID {
         guard devices[handle] == nil, let layout = JoyConLayout.forProductID(productID) else { return }
         let device = Device(handle: handle, layout: layout, stickMode: stickMode(layout.deviceType))
         devices[handle] = device
-        if gameRunning { apply(device.machine.gameChanged(true, now: Date()), to: device) }
+        if gameRunning { apply(device.state.machine.gameChanged(true, now: Date()), to: device) }
         let context = Unmanaged.passUnretained(self).toOpaque()
         IOHIDDeviceRegisterInputReportCallback(handle, device.buffer, 64, { context, _, sender, _, _, report, length in
             guard let sender else { return }
@@ -177,59 +171,20 @@ final class JoyConHID {
     private func received(_ report: [UInt8], from handle: IOHIDDevice) {
         guard let device = devices[handle] else { return }
         let type = device.layout.deviceType
-        // 0x21 is the reply to a subcommand; only the input modes matter here.
-        if let id = report.first, id == 0x30 || id == 0x3F, id != device.lastReportID {
-            device.lastReportID = id
-            log(String(format: "report mode of %@ is now 0x%02X", type.name, id))
-        }
-        if device.calibration == nil, let calibration = StickCalibration.parse(spiReply: report, side: device.layout.side) {
-            device.calibration = calibration
-            log("stick calibration for \(type.name): \(calibration)")
-        }
-        let now = Date()
-        switch report.first {
-        case 0x30:
-            guard let sample = device.layout.decode(report, deadZonePercent: deadZone(type), previous: device.pressed,
-                                                    calibration: device.calibration ?? .nominal) else { return }
-            if let battery = device.layout.decodeBattery(report) {
-                logBattery(.reading(battery), of: type)
-                // Not the first full report after a connect: it still carries the old level.
-                if device.machine.readsBattery() {
-                    onEvent(.batteryRead(type, level: battery.percent))
-                    // Simple stick mode held the full mode just for this read.
-                    apply(device.machine.batteryRead(now: now), to: device)
-                }
+        let (state, result) = device.layout.handle(report: report, state: device.state,
+                                                   deadZonePercent: deadZone(type), now: Date())
+        device.state = state
+        result.logs.forEach { log($0) }
+        if let battery = result.battery { logBattery(.reading(battery), of: type) }
+        apply(result.modeCommands, to: device)
+        if result.requestCalibration { requestCalibration(device) }
+        for event in result.events {
+            switch event {
+            case let .pressed(input): onEvent(.pressed(type, input))
+            case let .released(input): onEvent(.released(type, input))
+            case let .stick(vector): onEvent(.stick(type, vector))
+            case let .batteryRead(level): onEvent(.batteryRead(type, level: level))
             }
-            // Subcommands can get lost; retry the calibration read a few times.
-            if device.calibration == nil, device.calibrationRequests < 10,
-               now.timeIntervalSince(device.lastCalibrationRequest) > 0.5 {
-                requestCalibration(device)
-            }
-            let (source, commands) = device.machine.receivedFull(now: now)
-            apply(commands, to: device)
-            if source == .analog {
-                publish(sample.pressed, sample.stick, device)
-            } else if source == .analogAsHat {
-                // Held in full mode for a game: the stick acts as in the simple mode.
-                let stick = simpleStick(hat: hat(fromStick: sample.stick), previous: device.pressed)
-                publish(sample.pressed.filter { $0.stick == .none }.union(stick.pressed), stick.vector, device)
-            } else {
-                // Full reports while the stick mode is simple: buttons only.
-                publish(sample.pressed.filter { $0.stick == .none }, .zero, device)
-            }
-        case 0x3F:
-            guard let simple = device.layout.decodeSimple(report) else { return }
-            let (source, commands) = device.machine.receivedSimple(now: now)
-            if device.machine.stickMode == .precise, !commands.isEmpty { log("wake: full mode for \(type.name)") }
-            apply(commands, to: device)
-            if source == .hat {
-                let stick = simpleStick(hat: simple.hat, previous: device.pressed)
-                publish(simple.pressed.union(stick.pressed), stick.vector, device)
-            } else {
-                publish(simple.pressed, .zero, device)
-            }
-        default:
-            return
         }
     }
 
@@ -239,28 +194,8 @@ final class JoyConHID {
         do { try appendLine(line, to: batteryLogURL) } catch { log("battery log not written: \(error.localizedDescription)") }
     }
 
-    /// Turns the pressed inputs and the stick into events.
-    private func publish(_ pressed: Set<Input>, _ stick: StickVector, _ device: Device) {
-        let type = device.layout.deviceType
-        if pressed != device.pressed || stick != .zero { device.machine.activity(now: Date()) }
-        // Release before press, so a stick moving from up to left never holds both.
-        for input in device.layout.inputs where device.pressed.contains(input) && !pressed.contains(input) {
-            onEvent(.released(type, input))
-        }
-        for input in device.layout.inputs where pressed.contains(input) && !device.pressed.contains(input) {
-            onEvent(.pressed(type, input))
-        }
-        device.pressed = pressed
-        if stick != device.stick {
-            device.stick = stick
-            onEvent(.stick(type, stick))
-        }
-    }
-
     /// Subcommand 0x10 (SPI flash read) of the 9-byte factory stick calibration.
     private func requestCalibration(_ device: Device) {
-        device.calibrationRequests += 1
-        device.lastCalibrationRequest = Date()
         let address = StickCalibration.address(side: device.layout.side)
         send([0x10, UInt8(address & 0xFF), UInt8(address >> 8), 0x00, 0x00, 0x09], to: device, what: "calibration")
     }
