@@ -4,8 +4,8 @@ Handed over from the spec source; do not edit. Links into the spec
 source were removed at handover. Questions and spec proposals go into
 the report (`.claude/rules/autoforge.md`).
 
-- Source commit: `8c56c1203728f91230f19ab745a3edf6805ee223`
-- Handed over: 2026-11-16T16:04:27+01:00
+- Source commit: `7eecc348984a8c55c7db02a252ce580ffcb9a3a7`
+- Handed over: 2026-11-16T16:38:57+01:00
 - Standards:
   - `Decision rules.md`
   - `Spec defaults.md`
@@ -18,4 +18,3 @@ the report (`.claude/rules/autoforge.md`).
   - `Telekin - Gamepad.svg`
   - `Telekin - Architecture.md`
   - `Telekin - Architecture.json`
-  - `Telekin - Refactoring.md`

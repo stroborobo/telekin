@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.2.8
+-- version: 1.2.9
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -77,8 +77,9 @@ external entity DeviceType {
 -- A gamepad's name is the stable key GameController gives the element
 -- ("Button A", "Left Thumbstick Up"), the same on every brand: on a
 -- PlayStation controller "Button A" is the cross. Mappings are stored by
--- this key; what the user sees comes from the device (UI.yaml, input
--- labels).
+-- this key; what the user sees comes from the device, or, while none
+-- is connected, from what Telekin remembers of it (DeviceConnects;
+-- UI.yaml, input_labels).
 external entity Input {
     device_type: DeviceType
     name: String
@@ -306,6 +307,18 @@ rule DeviceConnects {
 
     -- Configured device types, their mappings, dead zones and stick modes survive a
     -- restart; device types that are only detected are not stored.
+    -- A gamepad's input names and symbols (UI.yaml, input_labels) come
+    -- from the connected device. Telekin remembers the last description
+    -- per gamepad device type in a cache file of its own, in its folder
+    -- under ~/Library/Caches, never in the settings file: written when a
+    -- gamepad connects and its description differs from the remembered
+    -- one, read at app start. A gamepad device type without a remembered
+    -- description shows the names and symbols of GameController's
+    -- generic extended gamepad (the same keys; L1, R1, L2, R2) until a
+    -- device of the type connects. The cache can be lost at any time: a
+    -- missing or unreadable cache file counts as empty and is replaced
+    -- by the next write, without a message; nothing else depends on it.
+    -- Joy-Cons have fixed symbols and no entry.
     -- After every connect, and with every report mode switch Telekin
     -- triggers, it switches the right Joy-Con's Home LED off (macOS and
     -- other apps switch it on; the left Joy-Con has none).

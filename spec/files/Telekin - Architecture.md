@@ -5,9 +5,10 @@ is laid out. What a tool can check is data in `Telekin - Architecture.json`,
 which `make check` in the repo reads from the spec snapshot; this document holds
 the terms, the reasons and the rules only a review checks.
 
-The code doesn't have this structure yet. The way there is a refactoring in
-stages; the stage a run works on is in `Telekin - Refactoring.md`. A rule the
-code doesn't keep yet is switched off in the JSON (`active`).
+The code has this structure since 1.2.8, reached by a refactoring in six
+stages. Every run keeps it: `make check` holds the rules in the JSON, a review
+the others. A rule the code doesn't keep is switched off in the JSON
+(`active`); none is at the moment.
 
 # Terms
 

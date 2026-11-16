@@ -298,6 +298,15 @@ menus:
       doesn't name, is "Left Stick" (l.joystick) or "Right Stick"
       (r.joystick). An element GameController gives no symbol: its
       localizedName as text; without that, its key
+    gamepad_not_connected: >
+      A gamepad device type that isn't connected shows the symbols and
+      names its device described last (Spec.allium, DeviceConnects:
+      remembered in a cache file, across app starts), so an Xbox
+      controller keeps LB, RB, LT, RT. A device type without a remembered
+      description shows those of GameController's generic extended
+      gamepad (GCController.withExtendedGamepad(): the same keys; L1, R1,
+      L2, R2) until a device of the type connects. The key as text only
+      for an input that neither describes
     joy_con: >
       Telekin's own names stay the names (menu, tooltip); symbols from the
       same family as the gamepads, l.* on Joy-Con (L), r.* on Joy-Con (R):
@@ -559,6 +568,8 @@ previews:
     - { id: action_key_recording, shows: "keycaps replaced by the recorder field" }
     - { id: key_draft, shows: "a ⌘ keycap plus the dashed Choose Key keycap" }
     - { id: disconnected, shows: "Not Connected subtitle, record buttons disabled" }
+    - { id: gamepad_remembered, shows: "a gamepad that isn't connected, with the symbols its device described last (Xbox: LB, RB, LT, RT)" }
+    - { id: gamepad_generic, shows: "a gamepad that isn't connected and has no remembered description: the generic gamepad's symbols (L1, R1, L2, R2), no key as text" }
     - { id: no_permission, shows: "banner above the list" }
     - { id: empty, shows: "empty_state" }
   input_recording_overlay:
@@ -727,6 +738,19 @@ decisions:
       Telekin is a private app for Bo, who doesn't use VoiceOver (Bo,
       2026-11-07); a conscious exception to "never cut accessibility" in
       the engineering rules, for this app only
+  - id: DD-24
+    topic: A gamepad's symbols while it isn't connected
+    chosen: The description its device gave last, remembered in a cache file; without one, the generic gamepad's symbols
+    reason: >
+      The right symbols are what counts, the best there are (Bo,
+      2026-11-16). Which symbol belongs to which key of a brand only the
+      connected device says; SF Symbols are a fixed catalogue without a
+      lookup by device type. A device type can only be set up while it is
+      connected, so a missing description is a question of old data
+    rejected:
+      - { option: "Symbol names in the settings file", reason: "Not a setting; a caching question (Bo, 2026-11-16)" }
+      - { option: "A table of symbol names per brand in the code", reason: "Hard-coded per brand (input_labels.gamepad); drifts from what the device says" }
+      - { option: "The key as text (1.2.0 to 1.2.8)", reason: "Long names in the chips, decided against on 2026-11-15" }
   - id: DD-21
     topic: Joy-Con icons from SVG
     chosen: The designer's SVGs as the only source, rendered by NSImage; since 1.2.0 also the generic gamepad (Telekin - Gamepad.svg) instead of the monochrome SF Symbol, which looked too large and flat next to the system pill (Bo, 2026-11-15); NSImage renders its filters too (checked 2026-11-15)
