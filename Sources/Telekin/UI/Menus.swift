@@ -15,10 +15,10 @@ private func choiceButton(_ title: String, symbol: String? = nil, selected: Bool
 }
 
 /// The menu behind every input chip: Record on Controller…, then what the Core
-/// describes (`KnownDeviceType.inputMenu`): the buttons, and per stick its
+/// describes (`DeviceRuntime.inputMenu`): the buttons, and per stick its
 /// directions, the free stick and its press.
 struct InputMenuItems: View {
-    let known: KnownDeviceType
+    let runtime: DeviceRuntime
     let current: Input?
     let excluded: Set<Input>
     let allowFree: Bool
@@ -30,8 +30,8 @@ struct InputMenuItems: View {
     }
 
     var body: some View {
-        let menu = known.inputMenu(current: current, excluded: excluded, allowFree: allowFree)
-        if let record, known.connected {
+        let menu = runtime.inputMenu(current: current, excluded: excluded, allowFree: allowFree)
+        if let record, runtime.connected {
             Button("Record on Controller…", action: record)
             Divider()
         }

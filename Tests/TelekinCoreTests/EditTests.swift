@@ -56,20 +56,22 @@ import Testing
 
 @Test func theDeadZoneIsSetWithinZeroToTheCap() {
     let (state, _) = run(connected([]), [(.setDeadZone(joyConR, 30), t0)])
-    #expect(state.devices[0].deadZonePercent == 30)
+    #expect(state.devices[0].settings?.deadZonePercent == 30)
     let (outOfRange, _) = run(state, [(.setDeadZone(joyConR, 91), t0), (.setDeadZone(joyConR, 100), t0),
                                       (.setDeadZone(joyConR, -1), t0)])
-    #expect(outOfRange.devices[0].deadZonePercent == 30)
+    #expect(outOfRange.devices[0].settings?.deadZonePercent == 30)
     let (edges, _) = run(state, [(.setDeadZone(joyConR, 90), t0)])
-    #expect(edges.devices[0].deadZonePercent == 90)
+    #expect(edges.devices[0].settings?.deadZonePercent == 90)
     let (zero, _) = run(state, [(.setDeadZone(joyConR, 0), t0)])
-    #expect(zero.devices[0].deadZonePercent == 0)
+    #expect(zero.devices[0].settings?.deadZonePercent == 0)
 }
 
 @Test func theDeadZoneOfAnUnconfiguredTypeCantBeSet() {
     let (detected, _) = reduce(AppState(), .deviceConnected(joyConR), now: t0)
     let (state, _) = reduce(detected, .setDeadZone(joyConR, 30), now: t0)
-    #expect(state.devices[0].deadZonePercent == 15)
+    #expect(state == detected)
+    #expect(state.devices[0].settings == nil)
+    #expect(state.devices[0].shownSettings.deadZonePercent == 15)
 }
 
 @Test func removingAConnectedDeviceTypeDeletesItsRowsAndKeepsItDetected() {
@@ -82,7 +84,7 @@ import Testing
 
 @Test func removingADisconnectedDeviceTypeForgetsIt() {
     var state = connected([mapping([], .button("A"), key("F12"))])
-    state.devices[0].connectedCount = 0
+    state.devices[0].runtime.connectedCount = 0
     let (next, _) = reduce(state, .removeDeviceType(joyConR), now: t0)
     #expect(next.devices.isEmpty)
 }
@@ -107,16 +109,17 @@ import Testing
 
 @Test func aNewDeviceTypeStartsInPreciseStickMode() {
     let (state, _) = reduce(AppState(), .deviceConnected(joyConR), now: t0)
-    #expect(state.devices[0].stickMode == .precise)
+    #expect(state.devices[0].shownSettings.stickMode == .precise)
 }
 
 @Test func theStickModeCanBeSetOnConfiguredTypesOnly() {
     let (detected, _) = reduce(AppState(), .deviceConnected(joyConR), now: t0)
     let (unchanged, _) = reduce(detected, .setStickMode(joyConR, .simple), now: t0)
-    #expect(unchanged.devices[0].stickMode == .precise)
+    #expect(unchanged == detected)
+    #expect(unchanged.devices[0].shownSettings.stickMode == .precise)
 
     let (state, _) = run(connected([]), [(.setStickMode(joyConR, .simple), t0)])
-    #expect(state.devices[0].stickMode == .simple)
+    #expect(state.devices[0].settings?.stickMode == .simple)
 }
 
 @Test func aSetStickModeKeepsTheMappings() {

@@ -2,18 +2,22 @@ import Foundation
 import Testing
 @testable import TelekinCore
 
-private func known(_ rows: [Mapping]) -> KnownDeviceType {
-    var known = KnownDeviceType(deviceType: joyConR, deadZonePercent: 15)
-    known.configured = true
-    known.mappings = rows
-    return known
+private func known(_ rows: [Mapping]) -> DeviceSettings {
+    DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: rows)
 }
+
+/// What applies now for these rows, from the one Core function.
+private func active(_ rows: [Mapping]) -> [Mapping] {
+    AppState(settings: [known(rows)]).activeMappings(of: joyConR)
+}
+
+private let runtime = DeviceRuntime(deviceType: joyConR)
 
 @Test func aModifierInputIsTapOnly() {
     let zrChain = mapping([.button("ZR")], .button("A"), key("F5"))
     let zrAlone = mapping([], .button("ZR"), key("F12"))
     let plain = mapping([], .button("B"), key("F1"))
-    let k = known([zrChain, zrAlone, plain])
+    let k = active([zrChain, zrAlone, plain])
     #expect(k.tapOnly(zrAlone))
     #expect(!k.tapOnly(zrChain))
     #expect(!k.tapOnly(plain))
@@ -22,7 +26,7 @@ private func known(_ rows: [Mapping]) -> KnownDeviceType {
 @Test func aDisabledModifierMappingMakesNothingTapOnly() {
     let zrChain = mapping([.button("ZR")], .button("A"), key("F5"), enabled: false)
     let zrAlone = mapping([], .button("ZR"), key("F12"))
-    #expect(!known([zrChain, zrAlone]).tapOnly(zrAlone))
+    #expect(!active([zrChain, zrAlone]).tapOnly(zrAlone))
 }
 
 @Test func layersAreOrderedByModifierCountThenCanonicalInputOrder() {
@@ -55,8 +59,8 @@ private func known(_ rows: [Mapping]) -> KnownDeviceType {
 
 @Test func aChainIsDescribedModifiersFirstInCanonicalOrder() {
     let row = mapping([.button("R"), .button("ZR")], .button("A"), key("F1"))
-    #expect(known([row]).chainDescription(row) == "ZR + R + A")
-    #expect(known([mapping([], nil, nil)]).chainDescription(mapping([], nil, nil)) == "No Input")
+    #expect(runtime.chainDescription(row) == "ZR + R + A")
+    #expect(runtime.chainDescription(mapping([], nil, nil)) == "No Input")
 }
 
 @Test func theDuplicatesOfARowAreTheOtherActiveRowsFiringWithIt() {
@@ -72,7 +76,7 @@ private func known(_ rows: [Mapping]) -> KnownDeviceType {
 @Test func theModifierMappingsAnInputIsPartOfAreListed() {
     let zrChain = mapping([.button("ZR")], .button("A"), key("F5"))
     let zrAlone = mapping([], .button("ZR"), key("F12"))
-    let k = known([zrChain, zrAlone])
+    let k = active([zrChain, zrAlone])
     #expect(k.chainsUsingAsModifier(.button("ZR")).map(\.id) == [zrChain.id])
 }
 
@@ -83,8 +87,8 @@ private func known(_ rows: [Mapping]) -> KnownDeviceType {
 }
 
 @Test func theStickClickIsLabelledInTitleCaseButKeepsItsStoredName() {
-    #expect(known([]).label(of: .press(.joyCon)).name == "Stick Press")
+    #expect(runtime.label(of: .press(.joyCon)).name == "Stick Press")
     #expect(Input.press(.joyCon).name == "Stick press")
-    #expect(known([]).label(of: .button("ZR")).name == "ZR")
-    #expect(known([mapping([.button("ZR")], .press(.joyCon), key("F1"))]).chainDescription(mapping([.button("ZR")], .press(.joyCon), nil)) == "ZR + Stick Press")
+    #expect(runtime.label(of: .button("ZR")).name == "ZR")
+    #expect(runtime.chainDescription(mapping([.button("ZR")], .press(.joyCon), nil)) == "ZR + Stick Press")
 }

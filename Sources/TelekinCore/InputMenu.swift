@@ -23,7 +23,7 @@ public struct InputMenu: Equatable, Sendable {
     public let sticks: [InputMenuStick]
 }
 
-extension KnownDeviceType {
+extension DeviceRuntime {
     /// The input menu of this device type. `excluded` inputs are left out
     /// (the current one never); the free stick only when `allowFree` is false.
     public func inputMenu(current: Input?, excluded: Set<Input>, allowFree: Bool) -> InputMenu {

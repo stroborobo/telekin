@@ -66,32 +66,37 @@ public struct TapCandidate: Equatable, Sendable {
     public var interrupted: Bool
 }
 
-/// A device type Telekin knows: connected now, configured, or both.
-public struct KnownDeviceType: Equatable, Sendable {
+/// What the user set for one device type, and what the settings file stores:
+/// the device type, its dead zone, its stick mode and its mappings. Saved and
+/// compared as a whole.
+public struct DeviceSettings: Equatable, Codable, Sendable {
     public let deviceType: DeviceType
-    public var configured = false
-    public var connectedCount = 0
     public var deadZonePercent: Int
-    public var stickMode = StickMode.precise
-    /// Percent, 0 to 100; nil until read since the last connect (for good on a device that reports none). Live state, never stored.
-    public var batteryLevel: Int?
-    public var mappings: [Mapping] = []
-    /// What the device calls its inputs; set when it connects, never stored.
-    public var labels = InputLabels()
-    public var held: Set<Input> = []
-    public var taps: [Input: TapCandidate] = [:]
+    public var stickMode: StickMode
+    public var mappings: [Mapping]
 
-    public init(deviceType: DeviceType, deadZonePercent: Int) {
+    public init(deviceType: DeviceType, deadZonePercent: Int, stickMode: StickMode = .precise, mappings: [Mapping] = []) {
         self.deviceType = deviceType
         self.deadZonePercent = deadZonePercent
+        self.stickMode = stickMode
+        self.mappings = mappings
     }
 
-    public var connected: Bool { connectedCount > 0 }
-    public var detected: Bool { connected && !configured }
-    public func batteryLow(config: Config = .standard) -> Bool { batteryLevel.map { $0 <= config.batteryLowPercent } ?? false }
-    public var activeMappings: [Mapping] { mappings.filter(\.isActive) }
-    public var modifierInputs: Set<Input> { activeMappings.reduce(into: []) { $0.formUnion($1.modifierInputs) } }
-    public var heldModifiers: Set<Input> { held.intersection(modifierInputs) }
+    /// What a device type has before the user sets anything.
+    public init(defaultsFor deviceType: DeviceType) {
+        self.init(deviceType: deviceType, deadZonePercent: Config.standard.defaultDeadZonePercent)
+    }
+
+    private enum CodingKeys: String, CodingKey { case deviceType, deadZonePercent, stickMode, mappings }
+
+    /// A file written before stick modes existed has no `stickMode`: precise.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        deviceType = try c.decode(DeviceType.self, forKey: .deviceType)
+        deadZonePercent = try c.decode(Int.self, forKey: .deadZonePercent)
+        stickMode = try c.decodeIfPresent(StickMode.self, forKey: .stickMode) ?? .precise
+        mappings = try c.decode([Mapping].self, forKey: .mappings)
+    }
 
     /// Duplicates fire together: same modifier set and the same input, or the
     /// free stick against any direction of the same stick. The other active rows that do.
@@ -120,6 +125,52 @@ public struct KnownDeviceType: Equatable, Sendable {
     }
 }
 
+/// What is true about a device type right now and is never stored: its
+/// connections, battery, the names it gives its inputs, what is held.
+public struct DeviceRuntime: Equatable, Sendable {
+    public let deviceType: DeviceType
+    public var connectedCount = 0
+    /// Percent, 0 to 100; nil until read since the last connect (for good on a device that reports none).
+    public var batteryLevel: Int?
+    /// What the device calls its inputs; set when it connects.
+    public var labels = InputLabels()
+    public var held: Set<Input> = []
+    public var taps: [Input: TapCandidate] = [:]
+
+    public init(deviceType: DeviceType) { self.deviceType = deviceType }
+
+    public var connected: Bool { connectedCount > 0 }
+    public func batteryLow(config: Config = .standard) -> Bool { batteryLevel.map { $0 <= config.batteryLowPercent } ?? false }
+}
+
+/// A device type Telekin knows: connected now, configured, or both. Its
+/// settings exist once it is configured; a type that is only detected has
+/// runtime and no settings.
+public struct KnownDeviceType: Equatable, Sendable {
+    public var settings: DeviceSettings?
+    public var runtime: DeviceRuntime
+
+    public init(settings: DeviceSettings) {
+        self.settings = settings
+        runtime = DeviceRuntime(deviceType: settings.deviceType)
+    }
+
+    /// Detected: connected, not configured.
+    public init(detected deviceType: DeviceType) {
+        settings = nil
+        runtime = DeviceRuntime(deviceType: deviceType)
+    }
+
+    public var deviceType: DeviceType { runtime.deviceType }
+    public var configured: Bool { settings != nil }
+    public var connected: Bool { runtime.connected }
+    public var detected: Bool { connected && !configured }
+
+    /// What the settings page shows and the adapters use: the settings, or the defaults of a type nobody set up.
+    public var shownSettings: DeviceSettings { settings ?? DeviceSettings(defaultsFor: deviceType) }
+    public var mappings: [Mapping] { settings?.mappings ?? [] }
+}
+
 public struct AppState: Equatable, Sendable {
     public var permissionGranted = false
     public var openAtLogin = false
@@ -136,17 +187,15 @@ public struct AppState: Equatable, Sendable {
         self.devices = devices
     }
 
-    /// What goes to disk: configured types without live state. When this
-    /// changes, the settings file is saved.
-    public var persistentDevices: [KnownDeviceType] {
-        devices.filter(\.configured).map { known in
-            var stored = KnownDeviceType(deviceType: known.deviceType, deadZonePercent: known.deadZonePercent)
-            stored.configured = true
-            stored.stickMode = known.stickMode
-            stored.mappings = known.mappings
-            return stored
-        }
+    /// At start: the stored settings, nothing connected.
+    public init(settings: [DeviceSettings]) {
+        devices = settings.map(KnownDeviceType.init(settings:))
     }
+
+    /// What goes to disk, as a whole. When this changes, the settings file is saved.
+    public var settings: [DeviceSettings] { devices.compactMap(\.settings) }
+
+    public func known(_ type: DeviceType) -> KnownDeviceType? { devices.first { $0.deviceType == type } }
 
     /// Shown in the input recording overlay: the free stick will be left out.
     /// What the running input recording has seen so far (live in the sheet).
@@ -156,5 +205,21 @@ public struct AppState: Equatable, Sendable {
 
     public func mapping(_ id: UUID) -> Mapping? {
         devices.lazy.flatMap(\.mappings).first { $0.id == id }
+    }
+
+    /// The mappings of `type` that apply now. The one place that says so: what
+    /// fires, what counts as a modifier, what stays running all ask it.
+    public func activeMappings(of type: DeviceType) -> [Mapping] {
+        known(type)?.settings?.mappings.filter(\.isActive) ?? []
+    }
+
+    /// The inputs that are a modifier in a mapping that applies now.
+    public func modifierInputs(of type: DeviceType) -> Set<Input> {
+        activeMappings(of: type).reduce(into: []) { $0.formUnion($1.modifierInputs) }
+    }
+
+    /// The modifiers held now.
+    public func heldModifiers(of type: DeviceType) -> Set<Input> {
+        (known(type)?.runtime.held ?? []).intersection(modifierInputs(of: type))
     }
 }

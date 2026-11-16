@@ -21,12 +21,12 @@ enum Snapshots {
 
     private static var cases: [Case] {
         let populated = Sample.populated
-        var left = KnownDeviceType(deviceType: Sample.l, deadZonePercent: 15)
-        left.connectedCount = 1
+        var left = KnownDeviceType(detected: Sample.l)
+        left.runtime.connectedCount = 1
         var unplugged = populated
-        unplugged.connectedCount = 0
+        unplugged.runtime.connectedCount = 0
         var leftConfigured = left
-        leftConfigured.configured = true
+        leftConfigured.settings = DeviceSettings(deviceType: Sample.l, deadZonePercent: 15)
         let fresh = Sample.row([], nil, nil)
         let draftRow = Sample.row([], .button("A"), Action(effect: .keyCombo, keys: nil))
         let page = CGSize(width: 900, height: 560)
@@ -45,10 +45,10 @@ enum Snapshots {
                 Sample.device(populated.mappings + [draftRow]), selection: draftRow.id, keyDrafts: [draftRow.id: [.command]]))),
             Case(name: "chips-zl-sl", size: CGSize(width: 260, height: 60), view: AnyView(
                 HStack(spacing: 10) {
-                    Chip(input: .button("ZL"), on: KnownDeviceType(deviceType: Sample.l, deadZonePercent: 15))
-                    Chip(input: .button("SL"), on: KnownDeviceType(deviceType: Sample.l, deadZonePercent: 15))
-                    Chip(input: .button("SR"), on: KnownDeviceType(deviceType: Sample.l, deadZonePercent: 15))
-                    Chip(input: .button("L"), on: KnownDeviceType(deviceType: Sample.l, deadZonePercent: 15))
+                    Chip(input: .button("ZL"), on: DeviceRuntime(deviceType: Sample.l))
+                    Chip(input: .button("SL"), on: DeviceRuntime(deviceType: Sample.l))
+                    Chip(input: .button("SR"), on: DeviceRuntime(deviceType: Sample.l))
+                    Chip(input: .button("L"), on: DeviceRuntime(deviceType: Sample.l))
                 }.padding().background(Color(nsColor: .windowBackgroundColor)))),
             Case(name: "device-narrow", size: CGSize(width: 640, height: 560), view: AnyView(Telekin.page(populated))),
             Case(name: "device-statuses", size: page, view: AnyView(Telekin.page(Sample.statuses))),

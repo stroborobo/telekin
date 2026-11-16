@@ -166,7 +166,7 @@ private func fileWithEveryInput() -> String {
     #expect(loaded.devices[1].mappings.map { $0.input! } == JoyConLayout.left.inputs)
     #expect(loaded.devices[2].mappings.map { $0.input! } == GamepadLayout.inputs)
 
-    try file.save(AppState(devices: loaded.devices))
+    try file.save(loaded.devices)
     #expect(try String(contentsOf: url, encoding: .utf8) == text)
 }
 
@@ -274,7 +274,7 @@ private func fileWithEveryInput() -> String {
     #expect(loaded.devices[1].mappings[0].modifiers == [.press(.left)])
     #expect(loaded.devices[1].mappings[0].input == .direction(.left, .right))
     #expect(loaded.devices[1].mappings[1].input == .free(.left))
-    try file.save(AppState(devices: loaded.devices))
+    try file.save(loaded.devices)
     #expect(try String(contentsOf: url, encoding: .utf8) == text)
 }
 

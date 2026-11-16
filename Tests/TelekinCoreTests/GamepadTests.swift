@@ -20,22 +20,18 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
 }
 
 @Test func theFreeStickOfOneStickDuplicatesOnlyThatSticksDirections() {
-    var known = KnownDeviceType(deviceType: pad, deadZonePercent: 15)
-    known.configured = true
     func row(_ input: Input, _ effect: Effect) -> Mapping {
         Mapping(id: UUID(), enabled: true, modifiers: [], input: input, action: Action(effect: effect, keys: nil))
     }
     let free = row(GamepadLayout.freeStick(.left), .mouseMove)
     let sameStick = row(GamepadLayout.stickInput(.left, .up), .missionControl)
     let otherStick = row(GamepadLayout.stickInput(.right, .up), .missionControl)
-    known.mappings = [free, sameStick, otherStick]
-    #expect(known.duplicates(of: free).map(\.id) == [sameStick.id])
+    let settings = DeviceSettings(deviceType: pad, deadZonePercent: 15, mappings: [free, sameStick, otherStick])
+    #expect(settings.duplicates(of: free).map(\.id) == [sameStick.id])
 }
 
 @Test func theStickModeOfAGamepadCannotBeSet() {
-    var known = KnownDeviceType(deviceType: pad, deadZonePercent: 15)
-    known.configured = true
-    let state = AppState(devices: [known])
+    let state = AppState(settings: [DeviceSettings(deviceType: pad, deadZonePercent: 15)])
     #expect(reduce(state, .setStickMode(pad, .simple), now: t0).0 == state)
 }
 
@@ -58,17 +54,16 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
 @Test func aGamepadMappingSurvivesTheSettingsFile() throws {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("telekin-\(UUID()).json")
     defer { try? FileManager.default.removeItem(at: url) }
-    var known = KnownDeviceType(deviceType: pad, deadZonePercent: 20)
-    known.configured = true
-    known.mappings = [Mapping(id: UUID(), enabled: true, modifiers: [.button("Left Shoulder")],
-                              input: GamepadLayout.freeStick(.right),
-                              action: Action(effect: .scroll, keys: nil))]
+    let settings = DeviceSettings(deviceType: pad, deadZonePercent: 20, mappings: [
+        Mapping(id: UUID(), enabled: true, modifiers: [.button("Left Shoulder")],
+                input: GamepadLayout.freeStick(.right),
+                action: Action(effect: .scroll, keys: nil))])
     let file = SettingsFile(url: url)
-    try file.save(AppState(devices: [known]))
+    try file.save([settings])
     let loaded = file.load()
     #expect(loaded.error == nil)
     #expect(loaded.devices.map(\.deviceType) == [pad])
-    #expect(loaded.devices[0].mappings == known.mappings)
+    #expect(loaded.devices == [settings])
 }
 
 @Test func labelsFollowTheDeviceAndFallBackToTheKey() {
@@ -83,9 +78,9 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
 
 /// How a known device type of `type` with these labels shows `input`.
 private func label(of input: Input, on type: DeviceType, _ labels: InputLabels = InputLabels()) -> InputLabel {
-    var known = KnownDeviceType(deviceType: type, deadZonePercent: 15)
-    known.labels = labels
-    return known.label(of: input)
+    var runtime = DeviceRuntime(deviceType: type)
+    runtime.labels = labels
+    return runtime.label(of: input)
 }
 
 private func symbol(of input: Input, on type: DeviceType, _ labels: InputLabels = InputLabels()) -> String? {

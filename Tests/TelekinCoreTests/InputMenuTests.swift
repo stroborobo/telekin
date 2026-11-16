@@ -8,10 +8,10 @@ import Testing
 private let joyConLeft = DeviceType(name: "Joy-Con (L)")
 private let xbox = DeviceType(name: "Xbox One", family: .gamepad)
 
-private func device(_ type: DeviceType, labels: InputLabels = InputLabels()) -> KnownDeviceType {
-    var known = KnownDeviceType(deviceType: type, deadZonePercent: 15)
-    known.labels = labels
-    return known
+private func device(_ type: DeviceType, labels: InputLabels = InputLabels()) -> DeviceRuntime {
+    var runtime = DeviceRuntime(deviceType: type)
+    runtime.labels = labels
+    return runtime
 }
 
 /// "title [symbol] ✓?" for every item, to compare whole menus at a glance.
@@ -133,45 +133,48 @@ private func lines(_ stick: InputMenuStick) -> [String] {
 
 // MARK: labels as state
 
+/// A listed device type: configured or only detected, with the labels it has described.
+private func known(_ type: DeviceType, configured: Bool = false, labels: InputLabels = InputLabels()) -> KnownDeviceType {
+    var known = configured ? KnownDeviceType(settings: DeviceSettings(defaultsFor: type)) : KnownDeviceType(detected: type)
+    known.runtime.labels = labels
+    return known
+}
+
 @Test func aDescribedKeyShowsTheDevicesLabelAndAnUndescribedOneShowsItself() {
-    var state = AppState(devices: [device(xbox)])
-    state.devices[0].connectedCount = 1
+    var state = AppState(devices: [known(xbox)])
+    state.devices[0].runtime.connectedCount = 1
     let described = InputLabels(["Button A": InputLabel(name: "A Button", symbol: "a.circle")])
     let (next, outputs) = reduce(state, .inputsDescribed(xbox, described), now: t0)
     #expect(outputs.isEmpty)
-    #expect(next.devices[0].label(of: .button("Button A")) == InputLabel(name: "A Button", symbol: "a.circle"))
-    #expect(next.devices[0].label(of: .button("Button Y")) == InputLabel(name: "Button Y", symbol: nil))
-    #expect(next.devices[0].label(of: GamepadLayout.freeStick(.left)) == InputLabel(name: "Left Stick", symbol: "l.joystick"))
-    #expect(next.devices[0].label(of: GamepadLayout.freeStick(.right)) == InputLabel(name: "Right Stick", symbol: "r.joystick"))
+    #expect(next.devices[0].runtime.label(of: .button("Button A")) == InputLabel(name: "A Button", symbol: "a.circle"))
+    #expect(next.devices[0].runtime.label(of: .button("Button Y")) == InputLabel(name: "Button Y", symbol: nil))
+    #expect(next.devices[0].runtime.label(of: GamepadLayout.freeStick(.left)) == InputLabel(name: "Left Stick", symbol: "l.joystick"))
+    #expect(next.devices[0].runtime.label(of: GamepadLayout.freeStick(.right)) == InputLabel(name: "Right Stick", symbol: "r.joystick"))
 }
 
 @Test func aConfiguredGamepadThatIsNotConnectedShowsItsKeysUntilItConnects() {
-    var known = device(xbox)
-    known.configured = true
-    var state = AppState(devices: [known])
-    #expect(state.devices[0].label(of: .button("Button A")).name == "Button A")
+    var state = AppState(devices: [known(xbox, configured: true)])
+    #expect(state.devices[0].runtime.label(of: .button("Button A")).name == "Button A")
     // A description for a device that isn't listed changes nothing.
     let other = DeviceType(name: "PlayStation", family: .gamepad)
     let described = InputLabels(["Button A": InputLabel(name: "Cross", symbol: "xmark.circle")])
     #expect(reduce(state, .inputsDescribed(other, described), now: t0).0 == state)
     state = reduce(state, .deviceConnected(xbox), now: t0).0
     state = reduce(state, .inputsDescribed(xbox, described), now: t0).0
-    #expect(state.devices[0].label(of: .button("Button A")).name == "Cross")
+    #expect(state.devices[0].runtime.label(of: .button("Button A")).name == "Cross")
 }
 
 @Test func labelsStayKnownAfterADisconnect() {
-    var known = device(xbox)
-    known.configured = true
-    var state = AppState(devices: [known])
+    var state = AppState(devices: [known(xbox, configured: true)])
     let described = InputLabels(["Button A": InputLabel(name: "Cross", symbol: "xmark.circle")])
     state = reduce(state, .deviceConnected(xbox), now: t0).0
     state = reduce(state, .inputsDescribed(xbox, described), now: t0).0
     state = reduce(state, .deviceDisconnected(xbox), now: t0).0
     #expect(!state.devices[0].connected)
-    #expect(state.devices[0].label(of: .button("Button A")) == InputLabel(name: "Cross", symbol: "xmark.circle"))
+    #expect(state.devices[0].runtime.label(of: .button("Button A")) == InputLabel(name: "Cross", symbol: "xmark.circle"))
     // Reconnecting keeps them until the device describes itself again.
     state = reduce(state, .deviceConnected(xbox), now: t0).0
-    #expect(state.devices[0].label(of: .button("Button A")).name == "Cross")
+    #expect(state.devices[0].runtime.label(of: .button("Button A")).name == "Cross")
 }
 
 @Test func twoGamepadTypesKeepTheirOwnLabels() {
@@ -180,7 +183,7 @@ private func lines(_ stick: InputMenuStick) -> [String] {
     for type in [xbox, playStation] { state = reduce(state, .deviceConnected(type), now: t0).0 }
     state = reduce(state, .inputsDescribed(xbox, InputLabels(["Button A": InputLabel(name: "A Button", symbol: "a.circle")])), now: t0).0
     state = reduce(state, .inputsDescribed(playStation, InputLabels(["Button A": InputLabel(name: "Cross", symbol: "xmark.circle")])), now: t0).0
-    let byType = Dictionary(uniqueKeysWithValues: state.devices.map { ($0.deviceType, $0) })
+    let byType = Dictionary(uniqueKeysWithValues: state.devices.map { ($0.deviceType, $0.runtime) })
     #expect(byType[xbox]?.label(of: .button("Button A")) == InputLabel(name: "A Button", symbol: "a.circle"))
     #expect(byType[playStation]?.label(of: .button("Button A")) == InputLabel(name: "Cross", symbol: "xmark.circle"))
     #expect(byType[xbox]?.inputMenu(current: nil, excluded: [], allowFree: true).buttons[4].title == "A Button")
@@ -188,10 +191,10 @@ private func lines(_ stick: InputMenuStick) -> [String] {
 }
 
 @Test func labelsAreNotWrittenToTheSettingsFile() throws {
-    var known = device(xbox, labels: InputLabels(["Button A": InputLabel(name: "A Button", symbol: "a.circle")]))
-    known.configured = true
+    let described = known(xbox, configured: true,
+                          labels: InputLabels(["Button A": InputLabel(name: "A Button", symbol: "a.circle")]))
     let url = try temporaryDirectory().appendingPathComponent("settings.json")
-    try SettingsFile(url: url).save(AppState(devices: [known]))
+    try SettingsFile(url: url).save(AppState(devices: [described]).settings)
     let text = try String(contentsOf: url, encoding: .utf8)
     #expect(!text.contains("A Button"))
     #expect(!text.contains("a.circle"))
@@ -204,8 +207,7 @@ private func lines(_ stick: InputMenuStick) -> [String] {
 }
 
 @Test func theChainOfAMappingIsDescribedWithTheDevicesLabels() {
-    var known = device(xbox, labels: InputLabels(["Left Shoulder": InputLabel(name: "Left Bumper", symbol: nil)]))
-    known.configured = true
+    let runtime = device(xbox, labels: InputLabels(["Left Shoulder": InputLabel(name: "Left Bumper", symbol: nil)]))
     let row = mapping([.button("Left Shoulder")], GamepadLayout.freeStick(.right), nil)
-    #expect(known.chainDescription(row) == "Left Bumper + Right Stick")
+    #expect(runtime.chainDescription(row) == "Left Bumper + Right Stick")
 }

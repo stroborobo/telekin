@@ -19,10 +19,8 @@ enum Sample {
     }
 
     static func device(_ rows: [Mapping], connected: Bool = true) -> KnownDeviceType {
-        var known = KnownDeviceType(deviceType: r, deadZonePercent: 15)
-        known.configured = true
-        known.connectedCount = connected ? 1 : 0
-        known.mappings = rows
+        var known = KnownDeviceType(settings: DeviceSettings(deviceType: r, deadZonePercent: 15, mappings: rows))
+        known.runtime.connectedCount = connected ? 1 : 0
         return known
     }
 
@@ -96,7 +94,7 @@ func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil
 #Preview("device: empty") { both { page(Sample.device([])) } }
 
 func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false) -> some View {
-    InputRecordingSheet(known: KnownDeviceType(deviceType: Sample.r, deadZonePercent: 15), chain: chain, startedAt: Date(), timeout: 10,
+    InputRecordingSheet(runtime: DeviceRuntime(deviceType: Sample.r), chain: chain, startedAt: Date(), timeout: 10,
                         dropsFreeStick: dropsFreeStick, canSetManually: fromAdd, cancel: {}, setManually: {})
 }
 
@@ -123,8 +121,8 @@ func window(_ state: AppState, selecting item: SidebarItem? = nil) -> some View 
 }
 
 #Preview("window: sidebar mixed") {
-    var left = KnownDeviceType(deviceType: Sample.l, deadZonePercent: 15)
-    left.connectedCount = 1
+    var left = KnownDeviceType(detected: Sample.l)
+    left.runtime.connectedCount = 1
     return both(width: 940) { window(Sample.state(Sample.populated, others: [left])) }
 }
 #Preview("window: general granted") {

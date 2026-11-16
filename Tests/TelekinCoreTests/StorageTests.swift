@@ -10,21 +10,19 @@ func temporaryDirectory() throws -> URL {
 
 @Test func configuredDevicesSurviveARoundTripDetectedOnesDont() throws {
     var state = connected([zrA, zrAlone])
-    state.devices[0].deadZonePercent = 20
-    state.devices[0].held = [.button("ZR")]
-    state.devices.append(KnownDeviceType(deviceType: DeviceType(name: "Joy-Con (L)"), deadZonePercent: 15))
-    state.devices[1].connectedCount = 1
+    state.devices[0].settings?.deadZonePercent = 20
+    state.devices[0].runtime.held = [.button("ZR")]
+    state.devices.append(KnownDeviceType(detected: DeviceType(name: "Joy-Con (L)")))
+    state.devices[1].runtime.connectedCount = 1
 
     let file = SettingsFile(url: try temporaryDirectory().appendingPathComponent("settings.json"))
-    try file.save(state)
+    try file.save(state.settings)
     let loaded = file.load()
 
     #expect(loaded.error == nil)
     #expect(loaded.devices.count == 1)
     #expect(loaded.devices[0].deviceType == joyConR)
-    #expect(loaded.devices[0].configured)
-    #expect(loaded.devices[0].connectedCount == 0)
-    #expect(loaded.devices[0].held.isEmpty)
+    #expect(AppState(settings: loaded.devices).devices[0].runtime == DeviceRuntime(deviceType: joyConR))
     #expect(loaded.devices[0].deadZonePercent == 20)
     #expect(loaded.devices[0].mappings == [zrA, zrAlone])
 }
@@ -59,9 +57,9 @@ func temporaryDirectory() throws -> URL {
 
 @Test func theStickModeSurvivesARoundTrip() throws {
     var state = connected([zrA])
-    state.devices[0].stickMode = .simple
+    state.devices[0].settings?.stickMode = .simple
     let file = SettingsFile(url: try temporaryDirectory().appendingPathComponent("settings.json"))
-    try file.save(state)
+    try file.save(state.settings)
     #expect(file.load().devices[0].stickMode == .simple)
 }
 
@@ -124,7 +122,7 @@ private let versionOneFile = """
     let url = try temporaryDirectory().appendingPathComponent("settings.json")
     let file = SettingsFile(url: url)
     let row = mapping([], .button("A"), key("F12"))
-    try file.save(connected([row]))
+    try file.save(connected([row]).settings)
 
     let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
     #expect(object?["version"] as? Int == 2)

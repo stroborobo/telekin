@@ -16,18 +16,16 @@ func mapping(_ modifiers: Set<Modifier> = [], _ input: Input?, _ action: Action?
 
 /// One connected, configured right Joy-Con with the given rows.
 func connected(_ mappings: [Mapping]) -> AppState {
-    var known = KnownDeviceType(deviceType: joyConR, deadZonePercent: 15)
-    known.configured = true
-    known.connectedCount = 1
-    known.mappings = mappings
+    var known = KnownDeviceType(settings: DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: mappings))
+    known.runtime.connectedCount = 1
     return AppState(devices: [known])
 }
 
 /// The spec's invariants, checked after every step.
 func expectInvariants(_ state: AppState) {
     for known in state.devices {
-        #expect(known.connectedCount >= 0)
-        #expect(known.configured || known.connectedCount > 0, "known means listed")
+        #expect(known.runtime.connectedCount >= 0)
+        #expect(known.configured || known.runtime.connectedCount > 0, "known means listed")
         for row in known.mappings {
             #expect(row.modifierInputs.allSatisfy { $0.kind == .trigger }, "free stick never a modifier")
         }
@@ -134,7 +132,7 @@ let zrAlone = mapping([], .button("ZR"), key("F12"))
     let (state, outputs) = run(connected([a]), [(press("A"), t0), (.deviceDisconnected(joyConR), t0 + 1)])
     #expect(outputs == [.actionStarted(a), .actionEnded(a)])
     #expect(state.running.isEmpty)
-    #expect(state.devices.first?.held.isEmpty == true)
+    #expect(state.devices.first?.runtime.held.isEmpty == true)
     #expect(state.devices.first?.connected == false)
 }
 
@@ -142,8 +140,8 @@ let zrAlone = mapping([], .button("ZR"), key("F12"))
     // ZR is a modifier ("ZR + A") and has its own tap row; pressed 0.1 s before the disconnect it is not tapped.
     let (state, outputs) = run(connected([zrA, zrAlone]), [(press("ZR"), t0), (.deviceDisconnected(joyConR), t0 + 0.1)])
     #expect(outputs == [])
-    #expect(state.devices.first?.held.isEmpty == true)
-    #expect(state.devices.first?.taps.isEmpty == true)
+    #expect(state.devices.first?.runtime.held.isEmpty == true)
+    #expect(state.devices.first?.runtime.taps.isEmpty == true)
 }
 
 @Test func aDisconnectWhileAnotherDeviceOfTheTypeStaysDropsNothingAndReleasesNothing() {
@@ -152,17 +150,17 @@ let zrAlone = mapping([], .button("ZR"), key("F12"))
         (.deviceConnected(joyConR), t0), (press("A"), t0), (.deviceDisconnected(joyConR), t0 + 1),
     ])
     #expect(outputs == [.actionStarted(a)])
-    #expect(state.devices.first?.held == [.button("A")], "held inputs stay as they are")
+    #expect(state.devices.first?.runtime.held == [.button("A")], "held inputs stay as they are")
     #expect(state.devices.first?.connected == true)
     let (last, lastOutputs) = run(state, [(.deviceDisconnected(joyConR), t0 + 2)])
     #expect(lastOutputs == [.actionEnded(a)])
-    #expect(last.devices.first?.held.isEmpty == true)
+    #expect(last.devices.first?.runtime.held.isEmpty == true)
 }
 
 @Test func anUnconfiguredDeviceIsForgottenOnDisconnect() {
     let (connectedOnce, _) = reduce(AppState(), .deviceConnected(joyConR), now: t0)
     #expect(connectedOnce.devices.map(\.detected) == [true])
-    #expect(connectedOnce.devices.first?.deadZonePercent == 15)
+    #expect(connectedOnce.devices.first?.shownSettings.deadZonePercent == 15)
     let (state, _) = reduce(connectedOnce, .deviceDisconnected(joyConR), now: t0)
     #expect(state.devices.isEmpty)
 }
@@ -170,7 +168,7 @@ let zrAlone = mapping([], .button("ZR"), key("F12"))
 @Test func twoDevicesOfOneTypeCountUp() {
     let (state, _) = run(AppState(), [(.deviceConnected(joyConR), t0), (.deviceConnected(joyConR), t0),
                                       (.deviceDisconnected(joyConR), t0)])
-    #expect(state.devices.first?.connectedCount == 1)
+    #expect(state.devices.first?.runtime.connectedCount == 1)
 }
 
 @Test func aDisconnectWithoutConnectChangesNothing() {

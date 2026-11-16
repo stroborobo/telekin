@@ -8,30 +8,36 @@ public struct Layer: Equatable, Sendable {
     public let rows: [Mapping]
 }
 
-extension KnownDeviceType {
+/// What the Settings page says about a mapping, from the mappings that apply now (`AppState.activeMappings(of:)`).
+extension Collection where Element == Mapping {
     /// Derived, never stored: an input that is a modifier in an active mapping
     /// fires its own mapping only on a short press (rule InputReleased).
     public func tapOnly(_ row: Mapping) -> Bool {
-        row.input.map(modifierInputs.contains) ?? false
+        guard let input = row.input else { return false }
+        return contains { $0.modifierInputs.contains(input) }
     }
 
-    /// The active mappings in which `input` is held as a modifier.
+    /// The mappings in which `input` is held as a modifier.
     public func chainsUsingAsModifier(_ input: Input) -> [Mapping] {
-        activeMappings.filter { $0.modifierInputs.contains(input) }
+        filter { $0.modifierInputs.contains(input) }
     }
+}
 
+extension DeviceRuntime {
     /// "ZR + R + A": modifiers in canonical order, then the input.
     public func chainDescription(_ row: Mapping) -> String {
-        let order = canonicalOrder
+        let order = canonicalOrder(of: deviceType)
         let modifiers = row.modifiers.sorted { (order[$0.input] ?? Int.max) < (order[$1.input] ?? Int.max) }
         let names = modifiers.map { label(of: $0.input).name } + [row.input.map { label(of: $0).name } ?? "No Input"]
         return names.count == 1 && row.input == nil ? "No Input" : names.joined(separator: " + ")
     }
+}
 
+extension DeviceSettings {
     /// One layer per distinct modifier set, fewest modifiers first, then by the
     /// canonical order of the modifiers.
     public var layers: [Layer] {
-        let order = canonicalOrder
+        let order = canonicalOrder(of: deviceType)
         let rank = { (modifier: Modifier) in order[modifier.input] ?? Int.max }
         let grouped = Dictionary(grouping: mappings) { row in row.modifiers.sorted { rank($0) < rank($1) } }
         return grouped
@@ -45,9 +51,8 @@ extension KnownDeviceType {
                 return a.modifiers.map(rank).lexicographicallyPrecedes(b.modifiers.map(rank))
             }
     }
+}
 
-    private var canonicalOrder: [Input: Int] {
-        let listed = TelekinCore.inputs(of: deviceType)
-        return Dictionary(listed.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
-    }
+private func canonicalOrder(of type: DeviceType) -> [Input: Int] {
+    Dictionary(inputs(of: type).enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
 }

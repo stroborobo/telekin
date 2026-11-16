@@ -5,7 +5,10 @@ import TelekinCore
 /// happens here, in the row (menus, not popovers).
 struct MappingRowView: View {
     let row: Mapping
-    let known: KnownDeviceType
+    let settings: DeviceSettings
+    let runtime: DeviceRuntime
+    /// What applies now (`AppState.activeMappings(of:)`).
+    let active: [Mapping]
     let isSelected: Bool
     var columns = RowColumns()
     /// The row whose action keys are being recorded (at most one).
@@ -69,7 +72,7 @@ struct MappingRowView: View {
         HStack(spacing: 4) {
             ForEach(sortedModifiers, id: \.self) { modifier in
                 Menu {
-                    InputMenuItems(known: known, current: modifier.input, excluded: row.chain, allowFree: false, record: nil) { choice in
+                    InputMenuItems(runtime: runtime, current: modifier.input, excluded: row.chain, allowFree: false, record: nil) { choice in
                         // The menu offers no free stick here.
                         setChain(modifiers: row.modifiers.subtracting([modifier]).union(choice.asModifier.map { [$0] } ?? []),
                                  input: row.input)
@@ -77,29 +80,29 @@ struct MappingRowView: View {
                     Divider()
                     Button("Remove") { setChain(modifiers: row.modifiers.subtracting([modifier]), input: row.input) }
                 } label: {
-                    Chip(input: modifier.input, on: known, dimmed: true)
+                    Chip(input: modifier.input, on: runtime, dimmed: true)
                 }
                 .chipMenu()
                 Text("+").foregroundStyle(.tertiary)
             }
             Menu {
-                InputMenuItems(known: known, current: row.input, excluded: row.modifierInputs, allowFree: true,
+                InputMenuItems(runtime: runtime, current: row.input, excluded: row.modifierInputs, allowFree: true,
                                record: { store.send(.startInputRecording(row.id)) }) { choice in
                     setChain(modifiers: row.modifiers.filter { $0.input != choice }, input: choice)
                 }
             } label: {
                 if let input = row.input {
-                    Chip(input: input, on: known)
+                    Chip(input: input, on: runtime)
                 } else {
                     Chip(text: "Choose Input", dashed: true)
                 }
             }
             .chipMenu()
-            if known.tapOnly(row), let input = row.input {
+            if active.tapOnly(row), let input = row.input {
                 Text("tap")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .help("\(known.label(of: input).name) is a modifier in \(chainsUsing(input)). "
+                    .help("\(runtime.label(of: input).name) is a modifier in \(chainsUsing(input)). "
                           + "Only a short press triggers this; holding and dragging don't work.")
             }
             controls
@@ -111,7 +114,7 @@ struct MappingRowView: View {
         hoverOnly {
             HStack(spacing: 4) {
             Menu {
-                InputMenuItems(known: known, current: nil, excluded: row.chain, allowFree: false, record: nil) { choice in
+                InputMenuItems(runtime: runtime, current: nil, excluded: row.chain, allowFree: false, record: nil) { choice in
                     setChain(modifiers: row.modifiers.union(choice.asModifier.map { [$0] } ?? []), input: row.input)
                 }
             } label: {
@@ -125,15 +128,15 @@ struct MappingRowView: View {
                 Image(systemName: "record.circle")
             }
             .buttonStyle(.borderless)
-            .disabled(!known.connected)
-            .help(known.connected ? "Record the chain: press it on the controller" : "Connect the controller to record a chain")
+            .disabled(!runtime.connected)
+            .help(runtime.connected ? "Record the chain: press it on the controller" : "Connect the controller to record a chain")
             .accessibilityLabel("Record on controller")
             }
         }
     }
 
     private var sortedModifiers: [Modifier] {
-        TelekinCore.inputs(of: known.deviceType).compactMap(\.asModifier).filter(row.modifiers.contains)
+        TelekinCore.inputs(of: runtime.deviceType).compactMap(\.asModifier).filter(row.modifiers.contains)
     }
 
     private func setChain(modifiers: Set<Modifier>, input: Input?) {
@@ -141,7 +144,7 @@ struct MappingRowView: View {
     }
 
     private func chainsUsing(_ input: Input) -> String {
-        known.chainsUsingAsModifier(input).map(known.chainDescription).joined(separator: ", ")
+        active.chainsUsingAsModifier(input).map(runtime.chainDescription).joined(separator: ", ")
     }
 
     // MARK: action
@@ -289,14 +292,14 @@ struct MappingRowView: View {
                 .help("Delete this mapping")
                 .accessibilityLabel("Delete mapping")
             }
-            switch known.status(of: row) {
+            switch settings.status(of: row) {
             case .invalid:
                 Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
-                    .help("\(row.input.map { known.label(of: $0).name } ?? "Input") and \(row.action.map { effectLabel($0.effect) } ?? "action") don't fit together.")
+                    .help("\(row.input.map { runtime.label(of: $0).name } ?? "Input") and \(row.action.map { effectLabel($0.effect) } ?? "action") don't fit together.")
                     .accessibilityLabel("Invalid")
             case .duplicate:
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-                    .help("Fires together with \(known.duplicates(of: row).map(known.chainDescription).joined(separator: ", ")). "
+                    .help("Fires together with \(settings.duplicates(of: row).map(runtime.chainDescription).joined(separator: ", ")). "
                           + "All matching rows fire.")
                     .accessibilityLabel("Duplicate")
             case .incomplete, .ok:

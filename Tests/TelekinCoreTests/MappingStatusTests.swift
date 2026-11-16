@@ -3,9 +3,7 @@ import Testing
 @testable import TelekinCore
 
 func status(_ row: Mapping, among rows: [Mapping]) -> MappingStatus {
-    var known = KnownDeviceType(deviceType: joyConR, deadZonePercent: 15)
-    known.mappings = rows
-    return known.status(of: row)
+    DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: rows).status(of: row)
 }
 
 @Test func aRowWithoutInputOrActionIsIncomplete() {

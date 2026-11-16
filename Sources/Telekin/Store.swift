@@ -32,7 +32,7 @@ final class Store: ObservableObject {
     init(file: SettingsFile) {
         self.file = file
         let loaded = file.load()
-        state = AppState(devices: loaded.devices)
+        state = AppState(settings: loaded.devices)
         storageError = loaded.error
         if let error = loaded.error { log(error) }
     }
@@ -51,7 +51,7 @@ final class Store: ObservableObject {
                 if self?.state.recording == started { self?.send(.tick) }
             }
         }
-        let changed = next.persistentDevices != state.persistentDevices
+        let changed = next.settings != state.settings
         let movedRow = movedLayer(by: event)
         let completed = next.lastRecordingEnd != state.lastRecordingEnd ? next.lastRecordingEnd : nil
         let wasAdded = addedForRecording
@@ -65,7 +65,7 @@ final class Store: ObservableObject {
         outputs.forEach(perform)
         guard changed else { return }
         do {
-            try file.save(state)
+            try file.save(state.settings)
         } catch {
             storageError = "Settings could not be saved to \(file.url.path): \(error.localizedDescription)"
             log(storageError!)
@@ -110,6 +110,6 @@ final class Store: ObservableObject {
     }
 
     func known(_ type: DeviceType) -> KnownDeviceType? {
-        state.devices.first { $0.deviceType == type }
+        state.known(type)
     }
 }

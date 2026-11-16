@@ -239,7 +239,7 @@ private func report(battery byte: UInt8) -> [UInt8] {
     #expect(second.events == [.batteryRead(rt, level: 75)])
     apply(reducerEvents(second.events))
     #expect(outputs == [.showConnectionOverlay(name: "Joy-Con (R)", level: 75, low: false, delay: 4.5)])
-    #expect(app.devices.first?.batteryLevel == 75)
+    #expect(app.devices.first?.runtime.batteryLevel == 75)
 }
 
 @Test func theBatteryByteGivesLevelAndChargingOnEveryFullReport() {

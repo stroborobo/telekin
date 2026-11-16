@@ -24,7 +24,7 @@ func freeStick(pressed: Bool) -> Event {
 
 @Test func inputRecordingNeedsAConnectedDevice() {
     var state = connected([empty])
-    state.devices[0].connectedCount = 0
+    state.devices[0].runtime.connectedCount = 0
     let (next, _) = reduce(state, .startInputRecording(empty.id), now: t0)
     #expect(next.recording == nil)
 }
@@ -39,7 +39,7 @@ func freeStick(pressed: Bool) -> Event {
     let a = mapping([], .button("A"), key("F12"))
     let (state, outputs) = run(connected([a, empty]), [(press("A"), t0), (.startInputRecording(empty.id), t0 + 1)])
     #expect(outputs == [.actionStarted(a), .actionEnded(a)])
-    #expect(state.devices[0].held.isEmpty)
+    #expect(state.devices[0].runtime.held.isEmpty)
 }
 
 @Test func earlierInputsBecomeModifiersTheLastTheInput() {

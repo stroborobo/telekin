@@ -16,8 +16,8 @@ struct Chip: View {
     var outlined = false
 
     /// An input as its symbol alone; one without a symbol as its name in a symbol-like outline.
-    init(input: Input, on known: KnownDeviceType, dimmed: Bool = false, live: Bool = false) {
-        let label = known.label(of: input)
+    init(input: Input, on runtime: DeviceRuntime, dimmed: Bool = false, live: Bool = false) {
+        let label = runtime.label(of: input)
         self.init(text: label.symbol == nil ? label.name : "", dimmed: dimmed, live: live, symbol: label.symbol,
                   name: label.name)
         outlined = label.symbol == nil
@@ -80,14 +80,14 @@ extension Layer: Identifiable {
 /// The title of a layer: "No Modifier", or the modifier chips and "held".
 struct LayerTitle: View {
     let layer: Layer
-    let known: KnownDeviceType
+    let runtime: DeviceRuntime
 
     var body: some View {
         if layer.modifiers.isEmpty {
             Text("No Modifier")
         } else {
             HStack(spacing: 4) {
-                ForEach(layer.modifiers, id: \.self) { Chip(input: $0.input, on: known) }
+                ForEach(layer.modifiers, id: \.self) { Chip(input: $0.input, on: runtime) }
                 Text("held")
             }
         }

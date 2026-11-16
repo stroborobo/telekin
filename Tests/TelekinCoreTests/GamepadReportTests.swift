@@ -167,11 +167,9 @@ private let rightID = GamepadLayout.rightStick
 }
 
 @Test func aGamepadButtonThroughTheReducerStartsItsKey() {
-    var known = KnownDeviceType(deviceType: pad, deadZonePercent: 15)
-    known.configured = true
-    known.connectedCount = 1
     let row = mapping([], .button("Button A"), key("F12"))
-    known.mappings = [row]
+    var known = KnownDeviceType(settings: DeviceSettings(deviceType: pad, deadZonePercent: 15, mappings: [row]))
+    known.runtime.connectedCount = 1
     var app = AppState(devices: [known])
     var state = GamepadState()
     var snapshot = GamepadSnapshot()

@@ -28,7 +28,7 @@ public struct InputLabels: Equatable, Sendable {
     }
 }
 
-extension KnownDeviceType {
+extension DeviceRuntime {
     /// How the user sees one input of this device type: its name and, when it
     /// has one, an SF Symbol name (then chips show the symbol alone). A
     /// gamepad's come from the device (`labels`); a Joy-Con's from a fixed

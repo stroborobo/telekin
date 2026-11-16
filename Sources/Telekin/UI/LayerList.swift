@@ -18,7 +18,10 @@ private let pagePadding: CGFloat = 18
 
 /// The mappings of a device type, one card per modifier set.
 struct LayerList<Footer: View>: View {
-    let known: KnownDeviceType
+    let settings: DeviceSettings
+    let runtime: DeviceRuntime
+    /// What applies now (`AppState.activeMappings(of:)`).
+    let active: [Mapping]
     @ObservedObject var store: Store
     @Binding var selection: UUID?
     @Binding var keyRecordingRow: UUID?
@@ -35,8 +38,8 @@ struct LayerList<Footer: View>: View {
                     // Lazy: only the rows on screen are built, so opening and switching pages cost the same
                     // for 12 rows or 100 (measured: 110 -> 40 ms to switch at 12 rows, 960 -> 50 ms at 100).
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(known.layers) { layer in
-                            LayerTitle(layer: layer, known: known)
+                        ForEach(settings.layers) { layer in
+                            LayerTitle(layer: layer, runtime: runtime)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                                 .padding(.init(top: 16, leading: 6, bottom: 6, trailing: 0))
@@ -54,7 +57,7 @@ struct LayerList<Footer: View>: View {
                     // cannot look into: first bring the layer (a direct child of the lazy stack) on screen so
                     // its rows get built, then centre the row.
                     DispatchQueue.main.async {
-                        if let layer = store.known(known.deviceType)?.layers.first(where: { $0.rows.contains { $0.id == follow.rowID } }) {
+                        if let layer = store.known(settings.deviceType)?.settings?.layers.first(where: { $0.rows.contains { $0.id == follow.rowID } }) {
                             proxy.scrollTo(layer.id, anchor: .top)
                         }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
@@ -69,7 +72,7 @@ struct LayerList<Footer: View>: View {
         .focusEffectDisabled()
         .onDeleteCommand { selection.map { store.send(.removeMapping($0)) } }
         .onKeyPress(.space) {
-            guard let id = selection, let row = known.mappings.first(where: { $0.id == id }) else { return .ignored }
+            guard let id = selection, let row = settings.mappings.first(where: { $0.id == id }) else { return .ignored }
             store.send(.setMappingEnabled(id, !row.enabled))
             return .handled
         }
@@ -79,7 +82,7 @@ struct LayerList<Footer: View>: View {
         LazyVStack(spacing: 0) {
             ForEach(Array(layer.rows.enumerated()), id: \.element.id) { index, row in
                 if index > 0 { Divider() }
-                MappingRowView(row: row, known: known, isSelected: selection == row.id, columns: columns,
+                MappingRowView(row: row, settings: settings, runtime: runtime, active: active, isSelected: selection == row.id, columns: columns,
                                keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store, follow: store.follow)
                     .id(row.id)
                     .contentShape(Rectangle())
@@ -98,7 +101,7 @@ struct LayerList<Footer: View>: View {
     @ViewBuilder
     private func contextMenu(_ row: Mapping) -> some View {
         Button("Record on Controller…") { store.send(.startInputRecording(row.id)) }
-            .disabled(!known.connected)
+            .disabled(!runtime.connected)
         Button("Record Keys…") { keyRecordingRow = row.id }
             .disabled(row.action?.effect != .keyCombo)
         Button(row.enabled ? "Disable" : "Enable") { store.send(.setMappingEnabled(row.id, !row.enabled)) }
@@ -123,17 +126,17 @@ struct LayerList<Footer: View>: View {
 
     private var minimumChainWidth: CGFloat {
         var longest: CGFloat = 0
-        for row in known.mappings {
+        for row in settings.mappings {
             var width = row.input.map(chipWidth) ?? Self.textChipWidth("Choose Input")
             for modifier in row.modifiers { width += chipWidth(modifier.input) + 16 }
-            if known.tapOnly(row) { width += 30 }
+            if active.tapOnly(row) { width += 30 }
             longest = max(longest, width)
         }
         return longest + 70
     }
 
     private func chipWidth(_ input: Input) -> CGFloat {
-        let label = known.label(of: input)
+        let label = runtime.label(of: input)
         return label.symbol == nil ? Self.textChipWidth(label.name) : 32
     }
 

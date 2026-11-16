@@ -46,10 +46,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             output.perform(action)
         }
         let deadZone: (DeviceType) -> Int = { [store] type in
-            let deadZone = store.known(type)?.deadZonePercent ?? Config.standard.defaultDeadZonePercent
+            let deadZone = store.known(type)?.settings?.deadZonePercent ?? Config.standard.defaultDeadZonePercent
             return store.state.recording?.deviceType == type ? Config.standard.recordingDeadZone(deadZone) : deadZone
         }
-        hid = JoyConHID(deadZone: deadZone, stickMode: { [store] type in store.known(type)?.stickMode ?? .precise }) { [weak self] event in
+        hid = JoyConHID(deadZone: deadZone, stickMode: { [store] type in store.known(type)?.settings?.stickMode ?? .precise }) { [weak self] event in
             self?.handle(event)
         }
         hid?.start()
@@ -59,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         gameWatcher?.start()
         // A stick mode changed in Settings switches the connected Joy-Con's report mode at once.
         stickModeWatch = store.$state
-            .map { Dictionary(uniqueKeysWithValues: $0.devices.map { ($0.deviceType, $0.stickMode) }) }
+            .map { Dictionary(uniqueKeysWithValues: $0.devices.map { ($0.deviceType, $0.settings?.stickMode ?? .precise) }) }
             .removeDuplicates()
             .dropFirst()
             // @Published fires before the value changes; look again on the next turn.

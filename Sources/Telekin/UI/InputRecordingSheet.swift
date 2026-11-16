@@ -5,7 +5,7 @@ import TelekinCore
 /// controller; everything else in the window waits. Esc cancels (reason
 /// escape), Cancel cancels (reason button).
 struct InputRecordingSheet: View {
-    let known: KnownDeviceType
+    let runtime: DeviceRuntime
     let chain: [Input]
     let startedAt: Date
     let timeout: TimeInterval
@@ -16,11 +16,11 @@ struct InputRecordingSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Press the buttons on \(known.deviceType.name)").font(.headline).padding(.bottom, 14)
+            Text("Press the buttons on \(runtime.deviceType.name)").font(.headline).padding(.bottom, 14)
             HStack(spacing: 6) {
                 ForEach(Array(chain.enumerated()), id: \.offset) { index, input in
                     if index > 0 { Text("+").foregroundStyle(.tertiary) }
-                    Chip(input: input, on: known, live: true).transition(.scale.combined(with: .opacity))
+                    Chip(input: input, on: runtime, live: true).transition(.scale.combined(with: .opacity))
                 }
                 if !chain.isEmpty { Text("+").foregroundStyle(.tertiary) }
                 Chip(text: "?", dashed: true)

@@ -4,9 +4,9 @@ import Testing
 private let joyConL = DeviceType(name: "Joy-Con (L)")
 
 private func device(_ type: DeviceType, configured: Bool = false, connected: Bool = false) -> KnownDeviceType {
-    var known = KnownDeviceType(deviceType: type, deadZonePercent: 15)
-    known.configured = configured
-    known.connectedCount = connected ? 1 : 0
+    var known = configured ? KnownDeviceType(settings: DeviceSettings(deviceType: type, deadZonePercent: 15))
+                            : KnownDeviceType(detected: type)
+    known.runtime.connectedCount = connected ? 1 : 0
     return known
 }
 

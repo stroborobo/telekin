@@ -8,30 +8,18 @@ public struct SettingsFile: Sendable {
     public init(url: URL) { self.url = url }
 
     public struct Loaded: Sendable {
-        public var devices: [KnownDeviceType]
+        public var devices: [DeviceSettings]
         /// Why the file could not be read, and where it was moved.
         public var error: String?
     }
 
     private struct Stored: Codable {
         var version: Int
-        var devices: [StoredDevice]
+        var devices: [DeviceSettings]
     }
 
-    private struct StoredDevice: Codable {
-        var deviceType: DeviceType
-        var deadZonePercent: Int
-        /// Missing in files written before stick modes existed: precise.
-        var stickMode: StickMode?
-        var mappings: [Mapping]
-    }
-
-    public func save(_ state: AppState) throws {
-        let stored = Stored(version: 2, devices: state.devices.filter(\.configured).map {
-            StoredDevice(deviceType: $0.deviceType, deadZonePercent: $0.deadZonePercent, stickMode: $0.stickMode,
-                         mappings: $0.mappings)
-        })
-        try write(stored)
+    public func save(_ settings: [DeviceSettings]) throws {
+        try write(Stored(version: 2, devices: settings))
     }
 
     private func write(_ stored: Stored) throws {
@@ -58,12 +46,9 @@ public struct SettingsFile: Sendable {
             // backup is already in place; if this write fails the next save writes it.
             if migrated { try? write(stored) }
             return Loaded(devices: stored.devices.map { device in
-                var known = KnownDeviceType(deviceType: device.deviceType,
-                                        deadZonePercent: min(device.deadZonePercent, Config.standard.maxDeadZonePercent))
-                known.configured = true
-                known.stickMode = device.stickMode ?? .precise
-                known.mappings = device.mappings
-                return known
+                var device = device
+                device.deadZonePercent = min(device.deadZonePercent, Config.standard.maxDeadZonePercent)
+                return device
             }, error: nil)
         } catch {
             let formatter = DateFormatter()

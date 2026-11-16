@@ -12,7 +12,7 @@ private func read(_ state: AppState, _ level: Int, of type: DeviceType = joyConR
 
 @Test func theFirstReadAfterConnectShowsTheOverlayWhateverTheLevel() {
     let (state, outputs) = read(connected([]), 100)
-    #expect(state.devices[0].batteryLevel == 100)
+    #expect(state.devices[0].runtime.batteryLevel == 100)
     #expect(outputs == [overlay(100, low: false, delay: 4.5)])
 }
 
@@ -36,16 +36,14 @@ private func read(_ state: AppState, _ level: Int, of type: DeviceType = joyConR
     var (state, _) = read(connected([]), 100)
     var outputs: [Output]
     (state, outputs) = read(state, 75)
-    #expect(outputs == [] && state.devices[0].batteryLevel == 75)
+    #expect(outputs == [] && state.devices[0].runtime.batteryLevel == 75)
     (state, _) = read(state, 25)
     (state, outputs) = read(state, 50)
-    #expect(outputs == [] && state.devices[0].batteryLevel == 50)
+    #expect(outputs == [] && state.devices[0].runtime.batteryLevel == 50)
 }
 
 @Test func aReadForAnUnconnectedOrUnknownTypeChangesNothing() {
-    var known = KnownDeviceType(deviceType: joyConR, deadZonePercent: 15)
-    known.configured = true
-    let unplugged = AppState(devices: [known])
+    let unplugged = AppState(settings: [DeviceSettings(deviceType: joyConR, deadZonePercent: 15)])
     #expect(read(unplugged, 50) == (unplugged, []))
     let other = DeviceType(name: "Joy-Con (L)")
     let state = connected([])
@@ -56,21 +54,21 @@ private func read(_ state: AppState, _ level: Int, of type: DeviceType = joyConR
     var (state, _) = read(connected([]), 50)
     (state, _) = reduce(state, .deviceDisconnected(joyConR), now: t0)
     (state, _) = reduce(state, .deviceConnected(joyConR), now: t0)
-    #expect(state.devices[0].batteryLevel == nil)
+    #expect(state.devices[0].runtime.batteryLevel == nil)
     #expect(read(state, 50).1 == [overlay(50, low: false, delay: 4.5)])
 }
 
 @Test func lowMeansTheLowPercentOrBelowAndNothingIsStored() {
-    var known = KnownDeviceType(deviceType: joyConR, deadZonePercent: 15)
-    known.configured = true
-    #expect(!known.batteryLow())
-    known.batteryLevel = 50
-    #expect(!known.batteryLow())
-    known.batteryLevel = 25
-    #expect(known.batteryLow())
-    known.batteryLevel = 0
-    #expect(known.batteryLow())
-    #expect(AppState(devices: [known]).persistentDevices[0].batteryLevel == nil)
+    let settings = DeviceSettings(deviceType: joyConR, deadZonePercent: 15)
+    var known = KnownDeviceType(settings: settings)
+    #expect(!known.runtime.batteryLow())
+    known.runtime.batteryLevel = 50
+    #expect(!known.runtime.batteryLow())
+    known.runtime.batteryLevel = 25
+    #expect(known.runtime.batteryLow())
+    known.runtime.batteryLevel = 0
+    #expect(known.runtime.batteryLow())
+    #expect(AppState(devices: [known]).settings == [settings])
 }
 
 @Test func aConnectWaitsForTheSystemPillButADropShowsAtOnce() {

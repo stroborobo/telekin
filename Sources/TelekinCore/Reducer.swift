@@ -52,19 +52,19 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
     switch event {
     case let .deviceConnected(type):
         if let index = next.devices.firstIndex(where: { $0.deviceType == type }) {
-            next.devices[index].connectedCount += 1
-            next.devices[index].batteryLevel = nil
+            next.devices[index].runtime.connectedCount += 1
+            next.devices[index].runtime.batteryLevel = nil
         } else {
-            var known = KnownDeviceType(deviceType: type, deadZonePercent: config.defaultDeadZonePercent)
-            known.connectedCount = 1
+            var known = KnownDeviceType(detected: type)
+            known.runtime.connectedCount = 1
             next.devices.append(known)
         }
 
     case let .batteryRead(type, level):
         guard let index = next.devices.firstIndex(where: { $0.deviceType == type }),
-              next.devices[index].connected, next.devices[index].batteryLevel != level else { break }
-        let previous = next.devices[index].batteryLevel
-        next.devices[index].batteryLevel = level
+              next.devices[index].connected, next.devices[index].runtime.batteryLevel != level else { break }
+        let previous = next.devices[index].runtime.batteryLevel
+        next.devices[index].runtime.batteryLevel = level
         // After a connect macOS shows its own pill first, so ours waits; a drop has no system pill.
         // While connected: once on crossing the low mark, once more at 0 (not on every percent below).
         let low = config.batteryLowPercent
@@ -76,17 +76,17 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case let .inputsDescribed(type, labels):
         guard let index = next.devices.firstIndex(where: { $0.deviceType == type }) else { break }
-        next.devices[index].labels = labels
+        next.devices[index].runtime.labels = labels
 
     case let .deviceDisconnected(type):
         guard let index = next.devices.firstIndex(where: { $0.deviceType == type }),
-              next.devices[index].connectedCount > 0 else { break }
-        next.devices[index].connectedCount -= 1
-        if next.devices[index].connectedCount == 0 {
+              next.devices[index].runtime.connectedCount > 0 else { break }
+        next.devices[index].runtime.connectedCount -= 1
+        if next.devices[index].runtime.connectedCount == 0 {
             next.endRecording(.cancelled(.deviceDisconnected), if: { $0.deviceType == type })
             outputs += endRunning(&next) { owner, _ in owner == type }
-            next.devices[index].held = []
-            next.devices[index].taps = [:]
+            next.devices[index].runtime.held = []
+            next.devices[index].runtime.taps = [:]
             if !next.devices[index].configured { next.devices.remove(at: index) }
         }
 
@@ -104,30 +104,32 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case let .inputPressed(type, input):
         guard let index = next.devices.firstIndex(where: { $0.deviceType == type }) else { break }
-        var known = next.devices[index]
-        guard known.connected, !known.held.contains(input) else { break }
-        let modsBefore = known.heldModifiers
-        known.held.insert(input)
-        for key in known.taps.keys { known.taps[key]?.interrupted = true }
-        if known.modifierInputs.contains(input) {
-            known.taps[input] = TapCandidate(modifiersAtPress: modsBefore, pressedAt: now, interrupted: false)
+        var runtime = next.devices[index].runtime
+        guard runtime.connected, !runtime.held.contains(input) else { break }
+        let active = next.activeMappings(of: type)
+        let modifiers = next.modifierInputs(of: type)
+        let modsBefore = runtime.held.intersection(modifiers)
+        runtime.held.insert(input)
+        for key in runtime.taps.keys { runtime.taps[key]?.interrupted = true }
+        if modifiers.contains(input) {
+            runtime.taps[input] = TapCandidate(modifiersAtPress: modsBefore, pressedAt: now, interrupted: false)
         } else {
-            for row in known.activeMappings where row.input == input && row.modifierInputs == modsBefore {
+            for row in active where row.input == input && row.modifierInputs == modsBefore {
                 next.running.insert(row.id)
                 outputs.append(.actionStarted(row))
             }
         }
-        next.devices[index] = known
+        next.devices[index].runtime = runtime
 
     case let .inputReleased(type, input):
         guard let index = next.devices.firstIndex(where: { $0.deviceType == type }),
-              next.devices[index].held.contains(input) else { break }
-        next.devices[index].held.remove(input)
+              next.devices[index].runtime.held.contains(input) else { break }
+        next.devices[index].runtime.held.remove(input)
         outputs += endRunning(&next) { owner, row in owner == type && row.chain.contains(input) }
-        if let tap = next.devices[index].taps.removeValue(forKey: input),
+        if let tap = next.devices[index].runtime.taps.removeValue(forKey: input),
            !tap.interrupted, now.timeIntervalSince(tap.pressedAt) < config.tapDuration {
             // A tap can't stream, so continuous rows ignore it.
-            for row in next.devices[index].activeMappings
+            for row in next.activeMappings(of: type)
             where row.input == input && row.modifierInputs == tap.modifiersAtPress && row.action?.kind == .trigger {
                 outputs.append(.actionTapped(row))
             }
@@ -135,8 +137,9 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case let .addMapping(type, id):
         guard let index = next.devices.firstIndex(where: { $0.deviceType == type }) else { break }
-        next.devices[index].configured = true
-        next.devices[index].mappings.append(Mapping(id: id, enabled: true, modifiers: [], input: nil, action: nil))
+        var settings = next.devices[index].settings ?? DeviceSettings(deviceType: type, deadZonePercent: config.defaultDeadZonePercent)
+        settings.mappings.append(Mapping(id: id, enabled: true, modifiers: [], input: nil, action: nil))
+        next.devices[index].settings = settings
 
     case let .setMappingEnabled(id, enabled):
         guard next.recording == nil else { break }
@@ -144,7 +147,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case let .removeMapping(id):
         guard next.recording == nil else { break }
-        for index in next.devices.indices { next.devices[index].mappings.removeAll { $0.id == id } }
+        for index in next.devices.indices { next.devices[index].settings?.mappings.removeAll { $0.id == id } }
 
     case let .setChain(id, modifiers, input):
         guard next.recording == nil else { break }
@@ -172,18 +175,17 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
     case let .setDeadZone(type, percent):
         guard (0...config.maxDeadZonePercent).contains(percent),
               let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
-        next.devices[index].deadZonePercent = percent
+        next.devices[index].settings?.deadZonePercent = percent
 
     case let .setStickMode(type, mode):
         guard type.family == .joyCon,
               let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
-        next.devices[index].stickMode = mode
+        next.devices[index].settings?.stickMode = mode
 
     case let .removeDeviceType(type):
         guard next.recording == nil,
               let index = next.devices.firstIndex(where: { $0.deviceType == type && $0.configured }) else { break }
-        next.devices[index].mappings = []
-        next.devices[index].configured = false
+        next.devices[index].settings = nil
         if !next.devices[index].connected { next.devices.remove(at: index) }
 
     case let .setOpenAtLogin(enabled):
@@ -197,8 +199,8 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         next.recording = InputRecording(mappingID: id, deviceType: type, startedAt: now)
         next.recogniser = ChainRecogniser()
         outputs += endRunning(&next) { owner, _ in owner == type }
-        next.devices[index].held = []
-        next.devices[index].taps = [:]
+        next.devices[index].runtime.held = []
+        next.devices[index].runtime.taps = [:]
 
     case let .cancelInputRecording(reason):
         next.endRecording(.cancelled(reason))
@@ -212,7 +214,8 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
     // MappingStopsBeingActive: whatever made a mapping inactive (or removed
     // it) also ends its running action.
     for known in state.devices {
-        for row in known.mappings where next.running.contains(row.id) && next.mapping(row.id)?.isActive != true {
+        let applying = Set(next.activeMappings(of: known.deviceType).map(\.id))
+        for row in known.mappings where next.running.contains(row.id) && !applying.contains(row.id) {
             next.running.remove(row.id)
             outputs.append(.actionEnded(row))
         }
@@ -231,7 +234,7 @@ extension AppState {
 
     mutating func updateMapping(_ id: UUID, _ change: (inout Mapping) -> Void) {
         for d in devices.indices {
-            if let m = devices[d].mappings.firstIndex(where: { $0.id == id }) { change(&devices[d].mappings[m]) }
+            if let m = devices[d].settings?.mappings.firstIndex(where: { $0.id == id }) { change(&devices[d].settings!.mappings[m]) }
         }
     }
 }
