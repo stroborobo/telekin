@@ -73,7 +73,10 @@ struct DeviceDetail: View {
                          scope = app.bundleID
                      },
                      drop: { id, target, copy in
-                         if let row = known.mappings.first(where: { $0.id == id }) { place(row, target, copy) }
+                         // Only the row this very drag carries, and only while it still exists (only_its_own_row).
+                         if let id, id == dragged?.id, let row = known.mappings.first(where: { $0.id == id }) {
+                             place(row, target, copy)
+                         }
                          dragged = nil
                      })
         }
@@ -84,7 +87,15 @@ struct DeviceDetail: View {
             keyRecordingRow = nil
             keyDrafts = [:]
         }
-        .onChange(of: scope) { selection = nil }
+        // Changing the scope ends what belongs to the view left behind, as changing the controller does.
+        .onChange(of: scope) {
+            selection = nil
+            keyRecordingRow = nil
+            keyDrafts = [:]
+            pending = nil
+            dropTarget = nil
+            dragged = nil
+        }
         .alert(pending?.question ?? "", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
                presenting: pending) { placement in
             Button("Replace", role: .destructive) { send(placement, replace: true) }
@@ -123,6 +134,8 @@ struct DeviceDetail: View {
     }
 
     private func send(_ placement: Placement, replace: Bool) {
+        // Nothing stays selected: a moved row leaves the shown scope, and a copy is followed only when it is in it.
+        selection = nil
         store.send(placement.copy
             ? .copyMapping(placement.row.id, to: placement.target, replace: replace, newID: UUID())
             : .moveMapping(placement.row.id, to: placement.target, replace: replace))

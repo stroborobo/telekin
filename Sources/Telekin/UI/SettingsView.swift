@@ -140,9 +140,9 @@ struct SettingsView: View {
         }
         .confirmationDialog("Remove “\(scopeApp?.name ?? "app")” and its mappings?", isPresented: $confirmingAppRemoval,
                             presenting: scopeApp) { app in
-            Button("Remove \(appMappingCount(app)) Mappings", role: .destructive) { removeApp(app) }
+            Button("Remove \(mappings(appMappingCount(app), "Mapping"))", role: .destructive) { removeApp(app) }
         } message: { app in
-            Text("\(appMappingCount(app)) mappings for \(app.name) go, on every controller. The mappings for All Apps stay.")
+            Text("\(mappings(appMappingCount(app), "mapping")) for \(app.name) go, on every controller. The mappings for All Apps stay.")
         }
         // Sidebar plus one full mapping row, so rows never get clipped.
         .frame(minWidth: 940, minHeight: 400)
@@ -153,6 +153,9 @@ struct SettingsView: View {
         guard currentDevice != nil, let scope else { return nil }
         return store.state.apps.first { $0.bundleID == scope }
     }
+
+    /// "1 Mapping", "3 Mappings".
+    private func mappings(_ count: Int, _ noun: String) -> String { "\(count) \(noun)\(count == 1 ? "" : "s")" }
 
     private func appMappingCount(_ app: KnownApp) -> Int {
         store.state.devices.flatMap(\.mappings).filter { $0.forApp == app.bundleID }.count

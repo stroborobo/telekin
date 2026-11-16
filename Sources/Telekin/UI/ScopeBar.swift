@@ -1,6 +1,13 @@
 import AppKit
 import SwiftUI
 import TelekinCore
+import UniformTypeIdentifiers
+
+extension UTType {
+    /// A dragged mapping row: its id, visible to Telekin's own process only (`only_its_own_row`). Declared in
+    /// Info.plist; nothing from another app conforms to it, so such a drag is refused.
+    static let mappingRow = UTType(exportedAs: "de.kbct.autoforge.telekin.mapping-row")
+}
 
 /// What the views know of the apps on this Mac; the composition root fills it from the Edge (R5: views call no
 /// system API).
@@ -45,7 +52,8 @@ struct ScopeBar: View {
     let dragged: Mapping?
     @Binding var dropTarget: ScopeTarget?
     let add: (RunningApp) -> Void
-    let drop: (UUID, String?, Bool) -> Void
+    /// The id this drop carries, the target scope, and whether it copies. The id is checked by the receiver.
+    let drop: (UUID?, String?, Bool) -> Void
 
     private static let font = NSFont.systemFont(ofSize: 12)
 
@@ -100,7 +108,7 @@ struct ScopeBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .onDrop(of: [.plainText], delegate: ScopeDrop(target: target, dragged: dragged, dropTarget: $dropTarget, drop: drop))
+        .onDrop(of: [.mappingRow], delegate: ScopeDrop(target: target, dragged: dragged, dropTarget: $dropTarget, drop: drop))
     }
 
     private func overflow(_ hidden: [KnownApp]) -> some View {
@@ -169,14 +177,16 @@ private struct ScopeDrop: DropDelegate {
     let target: ScopeTarget
     let dragged: Mapping?
     @Binding var dropTarget: ScopeTarget?
-    let drop: (UUID, String?, Bool) -> Void
+    let drop: (UUID?, String?, Bool) -> Void
 
     private var copies: Bool {
         let flags = NSEvent.modifierFlags
         return dropCopies(to: target.app, option: flags.contains(.option), command: flags.contains(.command))
     }
 
-    func validateDrop(info: DropInfo) -> Bool { dragged.map { $0.forApp != target.app } ?? false }
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: [.mappingRow]) && dragged.map { $0.forApp != target.app } ?? false
+    }
     func dropEntered(info: DropInfo) { if validateDrop(info: info) { dropTarget = target } }
     func dropExited(info: DropInfo) { if dropTarget == target { dropTarget = nil } }
     func dropUpdated(info: DropInfo) -> DropProposal? {
@@ -184,8 +194,13 @@ private struct ScopeDrop: DropDelegate {
     }
     func performDrop(info: DropInfo) -> Bool {
         dropTarget = nil
-        guard let row = dragged, validateDrop(info: info) else { return false }
-        drop(row.id, target.app, copies)
+        guard validateDrop(info: info), let provider = info.itemProviders(for: [.mappingRow]).first else { return false }
+        // Read now: the keys may be let go before the payload arrives.
+        let copies = copies, app = target.app, drop = drop
+        _ = provider.loadDataRepresentation(forTypeIdentifier: UTType.mappingRow.identifier) { data, _ in
+            let id = data.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
+            DispatchQueue.main.async { drop(id, app, copies) }
+        }
         return true
     }
 }

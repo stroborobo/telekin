@@ -1,5 +1,6 @@
 import SwiftUI
 import TelekinCore
+import UniformTypeIdentifiers
 
 /// The widths of the two flexible columns, the same in every card so rows line
 /// up across layers (the mockup's 1fr : 1.15fr).
@@ -159,12 +160,12 @@ struct LayerList<Footer: View>: View {
         if !apps.isEmpty {
             let targets: [(id: String?, name: String)] = [(nil, "All Apps")] + apps.map { ($0.bundleID, $0.name) }
             Menu("Move to") {
-                ForEach(targets.filter { $0.id != row.forApp }, id: \.name) { target in
+                ForEach(targets.filter { $0.id != row.forApp }, id: \.id) { target in
                     Button(target.name) { place(row, target.id, false) }
                 }
             }
             Menu("Copy to") {
-                ForEach(targets.filter { $0.id != row.forApp }, id: \.name) { target in
+                ForEach(targets.filter { $0.id != row.forApp }, id: \.id) { target in
                     Button(target.name) { place(row, target.id, true) }
                 }
             }
@@ -190,7 +191,10 @@ struct LayerList<Footer: View>: View {
     private func drag(_ row: Mapping) -> NSItemProvider {
         dragged = row
         let provider = NSItemProvider()
-        provider.registerObject(row.id.uuidString as NSString, visibility: .ownProcess)
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.mappingRow.identifier, visibility: .ownProcess) { done in
+            done(Data(row.id.uuidString.utf8), nil)
+            return nil
+        }
         return provider
     }
 
