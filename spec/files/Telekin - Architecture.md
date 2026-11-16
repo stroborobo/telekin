@@ -1,0 +1,140 @@
+# Telekin - Architecture
+
+`Telekin - Spec.allium` says what Telekin does; this document says how the code
+is laid out. What a tool can check is data in `Telekin - Architecture.json`,
+which `make check` in the repo reads from the spec snapshot; this document holds
+the terms, the reasons and the rules only a review checks.
+
+The code doesn't have this structure yet. The way there is a refactoring in
+stages; the stage a run works on is in `Telekin - Refactoring.md`. A rule the
+code doesn't keep yet is switched off in the JSON (`active`).
+
+# Terms
+
+- **Core**: the target `TelekinCore`. Pure logic: state, reducer, decoding,
+  device descriptions.
+- **Shell**: the target `Telekin`. Everything that touches macOS.
+- **Edge**: the part of the shell that calls a system framework (IOKit HID,
+  GameController, CoreBluetooth, CGEvent, NSWorkspace, ServiceManagement).
+- **Edge line**: a line of code that calls such a framework, or that sets when
+  and where such a call runs (a callback's registration, its context pointer, a
+  run loop mode, a timer that carries input).
+- **Adapter**: one edge object per framework, e.g. `JoyConHID`, `GamepadInput`,
+  `ActionOutput`.
+- **Composition root**: the one place that creates the adapters and the store
+  and wires them (`AppDelegate`).
+
+The Core follows Model-View-Update: `AppState` is the model, an `Event` the
+message, `reduce` the update, an `Output` the command the shell runs. Something
+that happens later (a timeout) is an `Output` that asks for it and an `Event`
+that reports it, named by what it belongs to; the reducer compares that
+identity, never the time.
+
+# Modules
+
+Paths and allowed imports are in the JSON (`modules`).
+
+| Module | Holds |
+| --- | --- |
+| Core | state, events, outputs, reducer, report decoding, device descriptions, settings file |
+| Edge | adapters |
+| UI | Settings views, overlay view |
+| Shell, the rest | composition root, store, log |
+
+# Rules
+
+| # | Rule | Checked by |
+| --- | --- | --- |
+| R1 | The Core is free of platform frameworks. | JSON: `imports` of `core` |
+| R2 | The Core has no global mutable state. | compiler (Swift 6 mode); JSON: `forbidden` of `core` closes the escape hatches |
+| R3 | Only `reduce` changes `AppState`. | compiler: the setters are internal to the Core |
+| R4 | Whatever the user or a device causes is an `Event`; whatever the shell must do is an `Output`. Decisions are in the Core: the shell reduces, saves, performs and talks to macOS. | a Core test per flow and per decision; review |
+| R5 | Views send events and read state. They call no system API. | JSON: `imports` of `ui` |
+| R6 | An adapter that hands itself to a C callback lives as long as the app; per-device data lives inside it as values. Sources and timers that carry input run in the common run loop modes. | review; the smoke list |
+
+# Checks
+
+`make check` reads `spec/files/Telekin - Architecture.json` and fails with a
+non-zero exit, naming file, line and rule, when a rule is broken.
+
+- Every Swift file under `Sources/` belongs to the module with the longest
+  matching `path`; a file that belongs to none fails the check, and so does a
+  module whose folder is missing.
+- `imports`: every `import` in the module's files must name a module in
+  `allowed`. The module is the first name after `import`: `IOKit.hid` counts
+  as `IOKit`.
+- `forbidden`: the `text` must not occur in the module's files.
+- `active: false`: the rule isn't checked yet; the check prints it as inactive,
+  so it stays visible. `note` says what it waits for.
+- A key the checker doesn't know fails the check: a rule is never skipped
+  silently.
+
+# Decisions
+
+- **AD-1** A refactoring leaves the rules of the Allium spec unchanged; the
+  structure is fixed here and handed over with the snapshot.
+  - Why: the spec is the yardstick that tells a refactoring from a change.
+  - Rejected: structure in Allium (it has no notation for modules); one rough
+    rebuild outside the builder (the shell has no tests); regenerating the app
+    from the spec (bit tables and measured workarounds exist only in the code).
+- **AD-2** Tests come before moves. The pure part of an adapter moves to the
+  Core unchanged and gets tests; only then is it restructured. The tests build
+  their reports by hand, as the decoder's tests do.
+  - Why: the shell has no tests today, and the platform's own behaviour is
+    already proven by daily use.
+  - Rejected: tests from recorded reports (recording needs a person with a
+    controller, and adds nothing for logic that only moves).
+- **AD-3** Folders inside the shell, not more targets.
+  - Why: an import allowlist per folder checks the same rule.
+  - Rejected: a `TelekinUI` target (every view type would turn `public` for one
+    rule a text search checks).
+- **AD-4** Input labels and symbols are state per device type, set by an event
+  when a device connects.
+  - Why: a view can't observe a registry, and the Core stays pure.
+  - Rejected: `DeviceLabels.shared`.
+- **AD-5** `Input` becomes an enum; the settings file keeps its format (`name`,
+  `stick`, `stickID`).
+  - Rejected: a version 3 of the file (a migration without a gain for the user).
+- **AD-6** One adapter per framework, alive as long as the app.
+  - Why: this is what makes the raw context pointer of a C callback safe, and it
+    is how the code works today.
+  - Rejected: an object per device as callback context (it dies on disconnect
+    while a callback may still fire); an `AsyncStream` bridge (press and release
+    would cross an asynchronous hop, for no gain).
+- **AD-7** Measured workarounds stay as they are. The code's comments carry the
+  measurements.
+  - lazy rows and the two-step follow scroll; rows that don't see live input;
+    the device page reused for every controller; no view rebuild on reopening
+    Settings; the slider without `step`; the sidebar lock; the window's style
+    set before its view; the activation order on opening.
+- **AD-8** Checkable rules are data, read by `make check` from the snapshot; a
+  rule's check is switched on (`active`) with the handover that makes the rule
+  true.
+  - Why: a rule written as a sentence and again as a script is one fact in two
+    places.
+  - JSON, because Foundation reads it and the repo's tools are Swift scripts
+    without dependencies; a `note` field stands in for comments.
+  - Rejected: YAML (needs a parser the repo doesn't have).
+- **AD-9** Edge lines are moved, not rewritten. A refactoring's report lists
+  every edge line it changed, with the reason.
+  - Why: unchanged edge lines keep what daily use has proven; the diff shows
+    that they are unchanged, which a test by hand can't.
+
+# Smoke list
+
+By hand with real controllers, only for the points whose edge lines changed;
+edge lines that only moved are checked in the diff instead. It checks the
+wiring, not macOS.
+
+- A button sends its key; the stick moves the pointer.
+- With Telekin's menu bar menu open, the stick still moves the pointer.
+- Disconnect and reconnect: no crash, Home LED off, battery overlay.
+- A gamepad button fires with a game in front.
+- Quit while a mapped key is held: the key is released.
+
+# Open
+
+- Follow (the row Settings scrolls to): state or an `Output`.
+- `KeyRecorderField` starts an event tap from inside a view: edge code in the UI
+  folder.
+- Previews may build states that internal setters no longer allow (not read).

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "id": "core",
+      "path": "Sources/TelekinCore",
+      "imports": {
+        "rule": "R1",
+        "active": true,
+        "allowed": ["Foundation"]
+      },
+      "forbidden": [
+        {
+          "rule": "R2",
+          "text": "@unchecked Sendable",
+          "active": false,
+          "note": "DeviceLabels.shared still needs it; on when input labels are state (AD-4)."
+        },
+        {
+          "rule": "R2",
+          "text": "nonisolated(unsafe)",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "ui",
+      "path": "Sources/Telekin/UI",
+      "imports": {
+        "rule": "R5",
+        "active": false,
+        "allowed": ["SwiftUI", "AppKit", "Foundation", "TelekinCore"],
+        "note": "Views still call ServiceManagement and start an event tap; on when those are Outputs."
+      }
+    },
+    {
+      "id": "edge",
+      "path": "Sources/Telekin/Edge"
+    },
+    {
+      "id": "shell",
+      "path": "Sources/Telekin"
+    }
+  ]
+}

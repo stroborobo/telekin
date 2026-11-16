@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.2.2
+-- version: 1.2.3
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -363,12 +363,15 @@ rule DeviceDisconnects {
             if not known.configured:
                 not exists known
 
-    -- A disconnect drops what is held, it doesn't release it: there is no
-    -- InputReleased, so no ActionTapped. A modifier pressed less than
-    -- config.tap_duration before the disconnect fires nothing, on a
-    -- Joy-Con and on a gamepad alike. Translation: where the system
-    -- reports a disconnect with inputs still pressed (GameController),
-    -- they are not turned into releases first.
+    -- A disconnect never releases an input: there is no InputReleased, so
+    -- no ActionTapped. When the last device of a type disconnects, what is
+    -- held is dropped; a modifier pressed less than config.tap_duration
+    -- before fires nothing, on a Joy-Con and on a gamepad alike. While
+    -- another device of the type stays connected, held inputs stay as they
+    -- are, also those of the device that left: individual devices are
+    -- excluded (Scope), and two of one type are no use case for now.
+    -- Translation: where the system reports a disconnect with inputs still
+    -- pressed (GameController), they are not turned into releases first.
     -- Report modes, the linger and the game hold below are about Joy-Cons
     -- only. A gamepad is read through GameController, which has no such
     -- modes; idle and sleep stay with macOS and the controller.
