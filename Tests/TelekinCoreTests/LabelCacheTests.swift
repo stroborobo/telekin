@@ -164,3 +164,19 @@ private func symbol(_ state: AppState, _ type: DeviceType, _ key: String) -> Inp
     let text = try String(contentsOf: url, encoding: .utf8)
     #expect(!text.contains("LB") && !text.contains("L1") && !text.contains("roundedbottom"))
 }
+
+// MARK: a remembered description is shown whole
+
+@Test func aRememberedDescriptionShowsExactlyWhatItsDeviceShowsAndTheGenericOneIsNotMixedInKeyByKey() {
+    // The device gave "Right Trigger" no symbol and said nothing about "Left Trigger".
+    let remembered = InputLabels([
+        "Left Shoulder": InputLabel(name: "LB", symbol: "lb.rectangle.roundedbottom"),
+        "Right Trigger": InputLabel(name: "Right Trigger Button", symbol: nil),
+    ])
+    var state = AppState(settings: [settings(xbox)], rememberedLabels: [xbox: remembered])
+    state = reduce(state, .genericLabelsDescribed(genericLabels), now: t0).0
+    #expect(symbol(state, xbox, "Left Shoulder") == InputLabel(name: "LB", symbol: "lb.rectangle.roundedbottom"))
+    #expect(symbol(state, xbox, "Right Trigger") == InputLabel(name: "Right Trigger Button", symbol: nil), "its name as text")
+    #expect(symbol(state, xbox, "Left Trigger") == InputLabel(name: "Left Trigger", symbol: nil), "the key, not the generic L2")
+    #expect(symbol(state, xbox, "Right Shoulder")?.symbol == nil, "not the generic R1")
+}

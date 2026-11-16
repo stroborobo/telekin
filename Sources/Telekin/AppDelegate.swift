@@ -11,7 +11,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Latest stick positions, for continuous actions. Not in the store: they change with every report.
     private var sticks = StickPositions()
     private var gamepads: GamepadInput?
-    // Lazy so the debug probe modes (snapshots, overlay probes) never open Bo's real settings file.
+    /// Set when the normal start runs. A debug probe run returns before it, and its quit must not create the store.
+    private var started = false
+    // Lazy so the debug probe modes (snapshots, overlay probes) never open Bo's real files (the settings file and the
+    // label cache): nothing but the normal start and its quit touches the store.
     private lazy var store = Store(file: SettingsFile(url: FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Telekin/settings.json")),
@@ -22,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         if DebugProbes.start(CommandLine.arguments) { return }
         #endif
+        started = true
         menu = StatusMenu(onSettings: { [weak self] in self?.showSettings() },
                           onGrant: { [weak self] in self?.store.send(.grantAccessRequested) },
                           onQuit: { NSApp.terminate(nil) })
@@ -78,6 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Releases every held key and mouse button before the app exits, so
     /// nothing stays pressed in macOS.
     func applicationWillTerminate(_ notification: Notification) {
+        // A debug probe run never started: creating the store here would load the real settings file and cache.
+        guard started else { return }
         store.send(.quit)
     }
 
