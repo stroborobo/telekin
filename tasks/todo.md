@@ -642,19 +642,17 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 
 ## Round: mappings per app (snapshot 1.3.0, source `32bc95c`)
 
-### Task 56: Apps and mappings per app in the core
+### Task 56: Apps and mappings per app in the core ✅
 **Acceptance:** applies/replaced/same place/duplicates/tap_only as Spec.allium (both examples of `replaced` as tests); front app change ends what stops applying and interrupts taps; move/copy with and without replace, refused while recording or to the same scope; add/remove known app. **Verification:** `make test`. **Scope:** L
 
-### Task 57: Settings file version 3
+### Task 57: Settings file version 3 ✅
 **Acceptance:** apps and forApp round-trip; v2 loads as all general and is kept as settings.v2.json; v1 still migrates; a mapping for an unknown app or a twice listed app is unreadable. **Verification:** `make test`. **Scope:** M
 
-### Task 58: Edge and wiring
+### Task 58: Edge and wiring ✅
 **Acceptance:** front app at start and on activation; running Dock apps with icons; AppDelegate wires them. **Verification:** `make app`; probe for the activation notification. **Scope:** S
 
-### Task 59: Device page per app
+### Task 59: Device page per app ✅
 **Acceptance:** scope bar, app view, Override, Replaced, hint, Move to/Copy to, drag, conflict alert, Remove app, stick block only under All Apps, four previews in the snapshots. **Verification:** `make app`, snapshots against the 1.2.10 run. **Scope:** L
-
-### Task 60: README, version 1.3.0, report
 
 ### Task 60: README, version 1.3.0, report ✅
 
