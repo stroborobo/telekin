@@ -23,4 +23,10 @@ enum Permission {
         _ = CGRequestPostEventAccess()
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
+
+    /// Checks the grant at short intervals: it can change any time in System Settings.
+    static func watch(onCheck: @escaping (Bool) -> Void) {
+        let permissionTimer = Timer(timeInterval: 2, repeats: true) { _ in onCheck(granted()) }
+        RunLoop.main.add(permissionTimer, forMode: .common)
+    }
 }

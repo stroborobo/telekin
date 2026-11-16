@@ -160,4 +160,16 @@ enum OverlayProbe {
         return true
     }
 }
+
+/// The one entry of the debug probes, asked once at start: `--snapshot` or an overlay probe on the command line
+/// starts it and the app then does nothing else. Neither opens Bo's real settings file.
+enum DebugProbes {
+    @MainActor static func start(_ arguments: [String]) -> Bool {
+        if let directory = Snapshots.directory(in: arguments) {
+            Task { @MainActor in await Snapshots.run(into: directory) }
+            return true
+        }
+        return OverlayProbe.demo(arguments)
+    }
+}
 #endif

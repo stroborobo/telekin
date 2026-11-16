@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 import SwiftUI
 import TelekinCore
 
@@ -9,9 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hid: JoyConHID?
     private lazy var overlay = ConnectionOverlay(anchor: { [weak self] in self?.menu?.itemFrame })
     private var gameWatcher: GameWatcher?
-    /// Latest stick position per device type, for continuous actions.
-    /// By device type and stick key; a Joy-Con's one stick has the key "".
-    private var sticks: [DeviceType: [String: StickVector]] = [:]
+    /// Latest stick positions, for continuous actions. Not in the store: they change with every report.
+    private var sticks = StickPositions()
     private var gamepads: GamepadInput?
     // Lazy so the debug probe modes (snapshots, overlay probes) never open Bo's real settings file.
     private lazy var store = Store(file: SettingsFile(url: FileManager.default
@@ -20,20 +18,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
-        if let directory = Snapshots.directory(in: CommandLine.arguments) {
-            Task { @MainActor in await Snapshots.run(into: directory) }
-            return
-        }
-        if OverlayProbe.demo(CommandLine.arguments) { return }
+        if DebugProbes.start(CommandLine.arguments) { return }
         #endif
         menu = StatusMenu(onSettings: { [weak self] in self?.showSettings() },
                           onGrant: { [weak self] in self?.store.send(.grantAccessRequested) },
                           onQuit: { NSApp.terminate(nil) })
         let output = ActionOutput(stick: { [weak self] id in
-            guard let self, let owner = store.state.devices.first(where: { $0.mappings.contains { $0.id == id } })
-            else { return .zero }
-            let key = owner.mappings.first { $0.id == id }?.input?.movedStick?.id ?? DeviceEvent.joyConStickID
-            return sticks[owner.deviceType]?[key] ?? .zero
+            guard let self else { return .zero }
+            return sticks.read(by: id, in: store.state)
         })
         store.perform = { [weak self] action in
             log("output: \(action)")
@@ -50,22 +42,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // The state already holds the new mode: switch the connected Joy-Con's report mode at once.
             case let .stickModeChanged(type): self?.hid?.stickModeChanged(for: type)
             case let .setLoginItem(enabled):
-                do {
-                    if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-                } catch {
-                    log("open at login: \(error.localizedDescription)")
-                }
-                self?.store.send(.openAtLoginReported(SMAppService.mainApp.status == .enabled))
+                LoginItem.set(enabled: enabled)
+                self?.store.send(.openAtLoginReported(LoginItem.isEnabled))
             case .openAccessibilitySettings: Permission.openSystemSettings()
             default: break
             }
             output.perform(action)
         }
-        let deadZone: (DeviceType) -> Int = { [store] type in
-            let deadZone = store.known(type)?.settings?.deadZonePercent ?? Config.standard.defaultDeadZonePercent
-            return store.state.recording?.deviceType == type ? Config.standard.recordingDeadZone(deadZone) : deadZone
-        }
-        hid = JoyConHID(deadZone: deadZone, stickMode: { [store] type in store.known(type)?.settings?.stickMode ?? .precise }) { [weak self] event in
+        let deadZone: (DeviceType) -> Int = { [store] type in store.state.deadZonePercent(for: type) }
+        let batteryLog = BatteryLogFile()
+        hid = JoyConHID(deadZone: deadZone, stickMode: { [store] type in store.state.stickMode(for: type) },
+                        onBattery: { entry, type in batteryLog.record(entry, of: type) }) { [weak self] event in
             self?.handle(event)
         }
         hid?.start()
@@ -74,21 +61,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         gameWatcher = GameWatcher { [weak self] running in self?.hid?.gameChanged(running) }
         gameWatcher?.start()
 
-        store.send(.openAtLoginReported(SMAppService.mainApp.status == .enabled))
-        let firstStart = !UserDefaults.standard.bool(forKey: "launchedBefore")
-        UserDefaults.standard.set(true, forKey: "launchedBefore")
-        store.send(.appStarted(firstStart: firstStart, granted: Permission.granted()))
+        store.send(.openAtLoginReported(LoginItem.isEnabled))
+        store.send(.appStarted(firstStart: FirstStart.consume(), granted: Permission.granted()))
         menu?.show(permissionGranted: store.state.permissionGranted)
-        // Checked at short intervals: the grant can change any time in System Settings.
-        let permissionTimer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            let granted = Permission.granted()
-            guard granted != store.state.permissionGranted else { return }
+        Permission.watch { [weak self] granted in
+            guard let self, granted != store.state.permissionGranted else { return }
             log("permission \(granted ? "granted" : "missing")")
             store.send(.permissionChecked(granted: granted))
             menu?.show(permissionGranted: granted)
         }
-        RunLoop.main.add(permissionTimer, forMode: .common)
     }
 
     /// Releases every held key and mouse button before the app exits, so
@@ -98,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handle(_ event: DeviceEvent) {
-        if case let .stick(type, id, vector) = event { sticks[type, default: [:]][id] = vector }
+        sticks.record(event)
         if let reducerEvent = event.reducerEvent { store.send(reducerEvent) }
     }
 

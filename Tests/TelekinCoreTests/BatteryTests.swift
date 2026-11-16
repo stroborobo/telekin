@@ -77,3 +77,35 @@ private func reading(_ level: Int, charging: Bool = false) -> BatteryEntry {
     try appendLine("second", to: url)
     #expect(try String(contentsOf: url, encoding: .utf8) == "first\nsecond\n")
 }
+
+/// What the battery log gets from the reports of a session, the way the adapter feeds it: every full report's
+/// battery state, then the disconnect. The lines are what `JoyConHID` wrote before the shell's one writer did.
+@Test func theReportsOfASessionGiveTheLinesTheAdapterWroteBefore() {
+    func lines(for layout: JoyConLayout, _ bytes: [UInt8]) -> [String] {
+        var log = BatteryLog()
+        var state = JoyConDeviceState(stickMode: .precise, now: t0)
+        var lines: [String] = []
+        for (index, byte) in bytes.enumerated() {
+            let (next, result) = layout.handle(report: batteryReport(byte), state: state, deadZonePercent: 15,
+                                               now: t0.addingTimeInterval(Double(index)))
+            state = next
+            if let battery = result.battery, let line = log.record(.reading(battery), for: layout.deviceType, at: "T") {
+                lines.append(line)
+            }
+        }
+        if let line = log.record(.disconnected, for: layout.deviceType, at: "T") { lines.append(line) }
+        return lines
+    }
+    #expect(lines(for: .right, [0x6e, 0x6e, 0x6e, 0x4e, 0x4e, 0x2e, 0x2e]) == [
+        "T  Joy-Con (R)  level 6, charging no",
+        "T  Joy-Con (R)  level 4, charging no",
+        "T  Joy-Con (R)  level 2, charging no",
+        "T  Joy-Con (R)  disconnected",
+    ])
+    #expect(lines(for: .left, [0x1e, 0x9e, 0x9e]) == [
+        "T  Joy-Con (L)  level 0, charging yes",
+        "T  Joy-Con (L)  level 8, charging yes",
+        "T  Joy-Con (L)  disconnected",
+    ])
+    #expect(lines(for: .left, []) == ["T  Joy-Con (L)  disconnected"])
+}
