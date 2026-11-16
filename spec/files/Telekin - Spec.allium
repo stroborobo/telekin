@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.2.1
+-- version: 1.2.2
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -266,6 +266,13 @@ config {
     default_dead_zone_percent: Integer = 15
     max_dead_zone_percent: Integer = 90
     dead_zone_step_percent: Integer = 5
+    -- A stick resting at a boundary must not flicker (rule
+    -- InputPressedAsTrigger).
+    stick_release_band_percent: Integer = 5
+    stick_switch_percent: Integer = 25
+    -- A wobbling stick must not end up in a recorded chain (rule
+    -- InputRecordingCompletes).
+    recording_stick_percent: Integer = 50
     tap_duration: Duration = 0.3.seconds
     recording_timeout: Duration = 10.seconds
     full_mode_linger: Duration = 2.minutes
@@ -303,10 +310,14 @@ rule DeviceConnects {
     -- triggers, it switches the right Joy-Con's Home LED off (macOS and
     -- other apps switch it on; the left Joy-Con has none).
     -- Battery diagnostics for Joy-Cons, next to the battery overlay: Telekin
-    -- appends one line to ~/Library/Logs/Telekin/battery.log for the first
-    -- full report after each connect, whenever a full report's battery
-    -- level or charging flag differs from the last line for that device
-    -- type, and for each disconnect, so the log shows when a Joy-Con died.
+    -- appends one line to ~/Library/Logs/Telekin/battery.log whenever a
+    -- full report's battery level or charging flag differs from the last
+    -- line for that device type, and for each disconnect, so the log shows
+    -- when a Joy-Con died. A disconnect is the last line before a
+    -- reconnect, so the first full report after a connect is logged too;
+    -- a second Joy-Con of the same type adds a line on connect only if its
+    -- reading differs. The last line is remembered, not read from the
+    -- file: the first full report after an app start is logged.
     -- A line holds local time with seconds, device type, and either level
     -- (0, 2, 4, 6 or 8) and charging (yes or no), or "disconnected":
     -- "2026-11-04 12:00:00  Joy-Con (R)  level 6, charging no". The last
@@ -352,6 +363,12 @@ rule DeviceDisconnects {
             if not known.configured:
                 not exists known
 
+    -- A disconnect drops what is held, it doesn't release it: there is no
+    -- InputReleased, so no ActionTapped. A modifier pressed less than
+    -- config.tap_duration before the disconnect fires nothing, on a
+    -- Joy-Con and on a gamepad alike. Translation: where the system
+    -- reports a disconnect with inputs still pressed (GameController),
+    -- they are not turned into releases first.
     -- Report modes, the linger and the game hold below are about Joy-Cons
     -- only. A gamepad is read through GameController, which has no such
     -- modes; idle and sleep stay with macOS and the controller.
@@ -596,6 +613,11 @@ rule InputRecordingCompletes {
     -- moved in several, the free stick. A free stick before the last input
     -- is left out of the chain, the rest is kept, and a warning says that
     -- the free stick can't be a modifier.
+    -- While input recording runs, a stick that reports its deflection
+    -- (stick_mode precise, gamepads) counts only beyond
+    -- config.recording_stick_percent, or beyond the dead zone if that is
+    -- higher: clicking the stick wobbles it past a normal dead zone, and
+    -- the wobble would put a direction into the chain.
 
     @guidance
         -- Translation: reads the device directly while input recording runs.
@@ -679,6 +701,12 @@ rule InputPressedAsTrigger {
     -- free stick counts as pressed outside the dead zone in any direction.
     -- Continuous actions then stream the stick position, faster the
     -- further it is pushed.
+    -- A stick resting at a boundary must not flicker between pressed and
+    -- released or between two directions (it did with every report, about
+    -- 11 ms apart): once pressed, it counts as released only
+    -- config.stick_release_band_percent points of deflection inside the
+    -- dead zone, and a pressed direction stays until the other axis is
+    -- config.stick_switch_percent stronger.
     -- In stick_mode simple, the stick reports 8 directions and no
     -- deflection: up, down, left and right count as those directions; the
     -- free stick counts as pressed in any of the 8. Continuous actions move
