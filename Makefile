@@ -6,10 +6,14 @@ SOURCES := Package.swift $(shell find Sources -name '*.swift')
 LOG := $(CURDIR)/build/app.log
 LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
-.PHONY: test app run install stop clean probe battery-probe
+.PHONY: test check app run install stop clean probe battery-probe
 
 test:
 	swift test
+
+# The architecture rules from the spec snapshot (spec/files/Telekin - Architecture.json).
+check:
+	swift tools/check.swift
 
 $(BIN): $(SOURCES)
 	swift build -c release --product Telekin
