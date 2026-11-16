@@ -18,14 +18,14 @@ final class GamepadInput {
 
     private var pads: [ObjectIdentifier: Pad] = [:]
     private let deadZone: (DeviceType) -> Int
-    private let onEvent: (JoyConHID.Event) -> Void
+    private let onEvent: (DeviceEvent) -> Void
     private var observers: [NSObjectProtocol] = []
     private var timer: Timer?
     /// Created when a gamepad without a GameController battery first connects, not before: the prompt for the
     /// Bluetooth permission then never shows to a setup with Joy-Cons only.
     private var bluetooth: BluetoothBattery?
 
-    init(deadZone: @escaping (DeviceType) -> Int, onEvent: @escaping (JoyConHID.Event) -> Void) {
+    init(deadZone: @escaping (DeviceType) -> Int, onEvent: @escaping (DeviceEvent) -> Void) {
         self.deadZone = deadZone
         self.onEvent = onEvent
     }
@@ -78,7 +78,7 @@ final class GamepadInput {
         guard let pad = pads.removeValue(forKey: ObjectIdentifier(controller)) else { return }
         // A disconnect drops what is held and releases nothing: turning held inputs into releases would let a
         // modifier pressed shortly before it fire its tap (spec DeviceDisconnects).
-        for id in pad.state.vectors.keys { onEvent(.stickOf(pad.type, id, .zero)) }
+        for id in pad.state.vectors.keys { onEvent(.stick(pad.type, id: id, .zero)) }
         if let name = controller.vendorName { bluetooth?.forget(name: name) }
         log("gamepad disconnected: \(pad.type.name)")
         onEvent(.disconnected(pad.type))
@@ -108,15 +108,9 @@ final class GamepadInput {
         snapshot.leftStick = StickVector(x: Double(gamepad.leftThumbstick.xAxis.value), y: Double(gamepad.leftThumbstick.yAxis.value))
         snapshot.rightStick = StickVector(x: Double(gamepad.rightThumbstick.xAxis.value), y: Double(gamepad.rightThumbstick.yAxis.value))
 
-        let (state, events) = readGamepad(snapshot, state: pad.state, deadZonePercent: deadZone(pad.type))
+        let (state, events) = readGamepad(snapshot, type: pad.type, state: pad.state, deadZonePercent: deadZone(pad.type))
         pad.state = state
-        for event in events {
-            switch event {
-            case let .pressed(input): onEvent(.pressed(pad.type, input))
-            case let .released(input): onEvent(.released(pad.type, input))
-            case let .stickOf(id, vector): onEvent(.stickOf(pad.type, id, vector))
-            }
-        }
+        events.forEach(onEvent)
     }
 
     /// What the device calls its inputs: GameController's names and SF Symbols, by element key.

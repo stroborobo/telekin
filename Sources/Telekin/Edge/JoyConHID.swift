@@ -13,17 +13,6 @@ private let batteryTime: DateFormatter = {
 /// ModeMachine) and turns its reports, full (0x30) or simple (0x3F), into
 /// pressed/released inputs and stick positions.
 final class JoyConHID {
-    enum Event {
-        case connected(DeviceType)
-        case disconnected(DeviceType)
-        case pressed(DeviceType, Input)
-        case released(DeviceType, Input)
-        case stick(DeviceType, StickVector)
-        /// A gamepad stick, by its key ("Left Thumbstick").
-        case stickOf(DeviceType, String, StickVector)
-        case batteryRead(DeviceType, level: Int)
-    }
-
     private final class Device {
         let handle: IOHIDDevice
         let layout: JoyConLayout
@@ -50,10 +39,10 @@ final class JoyConHID {
     private var devices: [IOHIDDevice: Device] = [:]
     private let deadZone: (DeviceType) -> Int
     private let stickMode: (DeviceType) -> StickMode
-    private let onEvent: (Event) -> Void
+    private let onEvent: (DeviceEvent) -> Void
 
     init(deadZone: @escaping (DeviceType) -> Int, stickMode: @escaping (DeviceType) -> StickMode,
-         onEvent: @escaping (Event) -> Void) {
+         onEvent: @escaping (DeviceEvent) -> Void) {
         self.deadZone = deadZone
         self.stickMode = stickMode
         self.onEvent = onEvent
@@ -178,14 +167,7 @@ final class JoyConHID {
         if let battery = result.battery { logBattery(.reading(battery), of: type) }
         apply(result.modeCommands, to: device)
         if result.requestCalibration { requestCalibration(device) }
-        for event in result.events {
-            switch event {
-            case let .pressed(input): onEvent(.pressed(type, input))
-            case let .released(input): onEvent(.released(type, input))
-            case let .stick(vector): onEvent(.stick(type, vector))
-            case let .batteryRead(level): onEvent(.batteryRead(type, level: level))
-            }
-        }
+        result.events.forEach(onEvent)
     }
 
     /// Diagnostics only: a failed write is logged and never stops input handling.

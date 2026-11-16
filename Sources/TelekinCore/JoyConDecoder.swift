@@ -76,9 +76,8 @@ public struct JoyConLayout: Equatable, Sendable {
     }
 
     /// Decodes a full input report; nil for any other report. `previous` is what
-    /// the last report pressed: a pressed stick is released only a bit inside
-    /// the dead zone, and keeps its direction near the diagonal, so it doesn't
-    /// flicker at either boundary.
+    /// the last report pressed: the stick is read through `StickReading`, which
+    /// needs the direction it pressed before.
     public func decode(_ report: [UInt8], deadZonePercent: Int, previous: Set<Input> = [],
                        calibration: StickCalibration = .nominal) -> JoyConSample? {
         guard report.count > stickOffset + 2, report[0] == 0x30 else { return nil }
@@ -86,19 +85,13 @@ public struct JoyConLayout: Equatable, Sendable {
 
         let b = report[stickOffset...].prefix(3).map(Int.init)
         let (x, y) = calibration.normalise(rawX: b[0] | ((b[1] & 0x0F) << 8), rawY: (b[1] >> 4) | (b[2] << 4))
-        let magnitude = min(1, (x * x + y * y).squareRoot())
-        let deadZone = Double(deadZonePercent) / 100
-        let wasPressed = previous.contains(.freeStick)
-        let threshold = wasPressed ? max(0, deadZone - Self.releaseBand) : deadZone
-
-        guard magnitude > threshold, magnitude > 0 else {
-            return JoyConSample(pressed: pressed, stick: .zero)
+        let held = StickDirection.allCases.first { previous.contains(.stick($0)) }
+        let reading = StickReading.read(x: x, y: y, deadZonePercent: deadZonePercent, held: held)
+        if let direction = reading.direction {
+            pressed.insert(.stick(direction))
+            pressed.insert(.freeStick)
         }
-        pressed.insert(.stick(direction(x: x, y: y, previous: previous)))
-        pressed.insert(.freeStick)
-        guard magnitude > deadZone, deadZone < 1 else { return JoyConSample(pressed: pressed, stick: .zero) }
-        let scale = (magnitude - deadZone) / (1 - deadZone) / magnitude
-        return JoyConSample(pressed: pressed, stick: StickVector(x: x * scale, y: y * scale))
+        return JoyConSample(pressed: pressed, stick: reading.vector)
     }
 
     /// The battery byte (byte 2: level in the high nibble, bit 0x10 charging, per
@@ -107,26 +100,6 @@ public struct JoyConLayout: Equatable, Sendable {
     public func decodeBattery(_ report: [UInt8]) -> BatteryReading? {
         guard report.count > 2, report[0] == 0x30 else { return nil }
         return BatteryReading(level: Int(report[2] >> 5) * 2, charging: report[2] & 0x10 != 0)
-    }
-
-    /// How far inside the dead zone a pressed stick still counts as pressed.
-    static let releaseBand = Double(Config.standard.stickReleaseBandPercent) / 100
-    /// How much stronger the other axis must be before the direction switches.
-    static let switchRatio = 1 + Double(Config.standard.stickSwitchPercent) / 100
-
-    private func direction(x: Double, y: Double, previous: Set<Input>) -> StickDirection {
-        func along(_ direction: StickDirection) -> Double {
-            switch direction {
-            case .up: y
-            case .down: -y
-            case .right: x
-            case .left: -x
-            }
-        }
-        let stronger: StickDirection = abs(y) >= abs(x) ? (y > 0 ? .up : .down) : (x > 0 ? .right : .left)
-        guard let held = StickDirection.allCases.first(where: { previous.contains(.stick($0)) }),
-              held != stronger, along(held) > 0 else { return stronger }
-        return along(stronger) > along(held) * Self.switchRatio ? stronger : held
     }
 }
 

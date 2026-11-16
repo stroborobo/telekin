@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let output = ActionOutput(stick: { [weak self] id in
             guard let self, let owner = store.state.devices.first(where: { $0.mappings.contains { $0.id == id } })
             else { return .zero }
-            let key = owner.mappings.first { $0.id == id }?.input?.stickID ?? ""
+            let key = owner.mappings.first { $0.id == id }?.input?.stickID ?? DeviceEvent.joyConStickID
             return sticks[owner.deviceType]?[key] ?? .zero
         })
         store.perform = { [weak self] action in
@@ -45,17 +45,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             output.perform(action)
         }
-        hid = JoyConHID(deadZone: { [store] type in
+        let deadZone: (DeviceType) -> Int = { [store] type in
             let deadZone = store.known(type)?.deadZonePercent ?? Config.standard.defaultDeadZonePercent
             return store.state.recording?.deviceType == type ? Config.standard.recordingDeadZone(deadZone) : deadZone
-        }, stickMode: { [store] type in store.known(type)?.stickMode ?? .precise }) { [weak self] event in
+        }
+        hid = JoyConHID(deadZone: deadZone, stickMode: { [store] type in store.known(type)?.stickMode ?? .precise }) { [weak self] event in
             self?.handle(event)
         }
         hid?.start()
-        gamepads = GamepadInput(deadZone: { [store] type in
-            let deadZone = store.known(type)?.deadZonePercent ?? Config.standard.defaultDeadZonePercent
-            return store.state.recording?.deviceType == type ? Config.standard.recordingDeadZone(deadZone) : deadZone
-        }) { [weak self] event in self?.handle(event) }
+        gamepads = GamepadInput(deadZone: deadZone) { [weak self] event in self?.handle(event) }
         gamepads?.start()
         gameWatcher = GameWatcher { [weak self] running in self?.hid?.gameChanged(running) }
         gameWatcher?.start()
@@ -91,16 +89,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.send(.quit)
     }
 
-    private func handle(_ event: JoyConHID.Event) {
-        switch event {
-        case let .connected(type): store.send(.deviceConnected(type))
-        case let .disconnected(type): store.send(.deviceDisconnected(type))
-        case let .pressed(type, input): store.send(.inputPressed(type, input))
-        case let .released(type, input): store.send(.inputReleased(type, input))
-        case let .stick(type, vector): sticks[type, default: [:]][""] = vector
-        case let .stickOf(type, id, vector): sticks[type, default: [:]][id] = vector
-        case let .batteryRead(type, level): store.send(.batteryRead(type, level: level))
-        }
+    private func handle(_ event: DeviceEvent) {
+        if case let .stick(type, id, vector) = event { sticks[type, default: [:]][id] = vector }
+        if let reducerEvent = event.reducerEvent { store.send(reducerEvent) }
     }
 
     private func showSettings() {

@@ -21,20 +21,12 @@ public struct GamepadState: Equatable, Sendable {
     public init() {}
 }
 
-/// What a gamepad sample means for the rest of the app.
-public enum GamepadReportEvent: Equatable, Sendable {
-    case pressed(Input)
-    case released(Input)
-    /// One stick's position, by its key ("Left Thumbstick").
-    case stickOf(String, StickVector)
-}
-
 /// Turns the gamepad's current inputs and its last state into the next state
 /// and the events: the stick events first, then releases, then presses.
-public func readGamepad(_ gamepad: GamepadSnapshot, state: GamepadState,
-                        deadZonePercent: Int) -> (GamepadState, [GamepadReportEvent]) {
+public func readGamepad(_ gamepad: GamepadSnapshot, type: DeviceType, state: GamepadState,
+                        deadZonePercent: Int) -> (GamepadState, [DeviceEvent]) {
     var next = state
-    var events: [GamepadReportEvent] = []
+    var events: [DeviceEvent] = []
     var pressed = Set<Input>()
     func add(_ input: Input, _ down: Bool) { if down { pressed.insert(input) } }
     add(.button("Left Shoulder"), gamepad.leftShoulder)
@@ -56,7 +48,7 @@ public func readGamepad(_ gamepad: GamepadSnapshot, state: GamepadState,
     add(GamepadLayout.stickButton(GamepadLayout.rightStick), gamepad.rightThumbstickButton)
 
     for (id, stick) in [(GamepadLayout.leftStick, gamepad.leftStick), (GamepadLayout.rightStick, gamepad.rightStick)] {
-        let read = GamepadStick.read(x: stick.x, y: stick.y, deadZonePercent: deadZonePercent, held: next.heldDirection[id])
+        let read = StickReading.read(x: stick.x, y: stick.y, deadZonePercent: deadZonePercent, held: next.heldDirection[id])
         next.heldDirection[id] = read.direction
         if let direction = read.direction {
             pressed.insert(GamepadLayout.stickInput(id, direction))
@@ -64,13 +56,13 @@ public func readGamepad(_ gamepad: GamepadSnapshot, state: GamepadState,
         }
         if read.vector != (next.vectors[id] ?? .zero) {
             next.vectors[id] = read.vector
-            events.append(.stickOf(id, read.vector))
+            events.append(.stick(type, id: id, read.vector))
         }
     }
 
     // Release before press, so a stick moving from up to left never holds both.
-    for input in next.pressed.subtracting(pressed) { events.append(.released(input)) }
-    for input in pressed.subtracting(next.pressed) { events.append(.pressed(input)) }
+    for input in next.pressed.subtracting(pressed) { events.append(.released(type, input)) }
+    for input in pressed.subtracting(next.pressed) { events.append(.pressed(type, input)) }
     next.pressed = pressed
     return (next, events)
 }

@@ -1,14 +1,5 @@
 import Foundation
 
-/// What a Joy-Con report means for the rest of the app, in the order the
-/// shell sends it on.
-public enum JoyConReportEvent: Equatable, Sendable {
-    case pressed(Input)
-    case released(Input)
-    case stick(StickVector)
-    case batteryRead(level: Int)
-}
-
 /// What the shell remembers of one connected Joy-Con between reports.
 public struct JoyConDeviceState: Sendable {
     public var pressed: Set<Input> = []
@@ -28,7 +19,7 @@ public struct JoyConDeviceState: Sendable {
 /// What the shell has to do after one report. `events` and `modeCommands` go
 /// out in order; `battery` is the full report's battery state for the log.
 public struct JoyConReportResult: Equatable, Sendable {
-    public var events: [JoyConReportEvent] = []
+    public var events: [DeviceEvent] = []
     public var modeCommands: [ModeCommand] = []
     public var battery: BatteryReading?
     /// Send the SPI read of the stick calibration (the counter and time are already in the state).
@@ -62,7 +53,7 @@ extension JoyConLayout {
                 result.battery = battery
                 // Not the first full report after a connect: it still carries the old level.
                 if device.machine.readsBattery() {
-                    result.events.append(.batteryRead(level: battery.percent))
+                    result.events.append(.batteryRead(type, level: battery.percent))
                     // Simple stick mode held the full mode just for this read.
                     result.modeCommands += device.machine.batteryRead(now: now)
                 }
@@ -109,15 +100,15 @@ extension JoyConLayout {
         if pressed != device.pressed || stick != .zero { device.machine.activity(now: now) }
         // Release before press, so a stick moving from up to left never holds both.
         for input in inputs where device.pressed.contains(input) && !pressed.contains(input) {
-            result.events.append(.released(input))
+            result.events.append(.released(deviceType, input))
         }
         for input in inputs where pressed.contains(input) && !device.pressed.contains(input) {
-            result.events.append(.pressed(input))
+            result.events.append(.pressed(deviceType, input))
         }
         device.pressed = pressed
         if stick != device.stick {
             device.stick = stick
-            result.events.append(.stick(stick))
+            result.events.append(.stick(deviceType, id: DeviceEvent.joyConStickID, stick))
         }
     }
 }

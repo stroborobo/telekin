@@ -84,26 +84,26 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
 // MARK: stick
 
 @Test func aGamepadStickInsideTheDeadZoneIsNeutral() {
-    #expect(GamepadStick.read(x: 0.1, y: 0.1, deadZonePercent: 15, held: nil) == .neutral)
+    #expect(StickReading.read(x: 0.1, y: 0.1, deadZonePercent: 15, held: nil) == .neutral)
 }
 
 @Test func aGamepadStickOutsideTheDeadZoneGivesTheStrongerAxisAndAScaledVector() {
-    let up = GamepadStick.read(x: 0.1, y: 0.9, deadZonePercent: 10, held: nil)
+    let up = StickReading.read(x: 0.1, y: 0.9, deadZonePercent: 10, held: nil)
     #expect(up.direction == .up)
     #expect(up.free)
     #expect(up.vector.y > 0.8 && up.vector.x > 0)
-    #expect(GamepadStick.read(x: -0.9, y: 0.1, deadZonePercent: 10, held: nil).direction == .left)
+    #expect(StickReading.read(x: -0.9, y: 0.1, deadZonePercent: 10, held: nil).direction == .left)
 }
 
 @Test func aHeldGamepadStickReleasesOnlyAbitInsideTheDeadZone() {
-    #expect(GamepadStick.read(x: 0, y: 0.13, deadZonePercent: 15, held: nil) == .neutral)
-    #expect(GamepadStick.read(x: 0, y: 0.13, deadZonePercent: 15, held: .up).direction == .up)
-    #expect(GamepadStick.read(x: 0, y: 0.09, deadZonePercent: 15, held: .up) == .neutral)
+    #expect(StickReading.read(x: 0, y: 0.13, deadZonePercent: 15, held: nil) == .neutral)
+    #expect(StickReading.read(x: 0, y: 0.13, deadZonePercent: 15, held: .up).direction == .up)
+    #expect(StickReading.read(x: 0, y: 0.09, deadZonePercent: 15, held: .up) == .neutral)
 }
 
 @Test func aHeldDirectionIsKeptNearTheDiagonal() {
-    #expect(GamepadStick.read(x: 0.7, y: 0.8, deadZonePercent: 15, held: .right).direction == .right)
-    #expect(GamepadStick.read(x: 0.3, y: 0.9, deadZonePercent: 15, held: .right).direction == .up)
+    #expect(StickReading.read(x: 0.7, y: 0.8, deadZonePercent: 15, held: .right).direction == .right)
+    #expect(StickReading.read(x: 0.3, y: 0.9, deadZonePercent: 15, held: .right).direction == .up)
 }
 
 // MARK: input recording on a gamepad
