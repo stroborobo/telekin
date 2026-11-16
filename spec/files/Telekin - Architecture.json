@@ -13,8 +13,7 @@
         {
           "rule": "R2",
           "text": "@unchecked Sendable",
-          "active": false,
-          "note": "DeviceLabels.shared still needs it; on when input labels are state (AD-4)."
+          "active": true
         },
         {
           "rule": "R2",
