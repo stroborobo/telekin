@@ -110,9 +110,9 @@ public struct JoyConLayout: Equatable, Sendable {
     }
 
     /// How far inside the dead zone a pressed stick still counts as pressed.
-    static let releaseBand = 0.05
+    static let releaseBand = Double(Config.standard.stickReleaseBandPercent) / 100
     /// How much stronger the other axis must be before the direction switches.
-    static let switchRatio = 1.25
+    static let switchRatio = 1 + Double(Config.standard.stickSwitchPercent) / 100
 
     private func direction(x: Double, y: Double, previous: Set<Input>) -> StickDirection {
         func along(_ direction: StickDirection) -> Double {

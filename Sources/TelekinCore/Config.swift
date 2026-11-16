@@ -6,6 +6,10 @@ public struct Config: Equatable, Sendable {
     /// At 100 % the stick never leaves the dead zone and every stick mapping goes silently dead.
     public var maxDeadZonePercent = 90
     public var deadZoneStepPercent = 5
+    /// A pressed stick counts as released only this many points of deflection inside the dead zone.
+    public var stickReleaseBandPercent = 5
+    /// A pressed direction stays until the other axis is this many percent stronger.
+    public var stickSwitchPercent = 25
     public var tapDuration: TimeInterval
     public var recordingTimeout: TimeInterval
     /// How long precise stick mode keeps the full report mode after the last input.

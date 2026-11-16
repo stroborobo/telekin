@@ -4,12 +4,12 @@ A macOS menu bar app that turns input from Joy-Cons into actions on the Mac: key
 First use: F12 for dictation in Claude Code from a button, so work doesn't need keyboard or mouse.
 You set up every mapping yourself in Settings.
 
-Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `087a1ed`; later spec 1.1.0, source commit `c61378d`; spec 1.1.1, source commit `32ea3e5`; spec 1.1.2, source commit `9dea672`; spec 1.2.0, source commit `dbe3c3a`; spec 1.2.1, source commit `59bd1c0`).
+Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `087a1ed`; later spec 1.1.0, source commit `c61378d`; spec 1.1.1, source commit `32ea3e5`; spec 1.1.2, source commit `9dea672`; spec 1.2.0, source commit `dbe3c3a`; spec 1.2.1, source commit `59bd1c0`; spec 1.2.2, source commit `a04a821`).
 Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
 
-Version 1.2.1 (the build number is the commit count), 252 unit tests green. The gamepad support (1.2.0) has never run: no gamepad was at hand. Not published yet.
+Version 1.2.2 (the build number is the commit count), 254 unit tests green. The gamepad support (1.2.0) has never run: no gamepad was at hand. Not published yet.
 
 **Works, tested by Bo on the real Joy-Cons:**
 - Right Joy-Con (2026-10-11): key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, input recording, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.

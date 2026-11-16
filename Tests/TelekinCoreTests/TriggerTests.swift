@@ -133,6 +133,14 @@ let zrAlone = mapping([], .button("ZR"), key("F12"))
     #expect(state.devices.first?.connected == false)
 }
 
+@Test func aDisconnectReleasesNothingSoAFreshModifierFiresNoTap() {
+    // ZR is a modifier ("ZR + A") and has its own tap row; pressed 0.1 s before the disconnect it is not tapped.
+    let (state, outputs) = run(connected([zrA, zrAlone]), [(press("ZR"), t0), (.deviceDisconnected(joyConR), t0 + 0.1)])
+    #expect(outputs == [])
+    #expect(state.devices.first?.held.isEmpty == true)
+    #expect(state.devices.first?.taps.isEmpty == true)
+}
+
 @Test func anUnconfiguredDeviceIsForgottenOnDisconnect() {
     let (connectedOnce, _) = reduce(AppState(), .deviceConnected(joyConR), now: t0)
     #expect(connectedOnce.devices.map(\.detected) == [true])

@@ -77,7 +77,8 @@ final class GamepadInput {
 
     private func disconnected(_ controller: GCController) {
         guard let pad = pads.removeValue(forKey: ObjectIdentifier(controller)) else { return }
-        for input in pad.pressed { onEvent(.released(pad.type, input)) }
+        // A disconnect drops what is held and releases nothing: turning held inputs into releases would let a
+        // modifier pressed shortly before it fire its tap (spec DeviceDisconnects).
         for id in pad.vectors.keys { onEvent(.stickOf(pad.type, id, .zero)) }
         if let name = controller.vendorName { bluetooth?.forget(name: name) }
         log("gamepad disconnected: \(pad.type.name)")

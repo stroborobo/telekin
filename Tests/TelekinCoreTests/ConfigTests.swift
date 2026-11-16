@@ -31,3 +31,12 @@ import Testing
     #expect(config.steppedDeadZone(90, up: true) == 90)
     #expect(config.steppedDeadZone(0, up: false) == 0)
 }
+
+@Test func theStickHysteresisAndRecordingThresholdHaveTheSpecDefaults() {
+    let config = Config.standard
+    #expect(config.stickReleaseBandPercent == 5)
+    #expect(config.stickSwitchPercent == 25)
+    #expect(config.recordingStickPercent == 50)
+    #expect(config.recordingDeadZone(15) == 50)
+    #expect(config.recordingDeadZone(70) == 70)
+}
