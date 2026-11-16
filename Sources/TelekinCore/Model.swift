@@ -19,21 +19,60 @@ public struct Action: Hashable, Codable, Sendable {
     public var kind: Kind { effect == .mouseMove || effect == .scroll ? .continuous : .trigger }
 }
 
+/// An app the user set up for mappings of its own. One list for all device types.
+public struct KnownApp: Hashable, Codable, Sendable {
+    /// How macOS identifies the app; the same across its updates.
+    public let bundleID: String
+    /// As macOS showed it when the app was added; shown also while the app isn't running.
+    public let name: String
+
+    public init(bundleID: String, name: String) {
+        self.bundleID = bundleID
+        self.name = name
+    }
+}
+
+/// An app running now, as macOS lists it: one the user may add.
+public struct RunningApp: Hashable, Sendable {
+    public let bundleID: String
+    public let name: String
+
+    public init(bundleID: String, name: String) {
+        self.bundleID = bundleID
+        self.name = name
+    }
+}
+
+extension AppState {
+    /// What "+" in the scope bar offers: the running apps (with a Dock icon, as the shell lists them) by name,
+    /// without Telekin itself and without the apps already known.
+    public func addableApps(from running: [RunningApp], own: String?) -> [RunningApp] {
+        running
+            .filter { app in app.bundleID != own && !apps.contains { $0.bundleID == app.bundleID } }
+            .reduce(into: [RunningApp]()) { unique, app in if !unique.contains(where: { $0.bundleID == app.bundleID }) { unique.append(app) } }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+}
+
 /// One row in Settings: modifiers (a set), the input below them, an action.
-/// Owned by the KnownDeviceType that lists it.
+/// Owned by the KnownDeviceType that lists it. A general mapping (`forApp` nil)
+/// is for every app; an app's mapping only while that app is in front.
 public struct Mapping: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public var enabled: Bool
     public var modifiers: Set<Modifier>
     public var input: Input?
     public var action: Action?
+    /// The bundle identifier of the app this mapping is for; nil for a general one.
+    public var forApp: String?
 
-    public init(id: UUID, enabled: Bool, modifiers: Set<Modifier>, input: Input?, action: Action?) {
+    public init(id: UUID, enabled: Bool, modifiers: Set<Modifier>, input: Input?, action: Action?, forApp: String? = nil) {
         self.id = id
         self.enabled = enabled
         self.modifiers = modifiers
         self.input = input
         self.action = action
+        self.forApp = forApp
     }
 
     public var isComplete: Bool {
@@ -98,14 +137,55 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
         mappings = try c.decode([Mapping].self, forKey: .mappings)
     }
 
-    /// Duplicates fire together: same modifier set and the same input, or the
-    /// free stick against any direction of the same stick. The other active rows that do.
+    /// The mappings on the same place of the controller, `row` among them: same modifier set and the same input,
+    /// or the free stick against any direction of the same stick. Of every app and the general ones.
+    public func samePlace(as row: Mapping) -> [Mapping] {
+        mappings.filter { $0.modifiers == row.modifiers && Self.fireTogether($0.input, row.input) }
+    }
+
+    /// Duplicates fire together: the other active rows on the same place that are both general or both the same app's.
     public func duplicates(of row: Mapping) -> [Mapping] {
-        mappings.filter { other in
-            other.id != row.id && other.isActive && other.modifiers == row.modifiers
-                && Self.fireTogether(other.input, row.input)
+        samePlace(as: row).filter { $0.id != row.id && $0.isActive && $0.forApp == row.forApp }
+    }
+
+    /// What a move or copy of `row` to `target` (an app, or nil for the general mappings) meets: the target's
+    /// mappings on the same place, active or not. The user is asked before they are replaced or kept.
+    public func conflicts(moving row: Mapping, to target: String?) -> [Mapping] {
+        samePlace(as: row).filter { $0.id != row.id && $0.forApp == target }
+    }
+
+    /// A general mapping gives way while the app in front has an active mapping on the same place.
+    public func isReplaced(_ row: Mapping, frontApp: String?) -> Bool {
+        guard row.forApp == nil, let frontApp else { return false }
+        return samePlace(as: row).contains { $0.isActive && $0.forApp == frontApp }
+    }
+
+    /// What an input can fire now: active, not replaced, and general or the front app's.
+    public func applying(frontApp: String?) -> [Mapping] {
+        mappings.filter { row in
+            row.isActive && !isReplaced(row, frontApp: frontApp) && (row.forApp == nil || row.forApp == frontApp)
         }
     }
+
+    /// The mappings the row's view counts as modifiers, whatever app is in front: a general row looks at the
+    /// general ones, an app's row at the general ones and its app's.
+    private func modifierRows(seenBy row: Mapping) -> [Mapping] {
+        mappings.filter { $0.isActive && ($0.forApp == nil || $0.forApp == row.forApp) }
+    }
+
+    /// Fires only on a short press: the input is a modifier in an active mapping the row sees (rule InputReleased).
+    public func tapOnly(_ row: Mapping) -> Bool {
+        guard let input = row.input else { return false }
+        return modifierRows(seenBy: row).contains { $0.modifierInputs.contains(input) }
+    }
+
+    /// The mappings the row sees in which `input` is held as a modifier.
+    public func chainsUsingAsModifier(_ input: Input, seenBy row: Mapping) -> [Mapping] {
+        modifierRows(seenBy: row).filter { $0.modifierInputs.contains(input) }
+    }
+
+    /// The mappings of one scope: an app's, or the general ones (nil).
+    public func mappings(forApp app: String?) -> [Mapping] { mappings.filter { $0.forApp == app } }
 
     private static func fireTogether(_ a: Input?, _ b: Input?) -> Bool {
         switch (a, b) {
@@ -175,6 +255,10 @@ public struct AppState: Equatable, Sendable {
     public var permissionGranted = false
     public var openAtLogin = false
     public var devices: [KnownDeviceType] = []
+    /// The apps set up for mappings of their own, in the order they were added. Stored.
+    public internal(set) var apps: [KnownApp] = []
+    /// The bundle identifier of the app in front, as macOS reports it; nil while unknown or for an app without one.
+    public internal(set) var frontAppID: String?
     /// Mappings whose action is held down (trigger) or streaming (continuous).
     public var running: Set<UUID> = []
     /// At most one input recording runs; completed and cancelled ones are gone.
@@ -193,7 +277,8 @@ public struct AppState: Equatable, Sendable {
 
     /// At start: the stored settings, nothing connected; a gamepad type that isn't connected shows what its
     /// device described last, when the cache has it.
-    public init(settings: [DeviceSettings], rememberedLabels: [DeviceType: InputLabels] = [:]) {
+    public init(settings: [DeviceSettings], apps: [KnownApp] = [], rememberedLabels: [DeviceType: InputLabels] = [:]) {
+        self.apps = apps
         self.rememberedLabels = rememberedLabels
         devices = settings.map(KnownDeviceType.init(settings:))
         for index in devices.indices {
@@ -216,15 +301,15 @@ public struct AppState: Equatable, Sendable {
         devices.lazy.flatMap(\.mappings).first { $0.id == id }
     }
 
-    /// The mappings of `type` that apply now. The one place that says so: what
+    /// The mappings of `type` that apply now, with the app in front. The one place that says so: what
     /// fires, what counts as a modifier, what stays running all ask it.
-    public func activeMappings(of type: DeviceType) -> [Mapping] {
-        known(type)?.settings?.mappings.filter(\.isActive) ?? []
+    public func applyingMappings(of type: DeviceType) -> [Mapping] {
+        known(type)?.settings?.applying(frontApp: frontAppID) ?? []
     }
 
     /// The inputs that are a modifier in a mapping that applies now.
     public func modifierInputs(of type: DeviceType) -> Set<Input> {
-        activeMappings(of: type).reduce(into: []) { $0.formUnion($1.modifierInputs) }
+        applyingMappings(of: type).reduce(into: []) { $0.formUnion($1.modifierInputs) }
     }
 
     /// The modifiers held now.

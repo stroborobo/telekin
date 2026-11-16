@@ -6,10 +6,8 @@ private func known(_ rows: [Mapping]) -> DeviceSettings {
     DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: rows)
 }
 
-/// What applies now for these rows, from the one Core function.
-private func active(_ rows: [Mapping]) -> [Mapping] {
-    AppState(settings: [known(rows)]).activeMappings(of: joyConR)
-}
+/// What the row's view reads for these rows.
+private func active(_ rows: [Mapping]) -> DeviceSettings { known(rows) }
 
 private let runtime = DeviceRuntime(deviceType: joyConR)
 
@@ -77,7 +75,7 @@ private let runtime = DeviceRuntime(deviceType: joyConR)
     let zrChain = mapping([.button("ZR")], .button("A"), key("F5"))
     let zrAlone = mapping([], .button("ZR"), key("F12"))
     let k = active([zrChain, zrAlone])
-    #expect(k.chainsUsingAsModifier(.button("ZR")).map(\.id) == [zrChain.id])
+    #expect(k.chainsUsingAsModifier(.button("ZR"), seenBy: zrAlone).map(\.id) == [zrChain.id])
 }
 
 @Test func keycapsSplitModifiersAndKey() {

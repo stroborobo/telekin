@@ -31,8 +31,11 @@ func expectInvariants(_ state: AppState) {
         }
     }
     for id in state.running {
-        #expect(state.mapping(id)?.isActive == true, "running actions are active")
+        #expect(state.devices.contains { state.applyingMappings(of: $0.deviceType).contains { $0.id == id } },
+                "running actions apply")
     }
+    let appIDs = state.apps.map(\.bundleID)
+    #expect(Set(appIDs).count == appIDs.count, "known apps are distinct")
 }
 
 /// Runs the events in order and collects every output.

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Configured device types with their dead zones and mappings, as JSON.
+/// Configured device types with their dead zones and mappings, and the known apps, as JSON.
 /// Detected-only types and live state (connections, held inputs) are not stored.
 public struct SettingsFile: Sendable {
     public let url: URL
@@ -9,17 +9,20 @@ public struct SettingsFile: Sendable {
 
     public struct Loaded: Sendable {
         public var devices: [DeviceSettings]
+        public var apps: [KnownApp] = []
         /// Why the file could not be read, and where it was moved.
         public var error: String?
     }
 
+    /// Version 3 added the apps and each mapping's app; an older Telekin moves it aside rather than drop them.
     private struct Stored: Codable {
         var version: Int
+        var apps: [KnownApp]
         var devices: [DeviceSettings]
     }
 
-    public func save(_ settings: [DeviceSettings]) throws {
-        try write(Stored(version: 2, devices: settings))
+    public func save(_ settings: [DeviceSettings], apps: [KnownApp] = []) throws {
+        try write(Stored(version: 3, apps: apps, devices: settings))
     }
 
     private func write(_ stored: Stored) throws {
@@ -35,21 +38,29 @@ public struct SettingsFile: Sendable {
     public func load() -> Loaded {
         guard var data = try? Data(contentsOf: url) else { return Loaded(devices: [], error: nil) }
         do {
-            let migrated = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["version"] as? Int == 1
-            if migrated { data = try migrateVersionOne(data) }
+            let version = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["version"] as? Int
+            if version == 1 { data = try migrateVersionOne(data) }
+            if version == 1 || version == 2 { data = try migrateVersionTwo(data, keeping: version == 2) }
             let stored = try JSONDecoder().decode(Stored.self, from: data)
-            guard stored.version == 2 else { throw Problem("unknown version \(stored.version)") }
+            guard stored.version == 3 else { throw Problem("unknown version \(stored.version)") }
             if let unknown = try unknownKey(in: data, known: JSONEncoder().encode(stored)) {
                 throw Problem("unknown field \(unknown)")
             }
-            // At once, not with the next save: the file would stay version 1 until a setting changes. The
+            let appIDs = stored.apps.map(\.bundleID)
+            if let twice = appIDs.first(where: { id in appIDs.filter { $0 == id }.count > 1 }) {
+                throw Problem("app \(twice) listed twice")
+            }
+            if let orphan = stored.devices.lazy.flatMap(\.mappings).compactMap(\.forApp).first(where: { !appIDs.contains($0) }) {
+                throw Problem("a mapping for the unknown app \(orphan)")
+            }
+            // At once, not with the next save: the file would stay at the old version until a setting changes. The
             // backup is already in place; if this write fails the next save writes it.
-            if migrated { try? write(stored) }
+            if version != 3 { try? write(stored) }
             return Loaded(devices: stored.devices.map { device in
                 var device = device
                 device.deadZonePercent = min(device.deadZonePercent, Config.standard.maxDeadZonePercent)
                 return device
-            }, error: nil)
+            }, apps: stored.apps, error: nil)
         } catch {
             let formatter = DateFormatter()
             formatter.dateFormat = "yyyyMMdd-HHmmss"
@@ -87,6 +98,20 @@ public struct SettingsFile: Sendable {
         }
         root["devices"] = devices
         root["version"] = 2
+        return try JSONSerialization.data(withJSONObject: root)
+    }
+
+    /// Version 2 had no apps: every mapping is a general one. The version 2 file is copied to `settings.v2.json`
+    /// first (kept if it is already there); a file migrated from version 1 has its own backup.
+    private func migrateVersionTwo(_ data: Data, keeping: Bool) throws -> Data {
+        if keeping {
+            let backup = url.deletingLastPathComponent().appendingPathComponent("settings.v2.json")
+            if !FileManager.default.fileExists(atPath: backup.path) { try data.write(to: backup, options: .atomic) }
+        }
+        guard var root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Problem("not an object") }
+        guard root["apps"] == nil else { throw Problem("unknown field apps") }
+        root["apps"] = [Any]()
+        root["version"] = 3
         return try JSONSerialization.data(withJSONObject: root)
     }
 

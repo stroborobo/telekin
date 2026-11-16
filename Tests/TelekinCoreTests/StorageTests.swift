@@ -118,18 +118,18 @@ private let versionOneFile = """
     #expect(String(decoding: backup, as: UTF8.self) == versionOneFile)
 }
 
-@Test func aSavedFileIsVersionTwoAndLoadsAgain() throws {
+@Test func aSavedFileIsVersionThreeAndLoadsAgain() throws {
     let url = try temporaryDirectory().appendingPathComponent("settings.json")
     let file = SettingsFile(url: url)
     let row = mapping([], .button("A"), key("F12"))
     try file.save(connected([row]).settings)
 
     let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-    #expect(object?["version"] as? Int == 2)
+    #expect(object?["version"] as? Int == 3)
     #expect(file.load().devices[0].mappings == [row])
 }
 
-@Test func aMigratedFileIsWrittenAsVersionTwoAtOnce() throws {
+@Test func aMigratedFileIsWrittenAsVersionThreeAtOnce() throws {
     let url = try temporaryDirectory().appendingPathComponent("settings.json")
     try Data(versionOneFile.utf8).write(to: url)
     let file = SettingsFile(url: url)
@@ -137,7 +137,7 @@ private let versionOneFile = """
     let loaded = file.load()
 
     let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-    #expect(object?["version"] as? Int == 2)
+    #expect(object?["version"] as? Int == 3)
     #expect(file.load().devices[0].mappings == loaded.devices[0].mappings)
 }
 
@@ -165,4 +165,77 @@ private let versionOneFile = """
     let json = #"{"version": 1, "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 17, "mappings": []}]}"#
     try Data(json.utf8).write(to: url)
     #expect(SettingsFile(url: url).load().devices[0].deadZonePercent == 17)
+}
+
+// MARK: version 3: apps
+
+private let versionTwoFile = """
+{"version": 2, "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "stickMode": "precise", "mappings": [
+  {"id": "6B29FC40-CA47-1067-B31D-00DD010662DA", "enabled": true, "modifiers": [],
+   "input": {"name": "A", "stick": "none"}, "action": {"effect": "keyCombo", "keys": {"modifiers": [], "key": "Return"}}}
+]}]}
+"""
+
+@Test func theAppsAndEachMappingsAppSurviveARoundTrip() throws {
+    let url = try temporaryDirectory().appendingPathComponent("settings.json")
+    let file = SettingsFile(url: url)
+    var own = mapping([], .button("A"), key("Space"))
+    own.forApp = "com.blizzard.worldofwarcraft"
+    let general = mapping([], .button("B"), key("Return"))
+    let apps = [KnownApp(bundleID: "com.blizzard.worldofwarcraft", name: "World of Warcraft"),
+                KnownApp(bundleID: "com.microsoft.teams2", name: "Microsoft Teams")]
+    try file.save(connected([own, general]).settings, apps: apps)
+    let loaded = file.load()
+    #expect(loaded.error == nil)
+    #expect(loaded.apps == apps)
+    #expect(loaded.devices[0].mappings == [own, general])
+    let text = try String(contentsOf: url, encoding: .utf8)
+    #expect(text.components(separatedBy: "forApp").count == 2, "a general mapping writes no app")
+}
+
+@Test func aVersionTwoFileLoadsWithEveryMappingGeneralAndNoAppAndIsKept() throws {
+    let directory = try temporaryDirectory()
+    let url = directory.appendingPathComponent("settings.json")
+    try Data(versionTwoFile.utf8).write(to: url)
+    let loaded = SettingsFile(url: url).load()
+    #expect(loaded.error == nil)
+    #expect(loaded.apps.isEmpty)
+    #expect(loaded.devices[0].mappings.count == 1)
+    #expect(loaded.devices[0].mappings[0].forApp == nil)
+    #expect(loaded.devices[0].mappings[0].action == key("Return"))
+    let backup = try Data(contentsOf: directory.appendingPathComponent("settings.v2.json"))
+    #expect(String(decoding: backup, as: UTF8.self) == versionTwoFile)
+    let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+    #expect(object?["version"] as? Int == 3)
+    #expect(SettingsFile(url: url).load().devices == loaded.devices)
+}
+
+@Test func aVersionOneFileGoesStraightToVersionThreeAndKeepsOnlyItsOwnBackup() throws {
+    let directory = try temporaryDirectory()
+    let url = directory.appendingPathComponent("settings.json")
+    try Data(versionOneFile.utf8).write(to: url)
+    #expect(SettingsFile(url: url).load().error == nil)
+    #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("settings.v1.json").path))
+    #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("settings.v2.json").path))
+}
+
+@Test func aFileThatDoesntAddUpIsMovedAside() throws {
+    let cases = [
+        // A mapping for an app the file doesn't list.
+        #"{"version": 3, "apps": [], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": [{"id": "6B29FC40-CA47-1067-B31D-00DD010662DA", "enabled": true, "modifiers": [], "forApp": "x.y"}]}]}"#,
+        // An app listed twice.
+        #"{"version": 3, "apps": [{"bundleID": "x.y", "name": "A"}, {"bundleID": "x.y", "name": "B"}], "devices": []}"#,
+        // Apps in a version 2 file.
+        #"{"version": 2, "apps": [], "devices": []}"#,
+        // A version this Telekin doesn't know.
+        #"{"version": 4, "apps": [], "devices": []}"#,
+    ]
+    for json in cases {
+        let url = try temporaryDirectory().appendingPathComponent("settings.json")
+        try Data(json.utf8).write(to: url)
+        let loaded = SettingsFile(url: url).load()
+        #expect(loaded.error != nil, "\(json)")
+        #expect(loaded.devices.isEmpty && loaded.apps.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: url.path), "moved aside")
+    }
 }

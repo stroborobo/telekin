@@ -14,7 +14,8 @@ public enum Event: Equatable, Sendable {
     case genericLabelsDescribed(InputLabels)
     case inputPressed(DeviceType, Input)
     case inputReleased(DeviceType, Input)
-    case addMapping(DeviceType, id: UUID)
+    /// Adds an empty mapping; with `forApp`, one for that known app.
+    case addMapping(DeviceType, id: UUID, forApp: String? = nil)
     case setMappingEnabled(UUID, Bool)
     case removeMapping(UUID)
     case setChain(UUID, modifiers: Set<Modifier>, input: Input?)
@@ -33,13 +34,24 @@ public enum Event: Equatable, Sendable {
     case grantAccessRequested
     /// "+" (the toolbar, the empty page): adds a mapping to the device type; when the type is connected, its input
     /// recording starts at once and remembers that "+" started it.
-    case plusPressed(DeviceType, id: UUID)
+    case plusPressed(DeviceType, id: UUID, forApp: String? = nil)
     case startInputRecording(UUID)
     case cancelInputRecording(CancelReason)
     /// "Set Manually" in the input recording a "+" started: stops it and keeps the empty row.
     case setRecordingManually
     /// The shell reports that the time asked for by `startRecordingTimeout` has passed.
     case recordingTimedOut(RecordingID)
+    /// macOS names another app as frontmost (its bundle identifier; nil for an app without one).
+    case frontAppChanged(String?)
+    /// An app chosen from the running ones gets mappings of its own.
+    case addKnownApp(bundleID: String, name: String)
+    /// Removes the app and its mappings on every device type.
+    case removeKnownApp(String)
+    /// Moves a mapping to an app, or back to the general ones (nil). `replace` removes the target's mappings on the
+    /// same place first; without it both stay (duplicates).
+    case moveMapping(UUID, to: String?, replace: Bool)
+    /// Copies a mapping to an app, or to the general ones (nil), as a new mapping with `newID`; `replace` as in move.
+    case copyMapping(UUID, to: String?, replace: Bool, newID: UUID)
 }
 
 /// What the app shell has to do after an event.
@@ -147,7 +159,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         guard let index = next.devices.firstIndex(where: { $0.deviceType == type }) else { break }
         var runtime = next.devices[index].runtime
         guard runtime.connected, !runtime.held.contains(input) else { break }
-        let active = next.activeMappings(of: type)
+        let active = next.applyingMappings(of: type)
         let modifiers = next.modifierInputs(of: type)
         let modsBefore = runtime.held.intersection(modifiers)
         runtime.held.insert(input)
@@ -170,17 +182,17 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         if let tap = next.devices[index].runtime.taps.removeValue(forKey: input),
            !tap.interrupted, now.timeIntervalSince(tap.pressedAt) < config.tapDuration {
             // A tap can't stream, so continuous rows ignore it.
-            for row in next.activeMappings(of: type)
+            for row in next.applyingMappings(of: type)
             where row.input == input && row.modifierInputs == tap.modifiersAtPress && row.action?.kind == .trigger {
                 outputs.append(.actionTapped(row))
             }
         }
 
-    case let .addMapping(type, id):
-        next.addMapping(type, id, defaultDeadZone: config.defaultDeadZonePercent)
+    case let .addMapping(type, id, app):
+        next.addMapping(type, id, forApp: app, defaultDeadZone: config.defaultDeadZonePercent)
 
-    case let .plusPressed(type, id):
-        guard next.addMapping(type, id, defaultDeadZone: config.defaultDeadZonePercent) else { break }
+    case let .plusPressed(type, id, app):
+        guard next.addMapping(type, id, forApp: app, defaultDeadZone: config.defaultDeadZonePercent) else { break }
         if next.known(type)?.connected == true {
             outputs += next.startRecording(id, fromAdd: true, now: now, config: config)
         } else {
@@ -268,12 +280,41 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         // Named by identity, never by time: the report of an earlier recording of the same row changes nothing.
         guard next.recording?.id == id else { break }
         next.endRecording(.cancelled(.timeout))
+
+    case let .frontAppChanged(bundleID):
+        next.frontAppID = bundleID
+        // A tap that began before the change doesn't count; what stops applying ends below.
+        for d in next.devices.indices {
+            for key in next.devices[d].runtime.taps.keys { next.devices[d].runtime.taps[key]?.interrupted = true }
+        }
+
+    case let .addKnownApp(bundleID, name):
+        guard !next.apps.contains(where: { $0.bundleID == bundleID }) else { break }
+        next.apps.append(KnownApp(bundleID: bundleID, name: name))
+
+    case let .removeKnownApp(bundleID):
+        guard next.recording == nil, next.apps.contains(where: { $0.bundleID == bundleID }) else { break }
+        for d in next.devices.indices { next.devices[d].settings?.mappings.removeAll { $0.forApp == bundleID } }
+        next.apps.removeAll { $0.bundleID == bundleID }
+
+    case let .moveMapping(id, target, replace):
+        guard let row = next.placeable(id, to: target) else { break }
+        if replace { next.removeConflicts(of: row, at: target) }
+        next.updateMapping(id) { $0.forApp = target }
+
+    case let .copyMapping(id, target, replace, newID):
+        guard next.mapping(newID) == nil, let row = next.placeable(id, to: target),
+              let d = next.devices.firstIndex(where: { $0.mappings.contains { $0.id == id } }) else { break }
+        if replace { next.removeConflicts(of: row, at: target) }
+        next.devices[d].settings?.mappings.append(Mapping(id: newID, enabled: row.enabled, modifiers: row.modifiers,
+                                                          input: row.input, action: row.action, forApp: target))
+        outputs.append(.followRow(newID, focusAction: false))
     }
 
-    // MappingStopsBeingActive: whatever made a mapping inactive (or removed
-    // it) also ends its running action.
+    // MappingStopsApplying: whatever made a mapping stop applying (disabled, removed, moved, replaced, another app
+    // in front) also ends its running action.
     for known in state.devices {
-        let applying = Set(next.activeMappings(of: known.deviceType).map(\.id))
+        let applying = Set(next.applyingMappings(of: known.deviceType).map(\.id))
         for row in known.mappings where next.running.contains(row.id) && !applying.contains(row.id) {
             next.running.remove(row.id)
             outputs.append(.actionEnded(row))
@@ -291,15 +332,33 @@ extension AppState {
         self.recording = nil
     }
 
-    /// Adds an empty, enabled mapping to a listed device type (a detected one becomes configured, with the defaults).
-    /// False when the type isn't listed.
+    /// Adds an empty, enabled mapping to a listed device type (a detected one becomes configured, with the defaults),
+    /// general or for a known app. False when the type isn't listed or the app isn't known.
     @discardableResult
-    mutating func addMapping(_ type: DeviceType, _ id: UUID, defaultDeadZone: Int) -> Bool {
-        guard let index = devices.firstIndex(where: { $0.deviceType == type }) else { return false }
+    mutating func addMapping(_ type: DeviceType, _ id: UUID, forApp app: String?, defaultDeadZone: Int) -> Bool {
+        guard let index = devices.firstIndex(where: { $0.deviceType == type }),
+              app.map({ app in apps.contains { $0.bundleID == app } }) ?? true else { return false }
         var settings = devices[index].settings ?? DeviceSettings(deviceType: type, deadZonePercent: defaultDeadZone)
-        settings.mappings.append(Mapping(id: id, enabled: true, modifiers: [], input: nil, action: nil))
+        settings.mappings.append(Mapping(id: id, enabled: true, modifiers: [], input: nil, action: nil, forApp: app))
         devices[index].settings = settings
         return true
+    }
+
+    /// The mapping a move or copy takes, if it may: no recording runs, the target is the general mappings or a
+    /// known app, and it isn't where the mapping already is.
+    func placeable(_ id: UUID, to target: String?) -> Mapping? {
+        guard recording == nil, let row = mapping(id), row.forApp != target,
+              target.map({ target in apps.contains { $0.bundleID == target } }) ?? true else { return nil }
+        return row
+    }
+
+    /// Removes the target's mappings on the same place as `row` (`replace` of a move or copy).
+    mutating func removeConflicts(of row: Mapping, at target: String?) {
+        for d in devices.indices {
+            guard let settings = devices[d].settings, settings.mappings.contains(where: { $0.id == row.id }) else { continue }
+            let gone = Set(settings.conflicts(moving: row, to: target).map(\.id))
+            devices[d].settings?.mappings.removeAll { gone.contains($0.id) }
+        }
     }
 
     mutating func removeMapping(_ id: UUID) {

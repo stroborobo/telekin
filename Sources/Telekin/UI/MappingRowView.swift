@@ -7,8 +7,6 @@ struct MappingRowView: View {
     let row: Mapping
     let settings: DeviceSettings
     let runtime: DeviceRuntime
-    /// What applies now (`AppState.activeMappings(of:)`).
-    let active: [Mapping]
     let isSelected: Bool
     var columns = RowColumns()
     /// The row whose action keys are being recorded (at most one).
@@ -98,7 +96,7 @@ struct MappingRowView: View {
                 }
             }
             .chipMenu()
-            if active.tapOnly(row), let input = row.input {
+            if settings.tapOnly(row), let input = row.input {
                 Text("tap")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -144,7 +142,7 @@ struct MappingRowView: View {
     }
 
     private func chainsUsing(_ input: Input) -> String {
-        active.chainsUsingAsModifier(input).map(runtime.chainDescription).joined(separator: ", ")
+        settings.chainsUsingAsModifier(input, seenBy: row).map(runtime.chainDescription).joined(separator: ", ")
     }
 
     // MARK: action

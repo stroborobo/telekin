@@ -167,7 +167,7 @@ private func fileWithEveryInput() -> String {
     #expect(loaded.devices[2].mappings.map { $0.input! } == GamepadLayout.inputs)
 
     try file.save(loaded.devices)
-    #expect(try String(contentsOf: url, encoding: .utf8) == text)
+    #expect(try String(contentsOf: url, encoding: .utf8) == asVersionThree(text))
 }
 
 @Test func aFileAsVersion124WroteItWithModifiersIsWrittenBackByteForByte() throws {
@@ -275,7 +275,7 @@ private func fileWithEveryInput() -> String {
     #expect(loaded.devices[1].mappings[0].input == .direction(.left, .right))
     #expect(loaded.devices[1].mappings[1].input == .free(.left))
     try file.save(loaded.devices)
-    #expect(try String(contentsOf: url, encoding: .utf8) == text)
+    #expect(try String(contentsOf: url, encoding: .utf8) == asVersionThree(text))
 }
 
 // MARK: refused files
@@ -336,4 +336,10 @@ func aFileWithAnInputThatDoesNotFitItsStickIsRefused(input: String) throws {
     let loaded = SettingsFile(url: url).load()
     #expect(loaded.error == nil)
     #expect(loaded.devices[0].mappings[0].input == .freeStick)
+}
+
+/// What a version 2 file is written back as: the same, with no apps and version 3 (spec 1.3.0).
+private func asVersionThree(_ text: String) -> String {
+    text.replacingOccurrences(of: "{\n  \"devices\"", with: "{\n  \"apps\" : [\n\n  ],\n  \"devices\"")
+        .replacingOccurrences(of: "\"version\" : 2", with: "\"version\" : 3")
 }

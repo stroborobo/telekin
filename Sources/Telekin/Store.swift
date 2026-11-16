@@ -32,7 +32,7 @@ final class Store: ObservableObject {
         self.file = file
         self.labelCache = labelCache
         let loaded = file.load()
-        state = AppState(settings: loaded.devices, rememberedLabels: labelCache.load())
+        state = AppState(settings: loaded.devices, apps: loaded.apps, rememberedLabels: labelCache.load())
         storageError = loaded.error
         if let error = loaded.error { log(error) }
     }
@@ -46,7 +46,7 @@ final class Store: ObservableObject {
 
     func send(_ event: Event) {
         let (next, outputs) = reduce(state, event, now: Date())
-        let changed = next.settings != state.settings
+        let changed = next.settings != state.settings || next.apps != state.apps
         state = next
         for output in outputs {
             if case let .followRow(rowID, focusAction) = output {
@@ -59,7 +59,7 @@ final class Store: ObservableObject {
         }
         guard changed else { return }
         do {
-            try file.save(state.settings)
+            try file.save(state.settings, apps: state.apps)
         } catch {
             storageError = "Settings could not be saved to \(file.url.path): \(error.localizedDescription)"
             log(storageError!)

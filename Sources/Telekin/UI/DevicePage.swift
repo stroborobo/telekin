@@ -42,8 +42,7 @@ struct DeviceDetail: View {
                     Button("Add Mapping", action: add)
                 }
             } else {
-                LayerList(settings: known.shownSettings, runtime: known.runtime.withoutLiveInput,
-                          active: store.state.activeMappings(of: known.deviceType), store: store, selection: $selection, keyRecordingRow: $keyRecordingRow,
+                LayerList(settings: known.shownSettings, runtime: known.runtime.withoutLiveInput, store: store, selection: $selection, keyRecordingRow: $keyRecordingRow,
                           keyDrafts: $keyDrafts) {
                     stick
                 }

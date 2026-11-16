@@ -107,7 +107,7 @@ private func settingsAfter(_ events: [Event], from start: AppState) -> [DeviceSe
     let invalid = mapping([], .button("Y"), Action(effect: .mouseMove, keys: nil))
     let freeStickTrigger = mapping([], .freeStick, key("F3"))
     let app = state([enabled, disabled, incomplete, blank, invalid, freeStickTrigger])
-    #expect(app.activeMappings(of: joyConR).map(\.id) == [enabled.id])
+    #expect(app.applyingMappings(of: joyConR).map(\.id) == [enabled.id])
 }
 
 @Test func theActiveMappingsFollowTheSettingsOfThatTypeOnly() {
@@ -116,21 +116,21 @@ private func settingsAfter(_ events: [Event], from start: AppState) -> [DeviceSe
     let rowL = mapping([], .button("B"), key("F2"))
     let app = AppState(settings: [DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: [rowR]),
                                   DeviceSettings(deviceType: left, deadZonePercent: 15, mappings: [rowL])])
-    #expect(app.activeMappings(of: joyConR).map(\.id) == [rowR.id])
-    #expect(app.activeMappings(of: left).map(\.id) == [rowL.id])
-    #expect(app.activeMappings(of: DeviceType(name: "Unknown")).isEmpty)
+    #expect(app.applyingMappings(of: joyConR).map(\.id) == [rowR.id])
+    #expect(app.applyingMappings(of: left).map(\.id) == [rowL.id])
+    #expect(app.applyingMappings(of: DeviceType(name: "Unknown")).isEmpty)
     let (detected, _) = reduce(AppState(), .deviceConnected(joyConR), now: t0)
-    #expect(detected.activeMappings(of: joyConR).isEmpty)
+    #expect(detected.applyingMappings(of: joyConR).isEmpty)
 }
 
 @Test func aRowStopsApplyingTheMomentItIsDisabledIncompleteOrInvalid() {
     let row = mapping([], .button("A"), key("F1"))
     let start = state([row])
-    #expect(start.activeMappings(of: joyConR).map(\.id) == [row.id])
-    #expect(reduce(start, .setMappingEnabled(row.id, false), now: t0).0.activeMappings(of: joyConR).isEmpty)
-    #expect(reduce(start, .setChain(row.id, modifiers: [], input: nil), now: t0).0.activeMappings(of: joyConR).isEmpty)
+    #expect(start.applyingMappings(of: joyConR).map(\.id) == [row.id])
+    #expect(reduce(start, .setMappingEnabled(row.id, false), now: t0).0.applyingMappings(of: joyConR).isEmpty)
+    #expect(reduce(start, .setChain(row.id, modifiers: [], input: nil), now: t0).0.applyingMappings(of: joyConR).isEmpty)
     #expect(reduce(start, .assignAction(row.id, Action(effect: .mouseMove, keys: nil)), now: t0).0
-        .activeMappings(of: joyConR).isEmpty)
+        .applyingMappings(of: joyConR).isEmpty)
 }
 
 @Test func theModifierInputsAndHeldModifiersComeFromTheMappingsThatApply() {
@@ -156,10 +156,10 @@ private func settingsAfter(_ events: [Event], from start: AppState) -> [DeviceSe
 @Test func theTapAndModifierHintsReadTheActiveRowsOnly() {
     let off = mapping([.button("ZR")], .button("B"), key("F9"), enabled: false)
     let rows = [off, zrAlone]
-    let active = state(rows).activeMappings(of: joyConR)
+    let active = state(rows).known(joyConR)!.settings!
     #expect(!active.tapOnly(zrAlone), "a disabled modifier row makes nothing tap-only")
-    #expect(active.chainsUsingAsModifier(.button("ZR")).isEmpty)
-    let on = state([zrA, zrAlone]).activeMappings(of: joyConR)
+    #expect(active.chainsUsingAsModifier(.button("ZR"), seenBy: zrAlone).isEmpty)
+    let on = state([zrA, zrAlone]).known(joyConR)!.settings!
     #expect(on.tapOnly(zrAlone))
-    #expect(on.chainsUsingAsModifier(.button("ZR")).map(\.id) == [zrA.id])
+    #expect(on.chainsUsingAsModifier(.button("ZR"), seenBy: zrAlone).map(\.id) == [zrA.id])
 }

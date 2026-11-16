@@ -8,21 +8,6 @@ public struct Layer: Equatable, Sendable {
     public let rows: [Mapping]
 }
 
-/// What the Settings page says about a mapping, from the mappings that apply now (`AppState.activeMappings(of:)`).
-extension Collection where Element == Mapping {
-    /// Derived, never stored: an input that is a modifier in an active mapping
-    /// fires its own mapping only on a short press (rule InputReleased).
-    public func tapOnly(_ row: Mapping) -> Bool {
-        guard let input = row.input else { return false }
-        return contains { $0.modifierInputs.contains(input) }
-    }
-
-    /// The mappings in which `input` is held as a modifier.
-    public func chainsUsingAsModifier(_ input: Input) -> [Mapping] {
-        filter { $0.modifierInputs.contains(input) }
-    }
-}
-
 extension DeviceRuntime {
     /// "ZR + R + A": modifiers in canonical order, then the input.
     public func chainDescription(_ row: Mapping) -> String {
@@ -34,12 +19,15 @@ extension DeviceRuntime {
 }
 
 extension DeviceSettings {
-    /// One layer per distinct modifier set, fewest modifiers first, then by the
-    /// canonical order of the modifiers.
-    public var layers: [Layer] {
+    /// The general mappings' layers.
+    public var layers: [Layer] { layers(forApp: nil) }
+
+    /// One layer per distinct modifier set of one scope (an app's mappings, or the general ones), fewest modifiers
+    /// first, then by the canonical order of the modifiers.
+    public func layers(forApp app: String?) -> [Layer] {
         let order = canonicalOrder(of: deviceType)
         let rank = { (modifier: Modifier) in order[modifier.input] ?? Int.max }
-        let grouped = Dictionary(grouping: mappings) { row in row.modifiers.sorted { rank($0) < rank($1) } }
+        let grouped = Dictionary(grouping: mappings(forApp: app)) { row in row.modifiers.sorted { rank($0) < rank($1) } }
         return grouped
             .map { modifiers, rows in
                 Layer(modifiers: modifiers, rows: rows.sorted { a, b in

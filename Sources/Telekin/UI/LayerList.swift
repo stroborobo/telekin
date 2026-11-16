@@ -20,8 +20,6 @@ private let pagePadding: CGFloat = 18
 struct LayerList<Footer: View>: View {
     let settings: DeviceSettings
     let runtime: DeviceRuntime
-    /// What applies now (`AppState.activeMappings(of:)`).
-    let active: [Mapping]
     @ObservedObject var store: Store
     @Binding var selection: UUID?
     @Binding var keyRecordingRow: UUID?
@@ -82,7 +80,7 @@ struct LayerList<Footer: View>: View {
         LazyVStack(spacing: 0) {
             ForEach(Array(layer.rows.enumerated()), id: \.element.id) { index, row in
                 if index > 0 { Divider() }
-                MappingRowView(row: row, settings: settings, runtime: runtime, active: active, isSelected: selection == row.id, columns: columns,
+                MappingRowView(row: row, settings: settings, runtime: runtime, isSelected: selection == row.id, columns: columns,
                                keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store, follow: store.follow)
                     .id(row.id)
                     .contentShape(Rectangle())
@@ -129,7 +127,7 @@ struct LayerList<Footer: View>: View {
         for row in settings.mappings {
             var width = row.input.map(chipWidth) ?? Self.textChipWidth("Choose Input")
             for modifier in row.modifiers { width += chipWidth(modifier.input) + 16 }
-            if active.tapOnly(row) { width += 30 }
+            if settings.tapOnly(row) { width += 30 }
             longest = max(longest, width)
         }
         return longest + 70
