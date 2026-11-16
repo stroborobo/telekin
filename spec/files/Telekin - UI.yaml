@@ -98,7 +98,7 @@ device_page:
           - label: "Remove “<app>”…"
             when: scope_picker shows an app
             event: RemoveKnownApp
-            confirm: "when the app has mappings: says how many, and that they go on every controller"
+            confirm: "when the app has mappings: says how many, and that they go on every controller; the button reads Remove 1 Mapping or Remove <n> Mappings"
             then: scope_picker shows All Apps
         suggestion: "a toolbar menu; a confirmation dialog before removing"
   scope_picker:
@@ -138,10 +138,15 @@ device_page:
       One selection for the window, kept when switching between device
       pages; All Apps whenever Settings opens. Not stored. It never follows
       the app in front: with Settings open, Telekin is in front.
+      Changing it ends what belongs to the view left behind, like changing
+      the device page: a key recording, key drafts, a waiting conflict
+      alert and the drop highlight.
     after_move: >
       The picker stays where it is after MoveMapping and CopyMapping. A
       row that left the view, or its copy, shows in the count of where it
-      went.
+      went. Nothing is selected after it: layers.follow_row applies to a
+      copy only when the copy is in the shown scope (Override), so no
+      selection sits on a row that isn't shown.
     drop_target: >
       All Apps and every app take a dragged row (row.drag), except the
       scope the row is in, and not +. The item under the row is
@@ -366,6 +371,11 @@ row:
       default for a dragged row, nothing custom. All Telekin draws for a
       drag is the highlight of the target (scope_picker.drop_target).
     conflict: target_conflict
+    only_its_own_row: >
+      A drop acts on the row this very drag carries, and on nothing else.
+      A drag that ends anywhere but on a target leaves nothing behind, and
+      something dragged in from another app is refused: it must never move
+      or copy the row of an earlier, cancelled drag.
     suggestion: >
       a drop delegate on the scope bar's items that proposes move or copy
       from the modifier keys (unverified: that a row dragged out of a
@@ -379,7 +389,7 @@ row:
     text: "“<target>” already has a mapping for <chain>."
     buttons:
       - { label: Replace, does: "the event with replace: the target's mapping is removed" }
-      - { label: Keep Both, does: "the event without replace: both mappings stay on the same place and fire together; both rows show the duplicate status" }
+      - { label: Keep Both, does: "the event without replace: both mappings stay on the same place and fire together; both rows show the duplicate status (a test holds it with two active mappings)" }
       - { label: Cancel, default: true }
   context_menu:
     - Record on Controller…
@@ -387,6 +397,7 @@ row:
     - Enable / Disable
     - "Move to ▸ All Apps, then the known apps; without where the row is (MoveMapping); left out while no app is known"
     - "Copy to ▸ the same list (CopyMapping)"
+    - "Both lists tell the apps apart by bundle identifier, so two apps with the same name both show"
     - Delete
 
 menus:

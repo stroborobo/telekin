@@ -155,6 +155,7 @@ entity Telekin {
     permission_granted: Boolean
     open_at_login: Boolean
     front_app_id: String?     -- bundle identifier of the app in front, as macOS reports it; null while unknown or for an app without one
+    own_bundle_id: String     -- Telekin's own bundle identifier
     input_recordings: InputRecording with app = this
     running_recording: input_recordings where status = running
 }
@@ -700,11 +701,14 @@ rule SetStickMode {
 rule AddKnownApp {
     when: AddKnownApp(user, bundle_id, name)
     requires: not KnownApps.any(a => a.bundle_id = bundle_id)
+    requires: bundle_id != app.own_bundle_id
     ensures: KnownApp.created(bundle_id: bundle_id, name: name)
 
     -- Chosen from the apps running now: those with a Dock icon, without
     -- Telekin itself and without the apps already known. An app stays known
     -- without mappings, until it is removed.
+    -- Telekin itself is refused here too, not only left out of the list
+    -- (a test holds it): its mappings could never apply.
 }
 
 rule RemoveKnownApp {
@@ -736,6 +740,10 @@ rule FrontAppChanges {
     -- modifier keeps counting as held.
     -- With Telekin's own Settings in front only the general mappings
     -- apply: Telekin is never a known app.
+    -- Tests hold, each with a case that fails without the behaviour:
+    -- a modifier that only a mapping of the app being left uses, held
+    -- through the change; a running free-stick action (Move Mouse) that
+    -- ends when the app coming to the front replaces it.
 
     @guidance
         -- NSWorkspace.shared.frontmostApplication at start and
@@ -743,6 +751,11 @@ rule FrontAppChanges {
         -- watches for running games already listens to NSWorkspace.
         -- Unverified: that a game in full screen (World of Warcraft) is
         -- reported the same way; probe it before building on it.
+        -- Unverified: Telekin has no Dock icon (LSUIElement). After its
+        -- Settings window closes, the app the user is back in must count
+        -- as in front at once, also if macOS posts no activation for it;
+        -- probe it (probe/front-app.swift) and read the frontmost app
+        -- again when Settings closes if needed.
 }
 
 -- Recording an input chain --------------------------------
