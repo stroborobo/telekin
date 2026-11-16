@@ -305,8 +305,10 @@ menus:
       controller keeps LB, RB, LT, RT. A device type without a remembered
       description shows those of GameController's generic extended
       gamepad (GCController.withExtendedGamepad(): the same keys; L1, R1,
-      L2, R2) until a device of the type connects. The key as text only
-      for an input that neither describes
+      L2, R2) until a device of the type connects. A remembered
+      description shows exactly what its connected device shows (an input
+      the device gave no symbol: its name as text, as under gamepad); the
+      generic description is not mixed in key by key
     joy_con: >
       Telekin's own names stay the names (menu, tooltip); symbols from the
       same family as the gamepads, l.* on Joy-Con (L), r.* on Joy-Con (R):
@@ -560,6 +562,18 @@ previews:
     without a window. Bo works on the same machine while builds run.
     Exception: the real connection overlay, which is a non-activating panel
     and steals nothing
+  real_files: >
+    A debug run that renders previews or shows probes (the snapshot mode,
+    the overlay probes) never opens Telekin's real files, neither the
+    settings file nor the gamepad label cache: not at start and not when
+    it quits. Up to 1.2.9 it did when it quit: terminating runs the normal
+    quit handler, which creates the store, and the store loads both files
+    (a settings file of version 1 would be migrated, an unreadable one
+    moved aside). The comment in the code that says they are never opened
+    must become true. Until it is, no such run is started against the
+    real home folder; the fix is checked by reading the quit path, by a
+    test where the structure allows one, or by a run whose files are
+    throwaway copies, and the report says which
   device_page:
     - { id: populated, shows: "several layers, a tap_only row, rows with placeholders" }
     - { id: row_statuses, shows: "one row each: ok, incomplete, invalid, duplicate, disabled, key_combo without keys" }

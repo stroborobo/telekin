@@ -4,8 +4,8 @@ Handed over from the spec source; do not edit. Links into the spec
 source were removed at handover. Questions and spec proposals go into
 the report (`.claude/rules/autoforge.md`).
 
-- Source commit: `7eecc348984a8c55c7db02a252ce580ffcb9a3a7`
-- Handed over: 2026-11-16T16:38:57+01:00
+- Source commit: `a9f1ef39d518c4c5fce2e257d8e8a76bb00835f2`
+- Handed over: 2026-11-16T16:49:43+01:00
 - Standards:
   - `Decision rules.md`
   - `Spec defaults.md`
