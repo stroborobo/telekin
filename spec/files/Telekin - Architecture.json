@@ -27,9 +27,8 @@
       "path": "Sources/Telekin/UI",
       "imports": {
         "rule": "R5",
-        "active": false,
-        "allowed": ["SwiftUI", "AppKit", "Foundation", "TelekinCore"],
-        "note": "Views still call ServiceManagement and start an event tap; on when those are Outputs."
+        "active": true,
+        "allowed": ["SwiftUI", "AppKit", "Foundation", "TelekinCore"]
       }
     },
     {

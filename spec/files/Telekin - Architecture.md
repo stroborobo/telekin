@@ -120,6 +120,14 @@ non-zero exit, naming file, line and rule, when a rule is broken.
   - Why: unchanged edge lines keep what daily use has proven; the diff shows
     that they are unchanged, which a test by hand can't.
 
+- **AD-10** The row Settings follows (`layers.follow_row`) is an `Output`: the
+  reducer says which row and whether "Choose Action" gets the focus, the Store
+  publishes it for the list.
+  - Why: it is a command that happens once, not something that is true; as
+    state it would need a counter to make the same row count again, and every
+    view that reads the state would see it change.
+  - Rejected: Follow as part of `AppState`.
+
 # Smoke list
 
 By hand with real controllers, only for the points whose edge lines changed;
@@ -134,7 +142,6 @@ wiring, not macOS.
 
 # Open
 
-- Follow (the row Settings scrolls to): state or an `Output`.
 - `KeyRecorderField` starts an event tap from inside a view: edge code in the UI
   folder.
 - Previews may build states that internal setters no longer allow (not read).
