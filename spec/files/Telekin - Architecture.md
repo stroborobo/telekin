@@ -51,6 +51,7 @@ Paths and allowed imports are in the JSON (`modules`).
 | R4 | Whatever the user or a device causes is an `Event`; whatever the shell must do is an `Output`. Decisions are in the Core: the shell reduces, saves, performs and talks to macOS. | a Core test per flow and per decision; review |
 | R5 | Views send events and read state. They call no system API. | JSON: `imports` of `ui` |
 | R6 | An adapter that hands itself to a C callback lives as long as the app; per-device data lives inside it as values. Sources and timers that carry input run in the common run loop modes. | review; the smoke list |
+| R7 | Outside the Edge and the views, the shell calls no system framework: the composition root wires, the store reduces, saves, performs and publishes. | JSON: `imports` of `shell` |
 
 # Checks
 

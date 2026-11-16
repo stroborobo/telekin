@@ -37,7 +37,12 @@
     },
     {
       "id": "shell",
-      "path": "Sources/Telekin"
+      "path": "Sources/Telekin",
+      "imports": {
+        "rule": "R7",
+        "active": true,
+        "allowed": ["AppKit", "SwiftUI", "Foundation", "Combine", "os", "TelekinCore"]
+      }
     }
   ]
 }
