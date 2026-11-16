@@ -4,12 +4,12 @@ A macOS menu bar app that turns input from Joy-Cons into actions on the Mac: key
 First use: F12 for dictation in Claude Code from a button, so work doesn't need keyboard or mouse.
 You set up every mapping yourself in Settings.
 
-Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `087a1ed`; later spec 1.1.0, source commit `c61378d`; spec 1.1.1, source commit `32ea3e5`; spec 1.1.2, source commit `9dea672`; spec 1.2.0, source commit `dbe3c3a`; spec 1.2.1, source commit `59bd1c0`; spec 1.2.2, source commit `a04a821`).
+Built from the spec in `spec/` (vault folder `200 Activities/Developer/Telekin/Spec/`: `Telekin - Spec.allium`, `Telekin - UI.yaml`, vault commit `087a1ed`; later spec 1.1.0, source commit `c61378d`; spec 1.1.1, source commit `32ea3e5`; spec 1.1.2, source commit `9dea672`; spec 1.2.0, source commit `dbe3c3a`; spec 1.2.1, source commit `59bd1c0`; spec 1.2.2, source commit `a04a821`; spec 1.2.3, source commit `71b1729`).
 Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
 
-Version 1.2.2 (the build number is the commit count), 254 unit tests green. The gamepad support (1.2.0) has never run: no gamepad was at hand. Not published yet.
+Version 1.2.3 (the build number is the commit count), 302 unit tests green. The gamepad support (1.2.0) has never run: no gamepad was at hand. Not published yet.
 
 **Works, tested by Bo on the real Joy-Cons:**
 - Right Joy-Con (2026-10-11): key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, input recording, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.
@@ -30,6 +30,7 @@ Version 1.2.2 (the build number is the commit count), 254 unit tests green. The 
 
 ```sh
 make test      # unit tests (Swift Testing)
+make check     # the architecture rules from the spec snapshot (`tools/check.swift`)
 make app       # build and sign build/Telekin.app
 make run       # run the built app, log to build/app.log
 make install   # copy into /Applications and start it
@@ -83,6 +84,9 @@ Signing needs Bo's Apple Development certificate (Personal Team in Xcode) and Ap
 
 - fn flag (spec 1.2.1): the key event of an arrow, navigation or function key carries the fn flag by itself (`KeyStroke.events`, same set as `impliesFn`), also when the combo has no fn and without an fn key event, because system shortcuts on these keys (F12 as the Dictation shortcut) match only then. Not run against Dictation here: the spec's probe of 2026-11-15 is the evidence.
 - Gamepads (spec 1.2.0): `GamepadInput.swift` reads extended gamepads through GameController (`shouldMonitorBackgroundEvents` on, Joy-Cons skipped, never seized). Inputs are stored by GameController's element keys ("Button A", "Left Thumbstick Up"); `DeviceType.family` and `Input.stickID` are written to the settings file only for gamepads, so older files load unchanged. The names and SF Symbols come from the device (`DeviceLabels`, filled on connect; a key nobody described shows as itself, so a configured but unplugged gamepad shows keys until it connects). Sticks use `GamepadStick`, the Joy-Con's precise rules per stick with the device type's one dead zone; continuous actions read the stick of their mapping's input. The stick mode row is hidden for gamepads. Battery is percent everywhere (Joy-Con levels ×12.5): GameController's battery is polled on the 10 s tick; one with unknown state (the Elite 2) falls back to `BluetoothBattery` (Battery Service 0x180F/0x2A19 through CoreBluetooth, peripheral matched to the gamepad by name = `vendorName`, created 3 s after a connect only when needed, so Joy-Con-only setups never see the Bluetooth prompt). The Elite 2's paddles are not offered. Chips show only the input's SF Symbol (Joy-Con: fixed table in `Gamepad.swift`, `l.*`/`r.*` by side; gamepad: from the device), the name as tooltip and accessibility label; an input without a symbol shows its name; menus show symbol and name. **Untested on a device:** GameController events in the background, whether Input Monitoring is needed, the Bluetooth prompt and read, label and symbol names.
+
+- Layout (spec 1.2.3, refactoring stage 1, no behaviour change): `Sources/TelekinCore` is the Core, `Sources/Telekin/Edge` the adapters and everything whose job is a system framework (`JoyConHID`, `GamepadInput`, `ActionOutput`, `BluetoothBattery`, `GameWatcher`, `KeyboardLayout`, `Permission`, `KeyRecording`), `Sources/Telekin/UI` the views (and the menu bar item `StatusMenu`), the rest (`AppDelegate`, `Store`, `Log`, `main.swift`) stays in `Sources/Telekin`. `make check` reads `spec/files/Telekin - Architecture.json`.
+- The pure part of the adapters is in the Core and tested with reports built by hand: `JoyConLayout.handle(report:state:deadZonePercent:now:)` (`JoyConReports.swift`: report bytes, last state → next state, events, mode commands, battery, calibration request, log lines), `readGamepad(_:state:deadZonePercent:)` (`GamepadReports.swift`: a `GamepadSnapshot` of buttons and axes in place of `GCExtendedGamepad`) and `ActionEventState` (`ActionEvents.swift`: an `Output` → `SystemEvent` values for key, mouse button with click count, pointer step with drag mode, scroll; plus the stream tick). `JoyConHID`, `GamepadInput` and `ActionOutput` keep the transport: manager, callbacks, sending, timers, the pointer's position and the displays, and turn each `SystemEvent` into a `CGEvent`.
 
 ## Sources
 

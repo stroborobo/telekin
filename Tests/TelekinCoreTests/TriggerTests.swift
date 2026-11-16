@@ -141,6 +141,19 @@ let zrAlone = mapping([], .button("ZR"), key("F12"))
     #expect(state.devices.first?.taps.isEmpty == true)
 }
 
+@Test func aDisconnectWhileAnotherDeviceOfTheTypeStaysDropsNothingAndReleasesNothing() {
+    let a = mapping([], .button("A"), key("F12"))
+    let (state, outputs) = run(connected([a]), [
+        (.deviceConnected(joyConR), t0), (press("A"), t0), (.deviceDisconnected(joyConR), t0 + 1),
+    ])
+    #expect(outputs == [.actionStarted(a)])
+    #expect(state.devices.first?.held == [.button("A")], "held inputs stay as they are")
+    #expect(state.devices.first?.connected == true)
+    let (last, lastOutputs) = run(state, [(.deviceDisconnected(joyConR), t0 + 2)])
+    #expect(lastOutputs == [.actionEnded(a)])
+    #expect(last.devices.first?.held.isEmpty == true)
+}
+
 @Test func anUnconfiguredDeviceIsForgottenOnDisconnect() {
     let (connectedOnce, _) = reduce(AppState(), .deviceConnected(joyConR), now: t0)
     #expect(connectedOnce.devices.map(\.detected) == [true])
