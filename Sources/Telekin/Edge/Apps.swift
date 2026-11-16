@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 final class FrontApp {
     private var observer: NSObjectProtocol?
     private let onChange: (String?) -> Void
+    /// The app last reported, so `refresh` reports only a change.
+    private var reported: String?
 
     init(onChange: @escaping (String?) -> Void) { self.onChange = onChange }
 
@@ -15,9 +17,20 @@ final class FrontApp {
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            self?.reported = app?.bundleIdentifier
             self?.onChange(app?.bundleIdentifier)
         }
-        onChange(NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        reported = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        onChange(reported)
+    }
+
+    /// Reads the app in front again and reports it when it changed: Telekin has no Dock icon, and whether macOS
+    /// posts an activation for the app the user is back in after Settings closes is unverified.
+    func refresh() {
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        guard front != reported else { return }
+        reported = front
+        onChange(front)
     }
 }
 

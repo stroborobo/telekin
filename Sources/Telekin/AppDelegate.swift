@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var sticks = StickPositions()
     private var gamepads: GamepadInput?
     private var frontApp: FrontApp?
+    private var settingsClosing: NSObjectProtocol?
     /// Set when the normal start runs. A debug probe run returns before it, and its quit must not create the store.
     private var started = false
     // Lazy so the debug probe modes (snapshots, overlay probes) never open Bo's real files (the settings file and the
@@ -110,6 +111,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.setContentSize(NSSize(width: 1000, height: 520))
             window.isReleasedWhenClosed = false
             window.center()
+            // The app the user is back in must count as in front at once (FrontAppChanges): read it again now and
+            // once the focus has moved.
+            settingsClosing = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: window, queue: .main
+            ) { [weak self] _ in
+                self?.frontApp?.refresh()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.frontApp?.refresh() }
+            }
             settingsWindow = window
         } else if settingsWindow?.isVisible == false {
             // Every opening applies the initial selection to the current devices. The view stays: building a new
