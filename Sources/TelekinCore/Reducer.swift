@@ -289,7 +289,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         }
 
     case let .addKnownApp(bundleID, name):
-        guard !next.apps.contains(where: { $0.bundleID == bundleID }) else { break }
+        guard bundleID != next.ownBundleID, !next.apps.contains(where: { $0.bundleID == bundleID }) else { break }
         next.apps.append(KnownApp(bundleID: bundleID, name: name))
 
     case let .removeKnownApp(bundleID):

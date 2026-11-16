@@ -20,7 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Telekin/settings.json")),
         labelCache: LabelCacheFile(url: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Telekin/gamepad-labels.json")))
+            .appendingPathComponent("Telekin/gamepad-labels.json")),
+        ownBundleID: AppCatalog.own)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
@@ -104,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                   styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
             window.contentViewController = NSHostingController(rootView: SettingsView(
-                store: store, directory: AppDirectory(running: AppCatalog.running, icon: AppCatalog.icon, own: AppCatalog.own)))
+                store: store, directory: AppDirectory(running: AppCatalog.running, icon: AppCatalog.icon)))
             window.toolbarStyle = .unified
             window.setContentSize(NSSize(width: 1000, height: 520))
             window.isReleasedWhenClosed = false

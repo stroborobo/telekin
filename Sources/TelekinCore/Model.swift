@@ -46,9 +46,9 @@ public struct RunningApp: Hashable, Sendable {
 extension AppState {
     /// What "+" in the scope bar offers: the running apps (with a Dock icon, as the shell lists them) by name,
     /// without Telekin itself and without the apps already known.
-    public func addableApps(from running: [RunningApp], own: String?) -> [RunningApp] {
+    public func addableApps(from running: [RunningApp]) -> [RunningApp] {
         running
-            .filter { app in app.bundleID != own && !apps.contains { $0.bundleID == app.bundleID } }
+            .filter { app in app.bundleID != ownBundleID && !apps.contains { $0.bundleID == app.bundleID } }
             .reduce(into: [RunningApp]()) { unique, app in if !unique.contains(where: { $0.bundleID == app.bundleID }) { unique.append(app) } }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
@@ -269,6 +269,9 @@ public struct AppState: Equatable, Sendable {
     public internal(set) var apps: [KnownApp] = []
     /// The bundle identifier of the app in front, as macOS reports it; nil while unknown or for an app without one.
     public internal(set) var frontAppID: String?
+    /// Telekin's own bundle identifier, set at start; nil only where the build has none (a bare debug executable).
+    /// Never a known app: its mappings could never apply, since Telekin is in front only while Settings is.
+    public internal(set) var ownBundleID: String?
     /// Mappings whose action is held down (trigger) or streaming (continuous).
     public var running: Set<UUID> = []
     /// At most one input recording runs; completed and cancelled ones are gone.
@@ -287,8 +290,10 @@ public struct AppState: Equatable, Sendable {
 
     /// At start: the stored settings, nothing connected; a gamepad type that isn't connected shows what its
     /// device described last, when the cache has it.
-    public init(settings: [DeviceSettings], apps: [KnownApp] = [], rememberedLabels: [DeviceType: InputLabels] = [:]) {
+    public init(settings: [DeviceSettings], apps: [KnownApp] = [], rememberedLabels: [DeviceType: InputLabels] = [:],
+                ownBundleID: String? = nil) {
         self.apps = apps
+        self.ownBundleID = ownBundleID
         self.rememberedLabels = rememberedLabels
         devices = settings.map(KnownDeviceType.init(settings:))
         for index in devices.indices {

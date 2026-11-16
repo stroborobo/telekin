@@ -9,10 +9,8 @@ struct AppDirectory {
     var running: () -> [RunningApp]
     /// The app's icon; the generic app icon while the app can't be found.
     var icon: (String) -> NSImage
-    /// Telekin's own bundle identifier: never offered.
-    var own: String?
 
-    static let none = AppDirectory(running: { [] }, icon: { _ in NSImage() }, own: nil)
+    static let none = AppDirectory(running: { [] }, icon: { _ in NSImage() })
 }
 
 /// An item of the scope bar a row can be dropped on: All Apps or one app.

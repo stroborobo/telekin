@@ -184,7 +184,15 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
     let running = [RunningApp(bundleID: "com.apple.Safari", name: "Safari"), RunningApp(bundleID: wow, name: "World of Warcraft"),
                    RunningApp(bundleID: "de.kbct.telekin", name: "Telekin"), RunningApp(bundleID: "md.obsidian", name: "Obsidian"),
                    RunningApp(bundleID: "com.apple.finder", name: "Finder"), RunningApp(bundleID: "md.obsidian", name: "Obsidian")]
-    #expect(world([]).addableApps(from: running, own: "de.kbct.telekin").map(\.name) == ["Finder", "Obsidian", "Safari"])
+    var state = world([])
+    state.ownBundleID = "de.kbct.telekin"
+    #expect(state.addableApps(from: running).map(\.name) == ["Finder", "Obsidian", "Safari"])
+}
+
+@Test func telekinItselfIsNeverAddedAsAnApp() {
+    let start = AppState(settings: [], ownBundleID: "de.kbct.telekin")
+    let (state, _) = run(start, [(.addKnownApp(bundleID: "de.kbct.telekin", name: "Telekin"), t0)])
+    #expect(state.apps.isEmpty)
 }
 
 // MARK: moving and copying
@@ -228,6 +236,33 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
     #expect(outputs == [.followRow(id, focusAction: false)])
     #expect(applying(state) == [id], "the general one is replaced in the app")
     #expect(state.known(joyConR)!.settings!.isReplaced(general, frontApp: wow))
+}
+
+@Test func aModifierOnlyTheLeftAppUsesStaysHeldThroughAChangeAwayAndBack() {
+    // ZL is a modifier only in World of Warcraft ("ZL+A"); Claude has no mapping that uses it.
+    let zlA = forApp(wow, mapping([.button("ZL")], .button("A"), key("F5")))
+    let (state, outputs) = run(world([zlA], front: wow), [(press("ZL"), t0), (.frontAppChanged(claude), t0 + 1),
+                                                          (.frontAppChanged(wow), t0 + 2), (press("A"), t0 + 3)])
+    #expect(outputs == [.actionStarted(zlA)])
+    #expect(state.running == [zlA.id])
+}
+
+@Test func aRunningFreeStickActionEndsWhenTheAppComingToTheFrontReplacesIt() {
+    let mouse = mapping([], .freeStick, Action(effect: .mouseMove, keys: nil))
+    let up = forApp(wow, mapping([], .stick(.up), key("W")))
+    let (state, outputs) = run(world([mouse, up], front: claude), [(.inputPressed(joyConR, .freeStick), t0),
+                                                                    (.frontAppChanged(wow), t0 + 1)])
+    #expect(outputs == [.actionStarted(mouse), .actionEnded(mouse)])
+    #expect(state.running.isEmpty)
+}
+
+@Test func keepBothLeavesTwoActiveMappingsThatBothShowTheDuplicateStatus() {
+    let general = mapping([], .button("A"), key("Return"))
+    let own = forApp(wow, mapping([], .button("A"), key("Space")))
+    let (kept, _) = run(world([general, own]), [(.moveMapping(general.id, to: wow, replace: false), t0)])
+    let settings = kept.known(joyConR)!.settings!
+    #expect(settings.status(of: kept.mapping(general.id)!) == .duplicate)
+    #expect(settings.status(of: kept.mapping(own.id)!) == .duplicate)
 }
 
 @Test func replaceRemovesTheTargetsMappingsOnTheSamePlaceKeepBothLeavesDuplicates() {

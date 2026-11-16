@@ -28,11 +28,12 @@ final class Store: ObservableObject {
     private let labelCache: LabelCacheFile
     var perform: (Output) -> Void = { _ in }
 
-    init(file: SettingsFile, labelCache: LabelCacheFile) {
+    init(file: SettingsFile, labelCache: LabelCacheFile, ownBundleID: String?) {
         self.file = file
         self.labelCache = labelCache
         let loaded = file.load()
-        state = AppState(settings: loaded.devices, apps: loaded.apps, rememberedLabels: labelCache.load())
+        state = AppState(settings: loaded.devices, apps: loaded.apps, rememberedLabels: labelCache.load(),
+                         ownBundleID: ownBundleID)
         storageError = loaded.error
         if let error = loaded.error { log(error) }
     }

@@ -111,8 +111,7 @@ enum Sample {
                 NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
                 return true
             }
-        },
-        own: nil)
+        })
 
     static let statuses: KnownDeviceType = {
         let duplicate = key("Delete")
