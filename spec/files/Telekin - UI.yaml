@@ -98,7 +98,7 @@ device_page:
           - label: "Remove “<app>”…"
             when: scope_picker shows an app
             event: RemoveKnownApp
-            confirm: "when the app has mappings: says how many, and that they go on every controller; the button reads Remove 1 Mapping or Remove <n> Mappings"
+            confirm: "when the app has mappings: says how many, and that they go on every controller; the button reads Remove 1 Mapping or Remove <n> Mappings; Remove Device counts the same way"
             then: scope_picker shows All Apps
         suggestion: "a toolbar menu; a confirmation dialog before removing"
   scope_picker:
@@ -167,7 +167,7 @@ device_page:
     text: "Telekin can't send input to macOS until it has Accessibility access."
     button: { label: "Grant Access…", opens: accessibility_pane_deep_link }
     suggestion: "a custom row with a tinted rounded background and a link-style button"
-  content: [layers, controller_settings]
+  content: [layers, controller_settings, extra_modifiers]
   empty_state:
     when: no mappings (under All Apps; an app without mappings shows layers.scope.app.empty)
     title: No Mappings
@@ -221,6 +221,16 @@ layers:
         title: "No Mappings for <app>"
         text: Press + and then the buttons on your controller. The mappings from All Apps below keep working.
       suggestion: "the same list; the general rows as disabled rows in sections after a plain header row"
+  extra_modifier_layer:
+    when: >
+      An extra modifier (extra_modifiers) of the shown part, All Apps or
+      the app, has no mapping there whose modifier set is exactly this one
+      button.
+    shows: an empty layer under its title "<chip> held", at its place in section_order
+    text: "No mappings. Telekin does nothing while <button> is held."
+    look: one muted line in the layer's group; not selectable
+    why: without it nothing above the block tells why a row stays quiet while that button is held
+    in_an_apps_view: an app's extra modifier among the app's layers, a general one among the dimmed layers below All Apps
   suggestion: >
     a list with selection and one section per layer, inset style.
     A grouped form looks closer to System Settings but has no row selection,
@@ -642,6 +652,29 @@ connection_overlay:
     mouse events, hosting the SwiftUI pill (NSHostingView); position from
     the status item's button.window frame; the ring a trimmed Circle stroke
 
+extra_modifiers:
+  label: Modifiers
+  shows: ExtraModifier of the device type for the shown scope (scope_picker)
+  place: the last block of the view, in every scope; under All Apps below controller_settings
+  row:
+    label: { all_apps: Also Modifiers, app: "Also Modifiers in <app>" }
+    chips: >
+      One chip per extra modifier, in canonical input order, with the
+      button's symbol as everywhere (menus.input_labels). In an app's view
+      the general ones come first, dimmed, with the tooltip "From All
+      Apps."; they are removed under All Apps.
+    remove: "a small x in the chip while it is hovered, and ⌫ on the focused chip (RemoveExtraModifier); no confirmation"
+    add:
+      look: a dashed chip with a plus, after the chips
+      opens: >
+        a menu of the device type's buttons and stick directions as in
+        menus.input_menu, without Record on Controller, without Free, and
+        without the buttons already listed for this scope
+      event: AddExtraModifier for the shown scope
+  help: "While one of these is held, only mappings that name it fire."
+  empty: the row with the add chip alone and the help line
+  suggestion: "a grouped form row like the Stick block; its own view taking the device type and the scope"
+
 controller_settings:
   label: Stick
   scope: shown under All Apps only (scope_picker); the settings are the device type's, the same in every app
@@ -730,6 +763,7 @@ previews:
     - { id: scope_app, shows: "an app selected among three, two with a count and one without mappings dimmed: its own layers on top, below them All Apps dimmed, one general row marked Replaced, Override on a hovered general row" }
     - { id: scope_drag, shows: "a row dragged onto an app in the scope bar: only what Telekin draws: the target highlighted. Pointer and drag image are the system's and not drawn" }
     - { id: scope_app_empty, shows: "an app without mappings on this device type: the hint above the dimmed general rows" }
+    - { id: scope_modifiers, shows: "an app with one extra modifier: its chip in the Modifiers block, the empty layer for it among the app's layers, the tap badge on the app's mapping for that button" }
   input_recording_overlay:
     - { id: waiting, shows: "nothing pressed yet, countdown running" }
     - { id: partial, shows: "two chips plus \"?\"" }
@@ -742,7 +776,7 @@ previews:
     - { id: page_switch, shows: "a device page and General side by side: identical window chrome (P7)" }
   by_hand:
     note: Open menus can't be previewed; check them in the running app.
-    items: [input_menu, effect_menu, modifier_menu, key_menu, context_menu, scope_picker.add_app, "context_menu's Move to and Copy to", "row.drag with ⌥ and ⌘", target_conflict]
+    items: [input_menu, effect_menu, modifier_menu, key_menu, context_menu, scope_picker.add_app, "context_menu's Move to and Copy to", "row.drag with ⌥ and ⌘", target_conflict, "extra_modifiers.row.add and remove"]
 
 decisions:
   - id: DD-01
@@ -975,3 +1009,18 @@ decisions:
       The apps are one list for all device types, so an app can be listed
       on a page where it has nothing; without the count that only shows
       after selecting it
+  - id: DD-29
+    topic: A button another program reads as a modifier
+    chosen: >
+      Extra modifiers: a list per device type and scope of buttons that
+      count as modifiers without a mapping (Bo, 2026-11-19)
+    reason: >
+      Modifiers are implicit (DD-04), so a button no mapping uses as one is
+      invisible: "Menu -> Esc" also fired with LT held, where World of
+      Warcraft reads LT + Menu itself. The list only adds to the implicit
+      modifiers, so DD-04 stands and no mapping can become invalid
+    rejected:
+      - { option: "A Do Nothing action on LT + Menu", reason: "Smallest to build and the same behaviour, but a placeholder row says by a detour what the list says directly" }
+      - { option: "A switch per app between fixed and implicit modifiers", reason: "With a fixed list a mapping whose modifier isn't listed becomes invalid or is added silently; two models side by side" }
+      - { option: "A switch on the mapping: only when nothing else is held", reason: "Pressing Menu while the stick is pushed must still work; what counts as nothing else is unclear" }
+      - { option: "Adding by pressing the button on the controller", reason: "A menu works while nothing is connected and needs no second recording mode" }

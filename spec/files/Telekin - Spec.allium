@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.3.0
+-- version: 1.4.0
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -9,6 +9,7 @@
 --   profile (Xbox, PlayStation and others), first an Xbox Elite 2.
 -- Includes: device types and their connections, mappings (modifier set,
 --   input, action), mappings for one app that lie over the general ones,
+--   extra modifiers (buttons that count as modifiers without a mapping),
 --   input recording, triggering actions, the permission
 --   to send events, the battery level shown in an overlay on connect and
 --   when it runs low (where the device reports one), a battery log for
@@ -175,8 +176,12 @@ entity KnownDeviceType {
 
     connected: connected_count > 0
     detected: connected and not configured
+    extra_modifiers: ExtraModifier with owner = this
     applying_mappings: mappings where applies
+    -- What counts as a modifier now: every input an applying mapping uses
+    -- as one (implicit, as before), plus the extra modifiers that apply.
     modifier_inputs: union_of(applying_mappings, m => m.modifiers)
+        + (extra_modifiers where applies -> input)
     held_inputs: held -> input
     held_modifiers: held where input in modifier_inputs -> input
     battery_low: battery_level != null and battery_level <= config.battery_low_percent
@@ -204,7 +209,37 @@ entity KnownApp {
     name: String              -- as macOS showed it when the app was added; shown also while the app isn't running
 
     mappings: Mapping with for_app = this
+    extra_modifiers: ExtraModifier with for_app = this
     in_front: app.front_app_id = bundle_id
+}
+
+-- A button the user declared a modifier for one device type, in general
+-- (for_app = null) or for one app, without a mapping that uses it.
+-- While it is held, only mappings that name it among their modifiers
+-- fire; with none, Telekin does nothing.
+-- For buttons another program reads as modifiers itself. Example: World
+-- of Warcraft opens the inventory on "LT + Menu", and Telekin maps
+-- "Menu -> Esc" for World of Warcraft. Without more, LT + Menu would
+-- also send Esc, which closes the inventory again. With LT as an extra
+-- modifier for World of Warcraft, Menu alone sends Esc and LT + Menu
+-- sends nothing.
+-- Modifiers stay implicit otherwise: a mapping's modifiers need not be
+-- declared, and no mapping becomes invalid through this list.
+-- Stored in the settings file. An older Telekin can't read them and
+-- must not drop them silently, so the format version goes up (4); the
+-- version 3 file is kept beside the new one (settings.v3.json), as the
+-- earlier ones were. A version 3 file is read as it is, with no extra
+-- modifiers.
+entity ExtraModifier {
+    owner: KnownDeviceType
+    for_app: KnownApp?
+    input: Input
+
+    applies: for_app = null or for_app?.in_front = true
+
+    invariant FreeStickNeverExtraModifier {
+        input.stick != free
+    }
 }
 
 -- One mapping: modifiers (a set, order irrelevant), an input and an
@@ -227,9 +262,13 @@ entity Mapping {
     -- the row shows, so it doesn't follow the app in front: a general
     -- mapping looks at the general ones, an app's mapping at the general
     -- ones and its app's.
-    tap_only: input != null and owner.mappings.any(m =>
+    -- The same when the input is an extra modifier there.
+    tap_only: input != null and (owner.mappings.any(m =>
         m.is_active and input in m.modifiers
         and (m.for_app = null or m.for_app = for_app))
+        or owner.extra_modifiers.any(e =>
+            e.input = input
+            and (e.for_app = null or e.for_app = for_app)))
     -- The mappings on the same place of the controller, this one among
     -- them: same modifier set and the same input, or the free stick against
     -- any direction of the same stick. They would fire together.
@@ -660,6 +699,8 @@ rule RemoveDeviceType {
     ensures:
         for m in known.mappings:
             not exists m
+        for e in known.extra_modifiers:
+            not exists e
         known.configured = false
         known.dead_zone_percent = config.default_dead_zone_percent
         known.stick_mode = precise
@@ -711,12 +752,41 @@ rule AddKnownApp {
     -- (a test holds it): its mappings could never apply.
 }
 
+rule AddExtraModifier {
+    when: AddExtraModifier(user, known, for_app?, input)
+    requires: app.running_recording.count = 0
+    requires: input.stick != free
+    requires: not known.extra_modifiers.any(e =>
+        e.input = input and e.for_app = for_app)
+    ensures:
+        known.configured = true
+        ExtraModifier.created(owner: known, for_app: for_app, input: input)
+
+    -- Chosen from the device type's buttons and stick directions, so it
+    -- works while no device is connected. The same button may be an extra
+    -- modifier in general and for an app; the app's entry changes nothing
+    -- then. It counts from the next press: a button held while it is
+    -- added or removed keeps the role it was pressed with.
+    -- Tests hold: with an extra modifier held and no mapping that names
+    -- it, a mapping without modifiers doesn't fire; a mapping that names
+    -- it fires; an app's extra modifier counts only while that app is in
+    -- front; the modifier's own mapping fires on a tap only.
+}
+
+rule RemoveExtraModifier {
+    when: RemoveExtraModifier(user, extra)
+    requires: app.running_recording.count = 0
+    ensures: not exists extra
+}
+
 rule RemoveKnownApp {
     when: RemoveKnownApp(user, known_app)
     requires: app.running_recording.count = 0
     ensures:
         for m in known_app.mappings:
             not exists m
+        for e in known_app.extra_modifiers:
+            not exists e
         not exists known_app
 
     -- Removes the app's mappings on every device type; the general
@@ -1100,6 +1170,9 @@ surface DeviceSettings {
         for a in KnownApps:
             a.name
             a.bundle_id
+        for e in known.extra_modifiers:
+            e.for_app
+            e.input
         for m in known.mappings:
             m.for_app
             m.same_place
@@ -1115,6 +1188,9 @@ surface DeviceSettings {
         AddKnownApp(user, bundle_id, name)
         for a in KnownApps:
             RemoveKnownApp(user, a)
+        AddExtraModifier(user, known, for_app?, input)
+        for e in known.extra_modifiers:
+            RemoveExtraModifier(user, e)
         RemoveDeviceType(user, known) when known.configured
         SetDeadZone(user, known, percent) when known.configured
         SetStickMode(user, known, mode)
