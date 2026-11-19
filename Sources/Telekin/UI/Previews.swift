@@ -109,6 +109,14 @@ enum Sample {
         return known
     }()
 
+    /// World of Warcraft with ZR and R as extra modifiers and no ZR mapping of its own; All Apps has its ZR layer.
+    static let twoExtraModifiers: KnownDeviceType = {
+        var known = withExtraModifier
+        known.settings?.extraModifiers = [ExtraModifier(forApp: wow.bundleID, .button("ZR")),
+                                          ExtraModifier(forApp: wow.bundleID, .button("R"))]
+        return known
+    }()
+
     /// Coloured squares stand in for the apps' icons, as in the mockup.
     static let directory = AppDirectory(
         running: { [RunningApp(bundleID: "com.apple.finder", name: "Finder"), RunningApp(bundleID: "md.obsidian", name: "Obsidian"),
@@ -158,6 +166,29 @@ func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil
 }
 
 let allApps = [Sample.claude, Sample.wow, Sample.teams]
+
+/// The page after a scope change (`layers.extra_modifier_layer.only_its_own_scope`): World of Warcraft has ZR and R as
+/// extra modifiers, All Apps has ZR layers of its own; it opens in World of Warcraft and switches to All Apps.
+struct ScopeSwitch: View {
+    let known: KnownDeviceType
+    @State private var scope: String? = Sample.wow.bundleID
+    @StateObject private var store: Store
+
+    init(_ known: KnownDeviceType) {
+        self.known = known
+        _store = StateObject(wrappedValue: Store(previewing: Sample.state(known, apps: allApps)))
+    }
+
+    var body: some View {
+        NavigationStack {
+            DeviceDetail(known: known, store: store, scope: $scope, directory: Sample.directory)
+        }
+        .task {
+            try? await Task.sleep(for: .milliseconds(300))
+            scope = nil
+        }
+    }
+}
 /// The general B row, hovered in Claude's view (Override shows).
 let hoveredGeneral = Sample.populated.mappings[4].id
 /// The general ZR + A row: dragged onto Claude in the drag preview.

@@ -73,6 +73,8 @@ enum Snapshots {
             // Extra modifiers (UI.yaml previews scope_modifiers): tall enough to show the Modifiers block.
             Case(name: "device-scope-modifiers", size: CGSize(width: 900, height: 1100), view: AnyView(Telekin.page(
                 Sample.withExtraModifier, apps: allApps, scope: Sample.wow))),
+            // Back to All Apps from an app with extra modifiers: only the general layers (only_its_own_scope).
+            Case(name: "device-scope-back", size: CGSize(width: 900, height: 1100), view: AnyView(ScopeSwitch(Sample.twoExtraModifiers))),
             overlayCase("overlay-connected-100", Sample.r.name, 100, low: false),
             overlayCase("overlay-connected-50", Sample.r.name, 50, low: false),
             overlayCase("overlay-low-25", Sample.l.name, 25, low: true),

@@ -73,6 +73,9 @@ struct LayerList<Footer: View>: View {
                     }
                     .padding(.horizontal, pagePadding)
                     .padding(.bottom, 14)
+                    // One identity per scope: both scopes have layers with the same ids (same modifier sets), and
+                    // the lazy stack kept the app's rows under All Apps after a scope change (only_its_own_scope).
+                    .id(scope)
                 }
                 .onChange(of: store.follow) { _, follow in
                     // A row of another scope (a copy into another app) is not shown: never select it unseen.
