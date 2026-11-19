@@ -672,13 +672,13 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 
 ## Round: extra modifiers (snapshot 1.4.0, source `6cf1226`)
 
-### Task 64: Extra modifiers in the core
+### Task 64: Extra modifiers in the core ✅
 **Acceptance:** add/remove (refused while recording, twice, for an unknown app; add configures the type); removing an app or device type removes them; they count as modifiers while they apply; tap_only; the four tests of AddExtraModifier; empty layers. **Verification:** `make test`. **Scope:** M
 
-### Task 65: Settings file version 4
+### Task 65: Settings file version 4 ✅
 **Acceptance:** extra modifiers round-trip; v3 kept as settings.v3.json and rewritten; v1/v2 still migrate; unknown app, twice, free stick, or extras in a v3 file are unreadable. **Verification:** `make test`. **Scope:** S
 
-### Task 66: Modifiers block and empty layer in the UI
+### Task 66: Modifiers block and empty layer in the UI ✅
 **Acceptance:** the block last in every scope (chips, x on hover, ⌫, dashed add chip with the input menu without Free and listed buttons; general ones dimmed in an app's view), the empty layer line, Remove Device counts "1 Mapping", preview `scope_modifiers` in the snapshots. **Verification:** `make app`, snapshots against 1.3.1. **Scope:** M
 
-### Task 67: README, version 1.4.0, report
+### Task 67: README, version 1.4.0, report ✅
