@@ -35,7 +35,7 @@ struct LayerList<Footer: View>: View {
     @Binding var keyRecordingRow: UUID?
     @Binding var keyDrafts: [UUID: Set<KeyModifier>]
     @FocusState private var focused: Bool
-    /// Below the last card, scrolling with the layers.
+    /// Below the last card, scrolling with the layers; in every scope.
     @ViewBuilder let footer: Footer
 
     var body: some View {
@@ -47,7 +47,7 @@ struct LayerList<Footer: View>: View {
                     // for 12 rows or 100 (measured: 110 -> 40 ms to switch at 12 rows, 960 -> 50 ms at 100).
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if let scope {
-                            if shownLayers.isEmpty { AppHint(name: appName(scope)) }
+                            if settings.mappings(forApp: scope).isEmpty { AppHint(name: appName(scope)) }
                             ForEach(shownLayers) { layer in
                                 title(layer)
                                 card(layer, columns, general: nil)
@@ -62,6 +62,7 @@ struct LayerList<Footer: View>: View {
                                 title(layer)
                                 card(layer, columns, general: scope)
                             }
+                            footer
                         } else {
                             ForEach(shownLayers) { layer in
                                 title(layer)
@@ -120,6 +121,16 @@ struct LayerList<Footer: View>: View {
     /// `general`: the app whose view shows these general rows, dimmed and not edited.
     private func card(_ layer: Layer, _ columns: RowColumns, general app: String?) -> some View {
         LazyVStack(spacing: 0) {
+            if layer.rows.isEmpty, let modifier = layer.modifiers.first {
+                // An extra modifier without mappings of its own (layers.extra_modifier_layer).
+                Text("No mappings. Telekin does nothing while \(runtime.label(of: modifier.input).name) is held.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .opacity(app == nil ? 1 : 0.5)
+            }
             ForEach(Array(layer.rows.enumerated()), id: \.element.id) { index, row in
                 if index > 0 { Divider() }
                 if let app {

@@ -125,8 +125,7 @@ struct MappingRowView: View {
                 Text("tap")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .help("\(runtime.label(of: input).name) is a modifier in \(chainsUsing(input)). "
-                          + "Only a short press triggers this; holding and dragging don't work.")
+                    .help(tapHelp(input))
             }
             controls
         }
@@ -164,6 +163,14 @@ struct MappingRowView: View {
 
     private func setChain(modifiers: Set<Modifier>, input: Input?) {
         store.send(.setChain(row.id, modifiers: modifiers, input: input))
+    }
+
+    /// Why the row fires on a tap only: the chains that hold its input as a modifier, or the Modifiers block.
+    private func tapHelp(_ input: Input) -> String {
+        let name = runtime.label(of: input).name
+        let chains = chainsUsing(input)
+        return (chains.isEmpty ? "\(name) is listed under Modifiers. " : "\(name) is a modifier in \(chains). ")
+            + "Only a short press triggers this; holding and dragging don't work."
     }
 
     private func chainsUsing(_ input: Input) -> String {

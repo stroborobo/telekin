@@ -133,7 +133,7 @@ struct SettingsView: View {
         .confirmationDialog("Remove \(currentDevice?.deviceType.name ?? "device") and all its mappings?",
                             isPresented: $confirmingRemoval) {
             if let device = currentDevice {
-                Button("Remove \(device.mappings.count) Mappings", role: .destructive) {
+                Button("Remove \(mappings(device.mappings.count, "Mapping"))", role: .destructive) {
                     store.send(.removeDeviceType(device.deviceType))
                 }
             }

@@ -98,6 +98,17 @@ enum Sample {
         own(wow, row([], .button("A"), key("Space"))),
     ])
 
+    /// World of Warcraft reads R as a modifier itself (UI.yaml previews scope_modifiers): R is its extra modifier, its
+    /// layer "R held" is empty, and its own R row fires on a tap only.
+    static let withExtraModifier: KnownDeviceType = {
+        var known = device(withApps.mappings + [
+            own(wow, row([], .button("+"), key("Esc"))),
+            own(wow, row([], .button("R"), key("Tab"))),
+        ])
+        known.settings?.extraModifiers = [ExtraModifier(forApp: wow.bundleID, .button("R"))]
+        return known
+    }()
+
     /// Coloured squares stand in for the apps' icons, as in the mockup.
     static let directory = AppDirectory(
         running: { [RunningApp(bundleID: "com.apple.finder", name: "Finder"), RunningApp(bundleID: "md.obsidian", name: "Obsidian"),
@@ -183,6 +194,9 @@ let draggedGeneral = Sample.populated.mappings[1].id
     both { page(Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.claude.bundleID)) }
 }
 #Preview("device: scope, app empty") { both { page(Sample.withApps, apps: allApps, scope: Sample.teams) } }
+#Preview("device: scope, modifiers") {
+    both { page(Sample.withExtraModifier, apps: allApps, scope: Sample.wow) }
+}
 
 func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false) -> some View {
     InputRecordingSheet(runtime: DeviceRuntime(deviceType: Sample.r), chain: chain, startedAt: Date(), timeout: 10,

@@ -14,13 +14,16 @@ struct Chip: View {
     var name: String?
     /// An input without a symbol: its short name drawn like a symbol (thin rounded outline, small bold letters).
     var outlined = false
+    /// Instead of the name as tooltip.
+    var tooltip: String?
 
     /// An input as its symbol alone; one without a symbol as its name in a symbol-like outline.
-    init(input: Input, on runtime: DeviceRuntime, dimmed: Bool = false, live: Bool = false) {
+    init(input: Input, on runtime: DeviceRuntime, dimmed: Bool = false, live: Bool = false, tooltip: String? = nil) {
         let label = runtime.label(of: input)
         self.init(text: label.symbol == nil ? label.name : "", dimmed: dimmed, live: live, symbol: label.symbol,
                   name: label.name)
         outlined = label.symbol == nil
+        self.tooltip = tooltip
     }
 
     init(text: String, dimmed: Bool = false, dashed: Bool = false, live: Bool = false, symbol: String? = nil, name: String? = nil) {
@@ -55,7 +58,7 @@ struct Chip: View {
                 Text(text)
             }
         }
-        .help(name ?? "")
+        .help(tooltip ?? name ?? "")
         .accessibilityLabel(name ?? text)
         .font(.callout.weight(.medium))
         .foregroundStyle(dimmed || dashed ? Color.secondary : Color.primary)

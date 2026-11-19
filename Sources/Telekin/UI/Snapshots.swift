@@ -70,6 +70,9 @@ enum Snapshots {
                 Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.claude.bundleID)))),
             Case(name: "device-scope-app-empty", size: page, view: AnyView(Telekin.page(
                 Sample.withApps, apps: allApps, scope: Sample.teams))),
+            // Extra modifiers (UI.yaml previews scope_modifiers): tall enough to show the Modifiers block.
+            Case(name: "device-scope-modifiers", size: CGSize(width: 900, height: 1100), view: AnyView(Telekin.page(
+                Sample.withExtraModifier, apps: allApps, scope: Sample.wow))),
             overlayCase("overlay-connected-100", Sample.r.name, 100, low: false),
             overlayCase("overlay-connected-50", Sample.r.name, 50, low: false),
             overlayCase("overlay-low-25", Sample.l.name, 25, low: true),

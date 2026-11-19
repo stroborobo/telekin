@@ -44,6 +44,18 @@ extension DeviceSettings {
     }
 }
 
+extension DeviceSettings {
+    /// The chips of the Modifiers block for a scope, in canonical input order: in an app's view the general ones
+    /// first (shown dimmed, removed under All Apps), then the app's (`extra_modifiers.row.chips`).
+    public func extraModifierChips(forApp app: String?) -> [ExtraModifier] {
+        let order = canonicalOrder(of: deviceType)
+        let sorted = { (scope: String?) in
+            extraModifiers.filter { $0.forApp == scope }.sorted { (order[$0.modifier.input] ?? Int.max) < (order[$1.modifier.input] ?? Int.max) }
+        }
+        return (app == nil ? [] : sorted(nil)) + sorted(app)
+    }
+}
+
 private func canonicalOrder(of type: DeviceType) -> [Input: Int] {
     Dictionary(inputs(of: type).enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
 }

@@ -129,3 +129,14 @@ private let zr = Modifier.button("ZR")
     #expect(layers.first { $0.modifiers == [.button("R")] }?.rows == [zrB], "R has a layer: no empty one")
     #expect(settings.layers.map(\.modifiers) == [[.button("Y")]], "the general one among the general layers")
 }
+
+@Test func theModifiersBlockShowsTheGeneralOnesFirstInAnAppsViewEachInCanonicalOrder() {
+    let extras = [ExtraModifier(forApp: wow, .button("R")), ExtraModifier(zr), ExtraModifier(.button("A")),
+                  ExtraModifier(forApp: claude, .button("B"))]
+    let settings = world([], extras: extras).known(joyConR)!.settings!
+    let order = settings.extraModifierChips(forApp: nil).map(\.modifier)
+    #expect(Set(order) == [zr, .button("A")])
+    let inWoW = settings.extraModifierChips(forApp: wow)
+    #expect(inWoW.map(\.forApp) == [nil, nil, wow])
+    #expect(Array(inWoW.prefix(2)) == settings.extraModifierChips(forApp: nil), "the same order in both views")
+}
