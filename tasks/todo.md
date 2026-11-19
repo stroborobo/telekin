@@ -682,3 +682,15 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 **Acceptance:** the block last in every scope (chips, x on hover, ⌫, dashed add chip with the input menu without Free and listed buttons; general ones dimmed in an app's view), the empty layer line, Remove Device counts "1 Mapping", preview `scope_modifiers` in the snapshots. **Verification:** `make app`, snapshots against 1.3.1. **Scope:** M
 
 ### Task 67: README, version 1.4.0, report ✅
+
+---
+
+## Round: Compatibility block, All Apps layer defect (snapshot 1.4.1, source `4af3c5c`)
+
+### Task 68: All Apps after an app's view
+**Acceptance:** a snapshot of the scope change shows the defect before the fix and the general rows after it. **Verification:** snapshots. **Scope:** S
+
+### Task 69: Compatibility block and tooltip
+**Acceptance:** label, row label, no help line, place in both scopes (under All Apps also below the empty state), tooltip text. **Verification:** `make app`, snapshots against 1.4.0. **Scope:** S
+
+### Task 70: README, version 1.4.1, report

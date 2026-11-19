@@ -574,3 +574,14 @@ Earlier plans above are finished. A list per device type and scope of buttons th
 ## Task list
 
 See `tasks/todo.md`, Tasks 64-67.
+
+---
+
+# Plan: Compatibility block and the All Apps layer defect (snapshot 1.4.1, source `4af3c5c`)
+
+Earlier plans above are finished.
+
+- Defect `layers.extra_modifier_layer.only_its_own_scope`: reproduced first with a snapshot that opens an app's view and switches to All Apps (`device-scope-back`): All Apps showed the app's rows and its empty "ZR held" layer. Cause: both scopes' layers have the same ids in one lazy stack; fix: one identity per scope for the stack.
+- The extra modifiers block becomes "Compatibility" with the row "Additional Modifiers" and no help line; in an app's view right below its own layers, above "All Apps"; under All Apps also below the empty state.
+- The tap badge's tooltip says "<input> is an additional modifier." when no mapping holds the input.
+- No Core change: the AddExtraModifier prose now says what was built in 1.4.0.
