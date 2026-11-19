@@ -556,3 +556,21 @@ Earlier plans above are finished. This covers the review findings folded into th
 - Core: `AppState.ownBundleID` (Telekin's own bundle identifier, set at start); `addKnownApp` refuses it. Tests for FrontAppChanges (a held modifier survives a front change away and back; a general free-stick action ends when an app's stick direction replaces it) and for Keep Both (both rows `.duplicate`).
 - UI: the Remove-app button counts singular/plural; a scope change clears recording, key drafts, the pending placement, the drop target and the dragged row; a move or copy clears the selection before it is sent; the drag uses an exported custom type visible only to Telekin's process, and a drop acts only when its payload is the dragged row; Move to / Copy to items are identified by bundle identifier.
 - Edge: `FrontApp.refresh()` reports the front app again when Settings closes (Telekin is an accessory app, so closing its window may hand focus back without an activation notification).
+
+---
+
+# Plan: extra modifiers (snapshot 1.4.0, source `6cf1226`)
+
+Earlier plans above are finished. A list per device type and scope of buttons that count as modifiers without a mapping (DD-29).
+
+## Architecture decisions (open points, decided here)
+
+- `ExtraModifier { forApp, modifier }` lives in `DeviceSettings.extraModifiers`; it holds a `Modifier`, which can't be the free stick, so `FreeStickNeverExtraModifier` is a type, not a check. Events name it by device type, app and modifier (no id: that pair is unique per type).
+- `AppState.modifierInputs(of:)` adds the extra modifiers that apply (general, or the front app's); tap_only counts those the row sees (its app, or the app whose view shows it, and the general ones).
+- Held modifiers stay as the spec's rules write them (`held_modifiers` is computed from what is held now); see the report's question on "keeps the role it was pressed with".
+- Settings file version 4: each device type writes `extraModifiers` only when it has some (as `forApp`); a version 3 file is kept as `settings.v3.json`; an extra modifier for an unknown app, twice, or in a version 3 file makes the file unreadable.
+- Layers: `layers(forApp:)` adds an empty layer for an extra modifier of that scope without a mapping whose modifier set is exactly that one button; the UI draws it as one muted line.
+
+## Task list
+
+See `tasks/todo.md`, Tasks 64-67.
