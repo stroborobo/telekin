@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.4.0
+-- version: 1.4.1
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -765,8 +765,10 @@ rule AddExtraModifier {
     -- Chosen from the device type's buttons and stick directions, so it
     -- works while no device is connected. The same button may be an extra
     -- modifier in general and for an app; the app's entry changes nothing
-    -- then. It counts from the next press: a button held while it is
-    -- added or removed keeps the role it was pressed with.
+    -- then. It counts from the next press: what the press of a button held
+    -- while it is added or removed already decided stays (no tap candidate
+    -- is made afterwards, a running action continues); for later presses of
+    -- other inputs it counts as held_modifiers computes it.
     -- Tests hold: with an extra modifier held and no mapping that names
     -- it, a mapping without modifiers doesn't fire; a mapping that names
     -- it fires; an app's extra modifier counts only while that app is in

@@ -364,8 +364,8 @@ const STATES = [
   { id: 'scope_app_empty', label: 'App, empty',
     caption: 'An app without mappings on this controller: a hint above the general rows, which keep working there. See <code>layers.scope.app.empty</code>.',
     scope: 'teams', mut: L => L },
-  { id: 'scope_modifiers', label: 'Modifiers',
-    caption: '<code>World of Warcraft</code> reads <code>R</code> as a modifier itself, so <code>R</code> is listed under <code>Modifiers</code> at the end of the app\'s view. While <code>R</code> is held in World of Warcraft, only mappings that name it fire: there are none, so the layer <code>R held</code> is empty and <code>+</code> sends no <code>Esc</code>. The app\'s own mapping for <code>R</code> fires on a tap only. The dashed chip opens a menu of the controller\'s buttons; a hovered chip shows an x. See <code>extra_modifiers</code>, <code>layers.extra_modifier_layer</code>, DD-29.',
+  { id: 'scope_modifiers', label: 'Compatibility',
+    caption: '<code>World of Warcraft</code> reads <code>R</code> as a modifier itself, so <code>R</code> is listed as an additional modifier under <code>Compatibility</code>, below the app\'s own layers and above <code>All Apps</code>. While <code>R</code> is held in World of Warcraft, only mappings that name it fire: there are none, so the layer <code>R held</code> is empty and <code>+</code> sends no <code>Esc</code>. The app\'s own mapping for <code>R</code> fires on a tap only. The dashed chip opens a menu of the controller\'s buttons; a hovered chip shows an x. See <code>extra_modifiers</code>, <code>layers.extra_modifier_layer</code>, DD-29.',
     scope: 'wow', mut: L => L },
   { id: 'scope_move', label: 'Move to',
     caption: 'Under <code>All Apps</code> the context menu moves or copies a row to an app; dragging does the same (tab <code>Drag</code>). The scope bar stays where it is; the row leaves this list and the app\'s count goes up. See <code>row.context_menu</code>, DD-27.',
@@ -496,12 +496,11 @@ function overlay(kind) {
   </div></div>`;
 }
 
-const modSection = (app) => `<div class="sec">Modifiers</div>
+const modSection = (app) => `<div class="sec">Compatibility</div>
   <div class="group form" style="margin-bottom:6px">
-    <div class="frow"><span>Also Modifiers${app ? ' in ' + app.name : ''}</span><span class="xmods">${
+    <div class="frow"><span>Additional Modifiers</span><span class="xmods">${
       (app ? EXTRA.all.map(m => chip(m, 'dim')) : []).concat(EXTRA[app ? app.id : 'all'].map(m => chip(m))).join('')
     }<span class="chip addchip" title="Add a button">+</span></span></div>
-    <div class="frow" style="color:var(--text2);font-size:12px">While one of these is held, only mappings that name it fire.</div>
   </div>`;
 
 function deviceBody(st, L) {
@@ -518,7 +517,7 @@ function deviceBody(st, L) {
   const own = OWN[app.id];
   h += own.length ? layers(own, (r, mods) => rowHTML(r, mods, st))
     : `<div class="apphint"><h2>No Mappings for ${app.name}</h2><div>Press + and then the buttons on your controller. The mappings from All Apps below keep working.</div></div>`;
-  return h + `<div class="sec scopehead">All Apps</div>` + layers(L, (r, mods) => roRowHTML(r, mods, app)) + modSection(app);
+  return h + modSection(app) + `<div class="sec scopehead">All Apps</div>` + layers(L, (r, mods) => roRowHTML(r, mods, app));
 }
 
 function generalBody() {

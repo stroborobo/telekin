@@ -230,6 +230,17 @@ layers:
     text: "No mappings. Telekin does nothing while <button> is held."
     look: one muted line in the layer's group; not selectable
     why: without it nothing above the block tells why a row stays quiet while that button is held
+    only_its_own_scope: >
+      Under All Apps an app's extra modifiers add no layer, and the general
+      rows show there as always. Defect seen by hand in 1.4.0 (Bo's
+      screenshots, Xbox One, an app with LT and RT as extra modifiers, the
+      general mappings LT + stick and RT + stick): after looking at the
+      app's view, All Apps showed the empty layers "LT held" and "RT held"
+      and not the two general rows. The Core's layers read right; the
+      cause is unknown. Reproduce it first (a scope change with the same
+      modifier sets in both scopes; suspects: the rows' or layers' identity
+      in the lazy stack, view data not updated), then fix it, with a test
+      or snapshot that fails before the fix where one can show it.
     in_an_apps_view: an app's extra modifier among the app's layers, a general one among the dimmed layers below All Apps
   suggestion: >
     a list with selection and one section per layer, inset style.
@@ -295,6 +306,7 @@ row:
       label: tap
       look: muted grey text next to the input chip, no colour, no background
       tooltip: "<input> is a modifier in <chains>. Only a short press triggers this; holding and dragging don't work."
+      tooltip_extra_modifier: "when no mapping holds it and it is an extra modifier, the first sentence reads: <input> is an additional modifier."
       suggestion: "small secondary text with a tooltip"
     hover_controls:
       - id: add_modifier
@@ -653,11 +665,17 @@ connection_overlay:
     the status item's button.window frame; the ring a trimmed Circle stroke
 
 extra_modifiers:
-  label: Modifiers
+  label: Compatibility
   shows: ExtraModifier of the device type for the shown scope (scope_picker)
-  place: the last block of the view, in every scope; under All Apps below controller_settings
+  place: >
+    Under All Apps the last block, below controller_settings; it shows
+    there also while the device type has no general mapping, below the
+    empty state. In an app's view right below the app's own layers (or
+    its empty hint) and above the "All Apps" heading, so it reads as the
+    app's own: a block below that heading read as general (Bo's hand test
+    of 1.4.0).
   row:
-    label: { all_apps: Also Modifiers, app: "Also Modifiers in <app>" }
+    label: Additional Modifiers
     chips: >
       One chip per extra modifier, in canonical input order, with the
       button's symbol as everywhere (menus.input_labels). In an app's view
@@ -669,10 +687,11 @@ extra_modifiers:
       opens: >
         a menu of the device type's buttons and stick directions as in
         menus.input_menu, without Record on Controller, without Free, and
-        without the buttons already listed for this scope
+        without the buttons already shown in the row (in an app's view
+        the general ones too)
       event: AddExtraModifier for the shown scope
-  help: "While one of these is held, only mappings that name it fire."
-  empty: the row with the add chip alone and the help line
+  help: none, and no tooltip on the label (Bo, 2026-11-19)
+  empty: the row with the add chip alone
   suggestion: "a grouped form row like the Stick block; its own view taking the device type and the scope"
 
 controller_settings:
@@ -763,7 +782,7 @@ previews:
     - { id: scope_app, shows: "an app selected among three, two with a count and one without mappings dimmed: its own layers on top, below them All Apps dimmed, one general row marked Replaced, Override on a hovered general row" }
     - { id: scope_drag, shows: "a row dragged onto an app in the scope bar: only what Telekin draws: the target highlighted. Pointer and drag image are the system's and not drawn" }
     - { id: scope_app_empty, shows: "an app without mappings on this device type: the hint above the dimmed general rows" }
-    - { id: scope_modifiers, shows: "an app with one extra modifier: its chip in the Modifiers block, the empty layer for it among the app's layers, the tap badge on the app's mapping for that button" }
+    - { id: scope_modifiers, shows: "an app with one extra modifier: its chip in the Compatibility block between the app's layers and the All Apps heading, the empty layer for it among the app's layers, the tap badge on the app's mapping for that button" }
   input_recording_overlay:
     - { id: waiting, shows: "nothing pressed yet, countdown running" }
     - { id: partial, shows: "two chips plus \"?\"" }
