@@ -687,10 +687,10 @@ Task 27 (lazy rows) was reverted by `9d41d2a` and restored on Bo's say-so; this 
 
 ## Round: Compatibility block, All Apps layer defect (snapshot 1.4.1, source `4af3c5c`)
 
-### Task 68: All Apps after an app's view
+### Task 68: All Apps after an app's view ✅
 **Acceptance:** a snapshot of the scope change shows the defect before the fix and the general rows after it. **Verification:** snapshots. **Scope:** S
 
-### Task 69: Compatibility block and tooltip
+### Task 69: Compatibility block and tooltip ✅
 **Acceptance:** label, row label, no help line, place in both scopes (under All Apps also below the empty state), tooltip text. **Verification:** `make app`, snapshots against 1.4.0. **Scope:** S
 
-### Task 70: README, version 1.4.1, report
+### Task 70: README, version 1.4.1, report ✅
