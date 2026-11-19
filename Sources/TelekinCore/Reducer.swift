@@ -52,6 +52,9 @@ public enum Event: Equatable, Sendable {
     case moveMapping(UUID, to: String?, replace: Bool)
     /// Copies a mapping to an app, or to the general ones (nil), as a new mapping with `newID`; `replace` as in move.
     case copyMapping(UUID, to: String?, replace: Bool, newID: UUID)
+    /// Declares a button a modifier for the device type, in general (nil) or for a known app; sets the type up.
+    case addExtraModifier(DeviceType, forApp: String?, Modifier)
+    case removeExtraModifier(DeviceType, forApp: String?, Modifier)
 }
 
 /// What the app shell has to do after an event.
@@ -294,8 +297,24 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case let .removeKnownApp(bundleID):
         guard next.recording == nil, next.apps.contains(where: { $0.bundleID == bundleID }) else { break }
-        for d in next.devices.indices { next.devices[d].settings?.mappings.removeAll { $0.forApp == bundleID } }
+        for d in next.devices.indices {
+            next.devices[d].settings?.mappings.removeAll { $0.forApp == bundleID }
+            next.devices[d].settings?.extraModifiers.removeAll { $0.forApp == bundleID }
+        }
         next.apps.removeAll { $0.bundleID == bundleID }
+
+    case let .addExtraModifier(type, app, modifier):
+        let extra = ExtraModifier(forApp: app, modifier)
+        guard next.recording == nil, let index = next.devices.firstIndex(where: { $0.deviceType == type }),
+              app.map({ app in next.apps.contains { $0.bundleID == app } }) ?? true,
+              next.devices[index].settings?.extraModifiers.contains(extra) != true else { break }
+        var settings = next.devices[index].settings ?? DeviceSettings(deviceType: type, deadZonePercent: config.defaultDeadZonePercent)
+        settings.extraModifiers.append(extra)
+        next.devices[index].settings = settings
+
+    case let .removeExtraModifier(type, app, modifier):
+        guard next.recording == nil, let index = next.devices.firstIndex(where: { $0.deviceType == type }) else { break }
+        next.devices[index].settings?.extraModifiers.removeAll { $0 == ExtraModifier(forApp: app, modifier) }
 
     case let .moveMapping(id, target, replace):
         guard let row = next.placeable(id, to: target) else { break }

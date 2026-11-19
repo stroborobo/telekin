@@ -62,6 +62,21 @@ public func dropCopies(to target: String?, option: Bool, command: Bool) -> Bool 
     return target != nil
 }
 
+/// A button the user declared a modifier for one device type, in general (`forApp` nil) or for one app, without a
+/// mapping that uses it (DD-29): while it is held, only mappings that name it fire. A `Modifier` is never the free
+/// stick (FreeStickNeverExtraModifier).
+public struct ExtraModifier: Hashable, Codable, Sendable {
+    public var forApp: String?
+    public var modifier: Modifier
+
+    public init(forApp: String? = nil, _ modifier: Modifier) {
+        self.forApp = forApp
+        self.modifier = modifier
+    }
+
+    private enum CodingKeys: String, CodingKey { case forApp, modifier = "input" }
+}
+
 /// One row in Settings: modifiers (a set), the input below them, an action.
 /// Owned by the KnownDeviceType that lists it. A general mapping (`forApp` nil)
 /// is for every app; an app's mapping only while that app is in front.
@@ -121,12 +136,16 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
     public var deadZonePercent: Int
     public var stickMode: StickMode
     public var mappings: [Mapping]
+    /// In the order they were added; shown in canonical input order.
+    public var extraModifiers: [ExtraModifier]
 
-    public init(deviceType: DeviceType, deadZonePercent: Int, stickMode: StickMode = .precise, mappings: [Mapping] = []) {
+    public init(deviceType: DeviceType, deadZonePercent: Int, stickMode: StickMode = .precise, mappings: [Mapping] = [],
+                extraModifiers: [ExtraModifier] = []) {
         self.deviceType = deviceType
         self.deadZonePercent = deadZonePercent
         self.stickMode = stickMode
         self.mappings = mappings
+        self.extraModifiers = extraModifiers
     }
 
     /// What a device type has before the user sets anything.
@@ -134,7 +153,7 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
         self.init(deviceType: deviceType, deadZonePercent: Config.standard.defaultDeadZonePercent)
     }
 
-    private enum CodingKeys: String, CodingKey { case deviceType, deadZonePercent, stickMode, mappings }
+    private enum CodingKeys: String, CodingKey { case deviceType, deadZonePercent, stickMode, mappings, extraModifiers }
 
     /// A file written before stick modes existed has no `stickMode`: precise.
     public init(from decoder: Decoder) throws {
@@ -143,6 +162,33 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
         deadZonePercent = try c.decode(Int.self, forKey: .deadZonePercent)
         stickMode = try c.decodeIfPresent(StickMode.self, forKey: .stickMode) ?? .precise
         mappings = try c.decode([Mapping].self, forKey: .mappings)
+        extraModifiers = try c.decodeIfPresent([ExtraModifier].self, forKey: .extraModifiers) ?? []
+    }
+
+    /// Written only when there are any, as a mapping's `forApp`: a file without them reads the same in every version.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(deviceType, forKey: .deviceType)
+        try c.encode(deadZonePercent, forKey: .deadZonePercent)
+        try c.encode(stickMode, forKey: .stickMode)
+        try c.encode(mappings, forKey: .mappings)
+        if !extraModifiers.isEmpty { try c.encode(extraModifiers, forKey: .extraModifiers) }
+    }
+
+    /// The extra modifiers of one scope: an app's, or the general ones (nil).
+    public func extraModifiers(forApp app: String?) -> [Modifier] {
+        extraModifiers.filter { $0.forApp == app }.map(\.modifier)
+    }
+
+    /// The extra modifiers that count now: the general ones and the front app's.
+    public func applyingExtraModifiers(frontApp: String?) -> Set<Input> {
+        Set(extraModifiers.filter { $0.forApp == nil || $0.forApp == frontApp }.map(\.modifier.input))
+    }
+
+    /// The extra modifiers a row's view counts, as `modifierRows` does for mappings.
+    private func extraModifierInputs(seenBy row: Mapping, shownFor app: String?) -> Set<Input> {
+        let scope = row.forApp ?? app
+        return Set(extraModifiers.filter { $0.forApp == nil || $0.forApp == scope }.map(\.modifier.input))
     }
 
     /// The mappings on the same place of the controller, `row` among them: same modifier set and the same input,
@@ -187,6 +233,7 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
     public func tapOnly(_ row: Mapping, shownFor app: String? = nil) -> Bool {
         guard let input = row.input else { return false }
         return modifierRows(seenBy: row, shownFor: app).contains { $0.modifierInputs.contains(input) }
+            || extraModifierInputs(seenBy: row, shownFor: app).contains(input)
     }
 
     /// The mappings the row sees in which `input` is held as a modifier.
@@ -324,7 +371,9 @@ public struct AppState: Equatable, Sendable {
 
     /// The inputs that are a modifier in a mapping that applies now.
     public func modifierInputs(of type: DeviceType) -> Set<Input> {
-        applyingMappings(of: type).reduce(into: []) { $0.formUnion($1.modifierInputs) }
+        applyingMappings(of: type).reduce(into: known(type)?.settings?.applyingExtraModifiers(frontApp: frontAppID) ?? []) {
+            $0.formUnion($1.modifierInputs)
+        }
     }
 
     /// The modifiers held now.

@@ -4,7 +4,8 @@ import Foundation
 public struct Layer: Equatable, Sendable {
     /// In the device type's canonical input order.
     public let modifiers: [Modifier]
-    /// In canonical input order of the input; rows without input last.
+    /// In canonical input order of the input; rows without input last. Empty for an extra modifier without a
+    /// mapping whose modifier set is exactly that button (`layers.extra_modifier_layer`).
     public let rows: [Mapping]
 }
 
@@ -23,11 +24,13 @@ extension DeviceSettings {
     public var layers: [Layer] { layers(forApp: nil) }
 
     /// One layer per distinct modifier set of one scope (an app's mappings, or the general ones), fewest modifiers
-    /// first, then by the canonical order of the modifiers.
+    /// first, then by the canonical order of the modifiers; an extra modifier of the scope without a layer of its
+    /// own alone gets an empty one.
     public func layers(forApp app: String?) -> [Layer] {
         let order = canonicalOrder(of: deviceType)
         let rank = { (modifier: Modifier) in order[modifier.input] ?? Int.max }
-        let grouped = Dictionary(grouping: mappings(forApp: app)) { row in row.modifiers.sorted { rank($0) < rank($1) } }
+        var grouped = Dictionary(grouping: mappings(forApp: app)) { row in row.modifiers.sorted { rank($0) < rank($1) } }
+        for extra in extraModifiers(forApp: app) where grouped[[extra]] == nil { grouped[[extra]] = [] }
         return grouped
             .map { modifiers, rows in
                 Layer(modifiers: modifiers, rows: rows.sorted { a, b in
