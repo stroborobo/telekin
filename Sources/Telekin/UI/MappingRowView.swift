@@ -165,11 +165,11 @@ struct MappingRowView: View {
         store.send(.setChain(row.id, modifiers: modifiers, input: input))
     }
 
-    /// Why the row fires on a tap only: the chains that hold its input as a modifier, or the Modifiers block.
+    /// Why the row fires on a tap only: the chains that hold its input as a modifier, or that it is an extra modifier.
     private func tapHelp(_ input: Input) -> String {
         let name = runtime.label(of: input).name
         let chains = chainsUsing(input)
-        return (chains.isEmpty ? "\(name) is listed under Modifiers. " : "\(name) is a modifier in \(chains). ")
+        return (chains.isEmpty ? "\(name) is an additional modifier. " : "\(name) is a modifier in \(chains). ")
             + "Only a short press triggers this; holding and dragging don't work."
     }
 

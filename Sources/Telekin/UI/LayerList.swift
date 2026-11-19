@@ -35,7 +35,8 @@ struct LayerList<Footer: View>: View {
     @Binding var keyRecordingRow: UUID?
     @Binding var keyDrafts: [UUID: Set<KeyModifier>]
     @FocusState private var focused: Bool
-    /// Below the last card, scrolling with the layers; in every scope.
+    /// The page's own blocks, scrolling with the layers: under All Apps below the last card, in an app's view below
+    /// the app's layers and above the general ones.
     @ViewBuilder let footer: Footer
 
     var body: some View {
@@ -52,6 +53,8 @@ struct LayerList<Footer: View>: View {
                                 title(layer)
                                 card(layer, columns, general: nil)
                             }
+                            // The app's own blocks end here, above the "All Apps" heading (extra_modifiers.place).
+                            footer
                             if !settings.layers.isEmpty {
                                 Text("All Apps")
                                     .font(.system(size: 13, weight: .semibold))
@@ -62,7 +65,6 @@ struct LayerList<Footer: View>: View {
                                 title(layer)
                                 card(layer, columns, general: scope)
                             }
-                            footer
                         } else {
                             ForEach(shownLayers) { layer in
                                 title(layer)

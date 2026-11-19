@@ -46,8 +46,7 @@ struct DeviceDetail: View {
             if !store.state.permissionGranted {
                 PermissionBanner(grant: { store.send(.grantAccessRequested) }).padding([.horizontal, .top])
             }
-            if scope == nil && known.shownSettings.mappings(forApp: nil).isEmpty
-                && known.shownSettings.extraModifiers(forApp: nil).isEmpty {
+            if scope == nil && known.shownSettings.mappings(forApp: nil).isEmpty {
                 ContentUnavailableView {
                     Label("No Mappings", systemImage: "gamecontroller")
                 } description: {
@@ -55,16 +54,15 @@ struct DeviceDetail: View {
                 } actions: {
                     Button("Add Mapping", action: add)
                 }
+                // Shown also without a general mapping (extra_modifiers.place).
+                compatibility.padding(.horizontal, 18)
             } else {
                 LayerList(settings: known.shownSettings, runtime: known.runtime.withoutLiveInput, scope: scope,
                           apps: store.state.apps, dragged: $dragged, place: place, previewHover: previewHover,
                           store: store, selection: $selection, keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts) {
                     // The stick settings are the device type's, the same in every app: under All Apps only.
                     if scope == nil { stick }
-                    ExtraModifiers(settings: known.shownSettings, runtime: known.runtime, scope: scope,
-                                   appName: scope.flatMap { id in store.state.apps.first { $0.bundleID == id }?.name },
-                                   add: { store.send(.addExtraModifier(known.deviceType, forApp: scope, $0)) },
-                                   remove: { store.send(.removeExtraModifier(known.deviceType, forApp: $0.forApp, $0.modifier)) })
+                    compatibility
                 }
             }
         }
@@ -109,6 +107,12 @@ struct DeviceDetail: View {
         }
         .navigationTitle(known.deviceType.name)
         .navigationSubtitle(subtitle)
+    }
+
+    private var compatibility: some View {
+        ExtraModifiers(settings: known.shownSettings, runtime: known.runtime, scope: scope,
+                       add: { store.send(.addExtraModifier(known.deviceType, forApp: scope, $0)) },
+                       remove: { store.send(.removeExtraModifier(known.deviceType, forApp: $0.forApp, $0.modifier)) })
     }
 
     private var stick: some View {

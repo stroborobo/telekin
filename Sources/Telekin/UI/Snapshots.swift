@@ -70,7 +70,7 @@ enum Snapshots {
                 Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.claude.bundleID)))),
             Case(name: "device-scope-app-empty", size: page, view: AnyView(Telekin.page(
                 Sample.withApps, apps: allApps, scope: Sample.teams))),
-            // Extra modifiers (UI.yaml previews scope_modifiers): tall enough to show the Modifiers block.
+            // Extra modifiers (UI.yaml previews scope_modifiers): tall enough to show the Compatibility block.
             Case(name: "device-scope-modifiers", size: CGSize(width: 900, height: 1100), view: AnyView(Telekin.page(
                 Sample.withExtraModifier, apps: allApps, scope: Sample.wow))),
             // Back to All Apps from an app with extra modifiers: only the general layers (only_its_own_scope).

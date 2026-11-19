@@ -1,14 +1,13 @@
 import SwiftUI
 import TelekinCore
 
-/// The Modifiers block (`extra_modifiers`): the buttons that count as modifiers without a mapping, for the shown
-/// scope. The last block of the page in every scope.
+/// The Compatibility block (`extra_modifiers`): the buttons that count as modifiers without a mapping, for the shown
+/// scope. Under All Apps the last block; in an app's view right below the app's own layers.
 struct ExtraModifiers: View {
     let settings: DeviceSettings
     let runtime: DeviceRuntime
     /// The app whose view this is (bundle identifier); nil under All Apps.
     let scope: String?
-    let appName: String?
     let add: (Modifier) -> Void
     let remove: (ExtraModifier) -> Void
 
@@ -17,20 +16,14 @@ struct ExtraModifiers: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Modifiers").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 6)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .center, spacing: 12) {
-                    Text(appName.map { "Also Modifiers in \($0)" } ?? "Also Modifiers")
-                    Spacer()
-                    HStack(spacing: 6) {
-                        ForEach(chips, id: \.self) { chip($0) }
-                        addChip
-                    }
+            Text("Compatibility").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 6)
+            HStack(alignment: .center, spacing: 12) {
+                Text("Additional Modifiers")
+                Spacer()
+                HStack(spacing: 6) {
+                    ForEach(chips, id: \.self) { chip($0) }
+                    addChip
                 }
-                Divider()
-                Text("While one of these is held, only mappings that name it fire.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)

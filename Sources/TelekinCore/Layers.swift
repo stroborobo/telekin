@@ -45,7 +45,7 @@ extension DeviceSettings {
 }
 
 extension DeviceSettings {
-    /// The chips of the Modifiers block for a scope, in canonical input order: in an app's view the general ones
+    /// The chips of the Compatibility block for a scope, in canonical input order: in an app's view the general ones
     /// first (shown dimmed, removed under All Apps), then the app's (`extra_modifiers.row.chips`).
     public func extraModifierChips(forApp app: String?) -> [ExtraModifier] {
         let order = canonicalOrder(of: deviceType)
