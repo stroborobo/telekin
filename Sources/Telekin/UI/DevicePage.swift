@@ -69,7 +69,7 @@ struct DeviceDetail: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             ScopeBar(scope: $scope, apps: store.state.apps,
                      counts: Dictionary(grouping: known.mappings.compactMap(\.forApp)) { $0 }.mapValues(\.count),
-                     addable: store.state.addableApps(from: directory.running()),
+                     addable: store.state.addableApps(from: store.runningApps),
                      directory: directory, dragged: dragged, dropTarget: $dropTarget,
                      add: { app in
                          store.send(.addKnownApp(bundleID: app.bundleID, name: app.name))

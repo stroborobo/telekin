@@ -15,5 +15,8 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(name: "TelekinCoreTests", dependencies: ["TelekinCore"]),
+        // The shell's own rules (the Store's notifications to the views).
+        .testTarget(name: "TelekinTests", dependencies: ["Telekin", "TelekinCore"],
+                    swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )

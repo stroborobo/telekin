@@ -118,9 +118,10 @@ enum Sample {
     }()
 
     /// Coloured squares stand in for the apps' icons, as in the mockup.
+    static let running = [RunningApp(bundleID: "com.apple.finder", name: "Finder"), RunningApp(bundleID: "md.obsidian", name: "Obsidian"),
+                          RunningApp(bundleID: "com.apple.Safari", name: "Safari"), RunningApp(bundleID: "com.apple.Terminal", name: "Terminal")]
+
     static let directory = AppDirectory(
-        running: { [RunningApp(bundleID: "com.apple.finder", name: "Finder"), RunningApp(bundleID: "md.obsidian", name: "Obsidian"),
-                    RunningApp(bundleID: "com.apple.Safari", name: "Safari"), RunningApp(bundleID: "com.apple.Terminal", name: "Terminal")] },
         icon: { id in
             let colours: [String: NSColor] = [claude.bundleID: NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1),
                                              wow.bundleID: NSColor(red: 0.17, green: 0.29, blue: 0.48, alpha: 1),
@@ -157,7 +158,7 @@ private func both<Content: View>(width: CGFloat = 900, height: CGFloat = 520, @V
 func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil, keyRecordingRow: UUID? = nil,
           keyDrafts: [UUID: Set<KeyModifier>] = [:], apps: [KnownApp] = [], scope: KnownApp? = nil,
           hover: UUID? = nil, dropTarget: ScopeTarget? = nil) -> some View {
-    let store = Store(previewing: Sample.state(known, granted: granted, apps: apps))
+    let store = Store(previewing: Sample.state(known, granted: granted, apps: apps), runningApps: Sample.running)
     return NavigationStack {
         DeviceDetail(known: known, store: store, scope: .constant(scope?.bundleID), directory: Sample.directory,
                      selection: selection, keyRecordingRow: keyRecordingRow, keyDrafts: keyDrafts, previewHover: hover,
@@ -176,7 +177,7 @@ struct ScopeSwitch: View {
 
     init(_ known: KnownDeviceType) {
         self.known = known
-        _store = StateObject(wrappedValue: Store(previewing: Sample.state(known, apps: allApps)))
+        _store = StateObject(wrappedValue: Store(previewing: Sample.state(known, apps: allApps), runningApps: Sample.running))
     }
 
     var body: some View {
@@ -253,7 +254,7 @@ func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false
 }
 
 func window(_ state: AppState, selecting item: SidebarItem? = nil) -> some View {
-    SettingsView(store: Store(previewing: state), directory: Sample.directory, initialSelection: item).frame(width: 940, height: 520)
+    SettingsView(store: Store(previewing: state, runningApps: Sample.running), directory: Sample.directory, initialSelection: item).frame(width: 940, height: 520)
 }
 
 #Preview("window: sidebar mixed") {

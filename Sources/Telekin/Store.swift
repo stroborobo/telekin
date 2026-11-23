@@ -5,9 +5,14 @@ import TelekinCore
 /// Holds the app state, runs every event through the core reducer, hands the
 /// outputs to the shell and saves the settings when they change.
 final class Store: ObservableObject {
-    @Published private(set) var state: AppState
+    // No @Published: the views must hear of a change only while Settings is open (R8). The window is only hidden on
+    // close (AD-7), so its views stay subscribed; measured on 1.4.1 every controller input re-rendered them (~60 % CPU).
+    private(set) var state: AppState { willSet { notifyViews() } }
     /// Shown on top of Settings: the settings file could not be read or saved.
-    @Published private(set) var storageError: String?
+    private(set) var storageError: String? { willSet { notifyViews() } }
+    /// The running apps with a Dock icon, read when they can change (an app starts or quits, Settings opens) and
+    /// handed to the views as a value: a view body runs no system query (R8).
+    private(set) var runningApps: [RunningApp] { willSet { notifyViews() } }
 
     /// A row the list should show the user (layers.follow_row): select it,
     /// scroll to it, highlight it, and for a new row focus "Choose Action".
@@ -17,7 +22,12 @@ final class Store: ObservableObject {
         let focusAction: Bool
         let token = UUID()
     }
-    @Published private(set) var follow: Follow?
+    private(set) var follow: Follow? { willSet { notifyViews() } }
+
+    /// Whether the Settings window is on screen. While it isn't, nothing is published to its views.
+    private(set) var settingsShown: Bool
+    /// How often the views were told of a change; a test reads it.
+    private(set) var viewNotifications = 0
 
     /// Fires when a closed Settings window is opened again, so the view can apply the
     /// initial selection anew; rebuilding the view for that costs ~0.4 s.
@@ -35,14 +45,44 @@ final class Store: ObservableObject {
         state = AppState(settings: loaded.devices, apps: loaded.apps, rememberedLabels: labelCache.load(),
                          ownBundleID: ownBundleID)
         storageError = loaded.error
+        runningApps = []
+        settingsShown = false
         if let error = loaded.error { log(error) }
     }
 
     /// For previews: a fixed state, saved nowhere useful.
-    init(previewing state: AppState) {
+    init(previewing state: AppState, runningApps: [RunningApp] = []) {
+        self.runningApps = runningApps
+        settingsShown = true
         file = SettingsFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("telekin-preview.json"))
         labelCache = LabelCacheFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("telekin-preview-labels.json"))
         self.state = state
+    }
+
+    private func notifyViews() {
+        guard settingsShown else { return }
+        viewNotifications += 1
+        objectWillChange.send()
+    }
+
+    /// The window opens or closes. Opening tells the views once, so they show the current state at once; the view
+    /// itself is not rebuilt (AD-7).
+    func setSettingsShown(_ shown: Bool, runningApps apps: [RunningApp]) {
+        guard shown != settingsShown else { return }
+        if shown {
+            runningApps = apps
+            settingsShown = true
+            viewNotifications += 1
+            objectWillChange.send()
+        } else {
+            settingsShown = false
+        }
+    }
+
+    /// An app started or quit.
+    func setRunningApps(_ apps: [RunningApp]) {
+        guard apps != runningApps else { return }
+        runningApps = apps
     }
 
     func send(_ event: Event) {

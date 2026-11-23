@@ -5,12 +5,10 @@ import TelekinCore
 /// What the views know of the apps on this Mac; the composition root fills it from the Edge (R5: views call no
 /// system API).
 struct AppDirectory {
-    /// The apps running now that have a Dock icon.
-    var running: () -> [RunningApp]
     /// The app's icon; the generic app icon while the app can't be found.
     var icon: (String) -> NSImage
 
-    static let none = AppDirectory(running: { [] }, icon: { _ in NSImage() })
+    static let none = AppDirectory(icon: { _ in NSImage() })
 }
 
 /// An item of the scope bar a row can be dropped on: All Apps or one app.

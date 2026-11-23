@@ -54,6 +54,14 @@ enum AppCatalog {
         }
     }
 
+    /// Calls `onChange` with the running apps whenever one starts or quits. Lives as long as the app.
+    static func watch(onChange: @escaping ([RunningApp]) -> Void) {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in onChange(running()) }
+        }
+    }
+
     /// The app's icon; the generic app icon while the app can't be found.
     static func icon(of bundleID: String) -> NSImage {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {

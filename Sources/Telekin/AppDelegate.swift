@@ -72,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         gameWatcher?.start()
         frontApp = FrontApp { [weak self] bundleID in self?.store.send(.frontAppChanged(bundleID)) }
         frontApp?.start()
+        AppCatalog.watch { [weak self] apps in self?.store.setRunningApps(apps) }
 
         store.send(.openAtLoginReported(LoginItem.isEnabled))
         store.send(.appStarted(firstStart: FirstStart.consume(), granted: Permission.granted()))
@@ -98,6 +99,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSettings() {
+        // Opening tells the hidden views once (R8); the running apps are read now, not in a view body.
+        let wasHidden = settingsWindow?.isVisible != true
+        if wasHidden { store.setSettingsShown(true, runningApps: AppCatalog.running()) }
         if settingsWindow == nil {
             // The style is set at creation and the view attached after it: with NSWindow(contentViewController:) and a
             // styleMask change afterwards the pages' navigationTitle never reached the first window ("Untitled").
@@ -106,7 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                   styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
             window.contentViewController = NSHostingController(rootView: SettingsView(
-                store: store, directory: AppDirectory(running: AppCatalog.running, icon: AppCatalog.icon)))
+                store: store, directory: AppDirectory(icon: AppCatalog.icon)))
             window.toolbarStyle = .unified
             window.setContentSize(NSSize(width: 1000, height: 520))
             window.isReleasedWhenClosed = false
@@ -116,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsClosing = NotificationCenter.default.addObserver(
                 forName: NSWindow.willCloseNotification, object: window, queue: .main
             ) { [weak self] _ in
+                self?.store.setSettingsShown(false, runningApps: [])
                 self?.frontApp?.refresh()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.frontApp?.refresh() }
             }
