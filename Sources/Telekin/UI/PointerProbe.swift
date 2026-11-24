@@ -48,6 +48,45 @@ enum AppKitCounts {
     }
     static func reset() { classes = [:]; updateClasses = [:]; addClasses = [:]; removeClasses = [:]; layout = 0; hostingLayout = 0; trackingUpdates = 0; cursorSets = 0 }
 }
+
+/// Hypothesis under test: AppKit acts on a synthetic `mouseMoved` only where the pointer location it asks for
+/// (`+[NSEvent mouseLocation]`, `-[NSWindow mouseLocationOutsideOfEventStream]`) lies over the view, so the old
+/// probe hovered rows only while Bo's real pointer rested over its window. While `screen` is set, both answer with
+/// it instead of the real pointer; the real cursor never moves. `real` keeps the true location for the guards.
+@MainActor
+enum FakePointer {
+    nonisolated(unsafe) static var screen: NSPoint?
+    nonisolated(unsafe) private static var original: (@convention(c) (AnyObject, Selector) -> NSPoint)?
+    nonisolated(unsafe) private static var installed = false
+
+    /// The real pointer, screen coordinates (origin bottom left), whatever `screen` says.
+    static var real: NSPoint {
+        guard let original else { return NSEvent.mouseLocation }
+        return original(NSEvent.self, #selector(getter: NSEvent.mouseLocation))
+    }
+
+    static func install() {
+        guard !installed else { return }
+        installed = true
+        typealias Fn = @convention(c) (AnyObject, Selector) -> NSPoint
+        let sel = #selector(getter: NSEvent.mouseLocation)
+        if let method = class_getClassMethod(NSEvent.self, sel) {
+            let previous = unsafeBitCast(method_getImplementation(method), to: Fn.self)
+            original = previous
+            let block: @convention(block) (AnyObject) -> NSPoint = { cls in screen ?? previous(cls, sel) }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+        let windowSel = #selector(getter: NSWindow.mouseLocationOutsideOfEventStream)
+        if let method = class_getInstanceMethod(NSWindow.self, windowSel) {
+            let previous = unsafeBitCast(method_getImplementation(method), to: Fn.self)
+            let block: @convention(block) (AnyObject) -> NSPoint = { window in
+                guard let screen, let window = window as? NSWindow else { return previous(window, windowSel) }
+                return window.convertPoint(fromScreen: screen)
+            }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+    }
+}
 /// `--pointer-probe` (started by `make probe-ui` in a small bundle of the debug build, so a real run loop and a real
 /// activation): hosts the Settings rows in a key window, sends the same mouse-move sweep through three drivers
 /// and prints what AppKit and SwiftUI do per move (`PROBE pointer:` lines, the last one `RESULT PASS` or
@@ -122,7 +161,7 @@ enum PointerProbe {
 
     /// The real pointer inside the probe's window would hover its rows for real and could catch a click: stop at once.
     private static func abortIfPointerInside() {
-        guard let window = guarded, window.frame.contains(NSEvent.mouseLocation) else { return }
+        guard let window = guarded, window.frame.contains(FakePointer.real) else { return }
         print("PROBE pointer: the real pointer is inside the probe window; aborted; RESULT FAIL")
         fflush(stdout)
         exit(1)
@@ -136,7 +175,7 @@ enum PointerProbe {
     /// The corner of the screen holding the pointer that is farthest from it, as the window's origin; nil when the
     /// window would still contain the pointer.
     private static func originFarthestFromPointer(size: CGSize) -> NSPoint? {
-        let pointer = NSEvent.mouseLocation
+        let pointer = FakePointer.real
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return nil }
         let area = screen.visibleFrame
         let origins = [NSPoint(x: area.minX, y: area.minY), NSPoint(x: area.maxX - size.width, y: area.minY),
@@ -202,6 +241,7 @@ enum PointerProbe {
     /// True when the setup is valid and at least one driver reached the rows' hover tracking.
     private static func run() async -> Bool {
         AppKitCounts.install()
+        FakePointer.install()
         let store = Store(previewing: Sample.state(Sample.populated, apps: []), runningApps: Sample.running, directory: Sample.directory)
         let host = NSHostingView(rootView: SettingsView(store: store).frame(width: 1000, height: 560))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 560), styleMask: [.titled], backing: .buffered, defer: false)
@@ -276,9 +316,13 @@ enum PointerProbe {
         }
         print("PROBE pointer: row sweep \(rowPoints.count) points, first \(rowPoints.first.map { "\($0)" } ?? "none"), last \(rowPoints.last.map { "\($0)" } ?? "none"); fixed sweep first \(fixedSweep(in: size).first.map { "\($0)" } ?? "none")")
         let moves = rowPoints.count * sweeps
-        let only = CommandLine.arguments.first { $0.hasPrefix("--driver=") }.map { String($0.dropFirst(9)) }
-        let drivers = [("send", "window.sendEvent(mouseMoved)"), ("post", "NSApp.postEvent(mouseMoved)")].filter { only == nil || only == $0.0 }
+        // `--driver=send,fake`: a comma-separated choice; all three without it.
+        let only = CommandLine.arguments.first { $0.hasPrefix("--driver=") }.map { $0.dropFirst(9).split(separator: ",").map(String.init) }
+        let drivers = [("send", "window.sendEvent(mouseMoved)"), ("post", "NSApp.postEvent(mouseMoved)"),
+                       ("fake", "window.sendEvent + fake pointer")].filter { only == nil || only!.contains($0.0) }
+        let fixedMoves = fixedSweep(in: size).count
         let expected = Double(sweep(in: window.contentLayoutRect.size).count) * 0.04 + Double(moves * drivers.count) * 0.04
+            + Double(2 * fixedMoves) * 0.04
         print("PROBE pointer: plan: rows \(RowProbe.frames.count), drivers \(drivers.map(\.0).joined(separator: "+")), sweeps \(sweeps), moves per driver \(moves), expected \(String(format: "%.1f", expected)) s of 15 s")
         if expected > 12 { print("PROBE pointer: plan does not fit the 15 s cap; RESULT FAIL"); return false }
 
@@ -301,17 +345,29 @@ enum PointerProbe {
         for (key, name) in drivers {
             let r = await measure(name, window: window) { point, n in
                 let event = moveEvent(at: point, window: window, number: n)
-                if key == "send" { window.sendEvent(event) } else { NSApp.postEvent(event, atStart: false) }
+                switch key {
+                case "post": NSApp.postEvent(event, atStart: false)
+                case "fake": FakePointer.screen = window.convertPoint(toScreen: point); window.sendEvent(event)
+                default: window.sendEvent(event)
+                }
             }
+            FakePointer.screen = nil
             all.append(r)
             report(r, idle: idle)
         }
-        // Known-good control: the first version's fixed sweep through the same send path.
+        // The first version's fixed sweep (geometry known to cross the rows), with the real pointer and with the fake one.
         let fixed = await measure("window.sendEvent, fixed sweep (control)", window: window, points: fixedSweep(in: size)) { point, n in
             window.sendEvent(moveEvent(at: point, window: window, number: n))
         }
         all.append(fixed)
         report(fixed, idle: idle)
+        let fixedFake = await measure("window.sendEvent + fake pointer, fixed sweep (control)", window: window, points: fixedSweep(in: size)) { point, n in
+            FakePointer.screen = window.convertPoint(toScreen: point)
+            window.sendEvent(moveEvent(at: point, window: window, number: n))
+        }
+        FakePointer.screen = nil
+        all.append(fixedFake)
+        report(fixedFake, idle: idle)
         let reached = all.dropFirst().contains { $0.reached }
         if !reached { print("PROBE pointer: no in-process driver reached SwiftUI's hover tracking") }
         return reached
