@@ -57,7 +57,14 @@ enum AppKitCounts {
 enum HIDDriver {
     /// Tags the probe's own events (`eventSourceUserData`), as `ActionOutput` tags Telekin's.
     static let marker: Int64 = 0x7E1E_0B0B
-    static let idleNeeded = 120.0
+    /// An hour without input: Bo is away, not just reading.
+    static let idleNeeded = 3600.0
+
+    /// True when the login session's screen is locked (`CGSSessionScreenIsLocked`); moves would measure nothing then.
+    static func screenLocked() -> Bool {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return session?["CGSSessionScreenIsLocked"] as? Bool ?? false
+    }
     /// The cursor before the run, global coordinates (origin top left).
     nonisolated(unsafe) static var saved: CGPoint?
     nonisolated(unsafe) private static var lastPosted: CGPoint?
@@ -144,7 +151,7 @@ enum PointerProbe {
 
     static func start(_ arguments: [String]) -> Bool {
         guard arguments.contains("--pointer-probe") else { return false }
-        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants=", "--pointer-inside", "--wait-idle"]
+        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants=", "--pointer-inside", "--wait-idle", "--request-access"]
         let unknown = arguments.dropFirst().filter { argument in !known.contains { argument == $0 || ($0.hasSuffix("=") && argument.hasPrefix($0)) } }
         if !unknown.isEmpty {
             print("PROBE pointer: unknown argument(s) \(unknown.joined(separator: " ")); RESULT FAIL")
@@ -153,13 +160,26 @@ enum PointerProbe {
         }
         // Steps separated by `Task.sleep`, so the app's own run loop keeps running between them (no nested loops):
         // launch finishes, activation and events arrive the normal way.
+        // `--request-access`: asks macOS once for the right to post events (its own dialog, which also lists TelekinProbe
+        // under Accessibility), then ends; run only while Bo is at the Mac.
+        if arguments.contains("--request-access") {
+            let granted = CGPreflightPostEventAccess() || CGRequestPostEventAccess()
+            print("PROBE pointer: --request-access: \(granted ? "granted" : "grant needed: allow TelekinProbe in the dialog or under Accessibility, then rerun"); RESULT \(granted ? "PASS" : "FAIL")")
+            fflush(stdout)
+            exit(granted ? 0 : 1)
+        }
         Task { @MainActor in
-            // `--wait-idle`: waits (at most 30 min, no window yet) until nobody has used the Mac for 120 s, then runs once.
-            if arguments.contains("--wait-idle"), !(await waitForIdle()) {
-                print("PROBE pointer: no 120 s of idle time within 30 min; not run; RESULT FAIL")
-                fflush(stdout)
-                NSApp.terminate(nil)
-                return
+            // `--wait-idle`: waits (no window yet) until nobody has used the Mac for an hour, at most until 08:00, then
+            // runs once. Without the right to post events it fails at once instead of waiting all night.
+            if arguments.contains("--wait-idle") {
+                let failure: String? = !CGPreflightPostEventAccess() ? "no right to post events (run --request-access first)"
+                    : await waitForIdle()
+                if let failure {
+                    print("PROBE pointer: --wait-idle: \(failure); not run; RESULT FAIL")
+                    fflush(stdout)
+                    NSApp.terminate(nil)
+                    return
+                }
             }
             // Hard cap, from a thread of its own so a stuck main thread cannot hold it up: the run lives 15 s at most.
             DispatchQueue.global().asyncAfter(deadline: .now() + 15) {
@@ -207,7 +227,7 @@ enum PointerProbe {
 
     private static func pause(_ seconds: Double = 0.04) async {
         abortIfPointerInside()
-        if let reason = HIDDriver.check() {
+        if let reason = HIDDriver.check() ?? (HIDDriver.saved != nil && HIDDriver.screenLocked() ? "the screen locked" : nil) {
             HIDDriver.restore()
             print("PROBE pointer: real input: \(reason); aborted, cursor put back; RESULT FAIL")
             fflush(stdout)
@@ -216,19 +236,23 @@ enum PointerProbe {
         try? await Task.sleep(for: .milliseconds(Int(seconds * 1000)))
     }
 
-    /// Polls the HID idle time every 5 s until it reaches 120 s; false after 30 min.
-    private static func waitForIdle() async -> Bool {
-        print("PROBE pointer: --wait-idle: waiting for \(Int(HIDDriver.idleNeeded)) s of HID idle time (at most 30 min)")
+    /// Polls the idle time every 30 s until it reaches an hour; nil then, else why not. Gives up at the next 08:00
+    /// local time, and when the screen is locked at that moment (the run would measure nothing).
+    private static func waitForIdle() async -> String? {
+        let calendar = Calendar.current
+        let until = calendar.nextDate(after: Date(), matching: DateComponents(hour: 8, minute: 0), matchingPolicy: .nextTime) ?? Date()
+        print("PROBE pointer: --wait-idle: waiting for \(Int(HIDDriver.idleNeeded)) s of idle time, until \(until.formatted(date: .abbreviated, time: .shortened)) at most")
         fflush(stdout)
-        let until = Date().addingTimeInterval(30 * 60)
         while Date() < until {
             if let idle = HIDDriver.idleSeconds(), idle >= HIDDriver.idleNeeded {
-                print("PROBE pointer: --wait-idle: idle \(Int(idle)) s at \(Date())")
-                return true
+                let now = Date().formatted(date: .abbreviated, time: .standard)
+                if HIDDriver.screenLocked() { return "idle \(Int(idle)) s at \(now), but the screen is locked" }
+                print("PROBE pointer: --wait-idle: idle \(Int(idle)) s at \(now), screen not locked")
+                return nil
             }
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(30))
         }
-        return false
+        return "no hour of idle time before \(until.formatted(date: .omitted, time: .shortened))"
     }
 
     /// The corner of the screen holding the pointer that is farthest from it, as the window's origin; nil when the
@@ -331,6 +355,10 @@ enum PointerProbe {
             print("PROBE pointer: --driver=hid: HID idle \(idle.map { String(format: "%.0f", $0) } ?? "unknown") s (needs \(Int(HIDDriver.idleNeeded))), may post events \(CGPreflightPostEventAccess())")
             guard let idle, idle >= HIDDriver.idleNeeded else {
                 print("PROBE pointer: SETUP INVALID: --driver=hid needs \(Int(HIDDriver.idleNeeded)) s of idle time; not started")
+                return false
+            }
+            guard !HIDDriver.screenLocked() else {
+                print("PROBE pointer: SETUP INVALID: locked: the screen is locked; not started")
                 return false
             }
             guard CGPreflightPostEventAccess() else {
