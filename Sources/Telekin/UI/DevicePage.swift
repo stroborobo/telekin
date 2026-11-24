@@ -129,7 +129,7 @@ struct DeviceDetail: View {
 
     private func add() { store.send(.plusPressed(known.deviceType, id: UUID(), forApp: scope)) }
 
-    /// Moves or copies a row; when the target already has a mapping on the same place, the alert asks first.
+    /// Moves or copies a row; when the target already has a mapping with the same chain, the alert asks first.
     private func place(_ row: Mapping, _ target: String?, _ copy: Bool) {
         let placement = Placement(row: row, target: target, copy: copy,
                                   question: "“\(target.flatMap { id in store.state.apps.first { $0.bundleID == id }?.name } ?? "All Apps")” "

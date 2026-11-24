@@ -26,7 +26,7 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 
 // MARK: which mappings apply
 
-@Test func anAppsMappingWinsOnTheSamePlaceOnlyWhileItsAppIsInFront() {
+@Test func anAppsMappingWinsWithTheSameChainOnlyWhileItsAppIsInFront() {
     // The spec's example: "A -> Return" is general, "A -> Space" is World of Warcraft's.
     let general = mapping([], .button("A"), key("Return"))
     let own = forApp(wow, mapping([], .button("A"), key("Space")))
@@ -60,7 +60,7 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
     }
 }
 
-@Test func aDifferentModifierSetIsAnotherPlace() {
+@Test func aDifferentModifierSetIsAnotherChain() {
     let general = mapping([], .button("A"), key("Return"))
     let own = forApp(wow, mapping([.button("ZR")], .button("A"), key("Space")))
     #expect(applying(world([general, own], front: wow)) == [general.id, own.id])
@@ -68,14 +68,14 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 
 // MARK: what a row shows
 
-@Test func duplicatesAreTwoActiveMappingsOnOnePlaceOfTheSameScope() {
+@Test func duplicatesAreTwoActiveMappingsWithOneChainInTheSameScope() {
     let general = mapping([], .button("A"), key("Return"))
     let own = forApp(wow, mapping([], .button("A"), key("Space")))
     let ownToo = forApp(wow, mapping([], .button("A"), key("Tab")))
     let other = forApp(claude, mapping([], .button("A"), key("F12")))
     let settings = world([general, own, ownToo, other]).known(joyConR)!.settings!
     #expect(settings.chainMeaning(of: own, scope: own.forApp).duplicates.map(\.id) == [ownToo.id])
-    #expect(settings.chainMeaning(of: general, scope: general.forApp).duplicates.isEmpty, "a general and an app's mapping on one place are no duplicates")
+    #expect(settings.chainMeaning(of: general, scope: general.forApp).duplicates.isEmpty, "a general and an app's mapping with one chain are no duplicates")
     #expect(settings.chainMeaning(of: other, scope: other.forApp).duplicates.isEmpty)
     #expect(settings.status(of: general) == .ok)
     #expect(settings.status(of: own) == .duplicate)
@@ -249,8 +249,8 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 
 @Test func aRunningFreeStickActionEndsWhenTheAppComingToTheFrontReplacesIt() {
     let mouse = mapping([], .freeStick, Action(effect: .mouseMove, keys: nil))
-    let up = forApp(wow, mapping([], .freeStick, Action(effect: .scroll, keys: nil)))
-    let (state, outputs) = run(world([mouse, up], front: claude), [(.inputPressed(joyConR, .freeStick), t0),
+    let ownScroll = forApp(wow, mapping([], .freeStick, Action(effect: .scroll, keys: nil)))
+    let (state, outputs) = run(world([mouse, ownScroll], front: claude), [(.inputPressed(joyConR, .freeStick), t0),
                                                                     (.frontAppChanged(wow), t0 + 1)])
     #expect(outputs == [.actionStarted(mouse), .actionEnded(mouse)])
     #expect(state.running.isEmpty)
@@ -265,7 +265,7 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
     #expect(settings.status(of: kept.mapping(own.id)!) == .duplicate)
 }
 
-@Test func replaceRemovesTheTargetsMappingsOnTheSamePlaceKeepBothLeavesDuplicates() {
+@Test func replaceRemovesTheTargetsMappingsWithTheSameChainKeepBothLeavesDuplicates() {
     let general = mapping([], .button("A"), key("Return"))
     let own = forApp(wow, mapping([], .button("A"), key("Space"), enabled: false))
     let elsewhere = forApp(claude, mapping([], .button("A"), key("Tab")))
