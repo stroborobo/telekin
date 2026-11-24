@@ -54,9 +54,10 @@ enum PointerProbe {
 
     static func start(_ arguments: [String]) -> Bool {
         guard arguments.contains("--pointer-probe") else { return false }
-        // After the launch has finished, so the run loop is live and activation can arrive.
-        DispatchQueue.main.async {
-            let passed = run()
+        // Steps separated by `Task.sleep`, so the app's own run loop keeps running between them (no nested loops):
+        // launch finishes, activation and events arrive the normal way.
+        Task { @MainActor in
+            let passed = await run()
             print("PROBE pointer: RESULT \(passed ? "PASS" : "FAIL")")
             fflush(stdout)
             NSApp.terminate(nil)
@@ -74,15 +75,8 @@ enum PointerProbe {
                            windowNumber: window.windowNumber, context: nil, eventNumber: number, clickCount: 0, pressure: 0)!
     }
 
-    /// Pumps AppKit's event queue for a while, not only the run loop: activation, key-window changes and the posted
-    /// mouse events reach the app through `nextEvent`/`sendEvent`, which `RunLoop.run(until:)` never calls (inside a
-    /// block of the main queue, as here, or in a test process nobody else pumps them).
-    private static func settle(_ seconds: Double = 0.04) {
-        let deadline = Date().addingTimeInterval(seconds)
-        while let event = NSApp.nextEvent(matching: .any, until: deadline, inMode: .default, dequeue: true) {
-            NSApp.sendEvent(event)
-            if Date() >= deadline { break }
-        }
+    private static func pause(_ seconds: Double = 0.04) async {
+        try? await Task.sleep(for: .milliseconds(Int(seconds * 1000)))
     }
 
     private static func threadCPU() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e6 }
@@ -92,7 +86,7 @@ enum PointerProbe {
         view.trackingAreas.map { (String(describing: type(of: view)), $0) } + view.subviews.flatMap { trackingAreas(in: $0) }
     }
 
-    private static func measure(_ driver: String, window: NSWindow, send: (NSPoint, Int) -> Void) -> Result {
+    private static func measure(_ driver: String, window: NSWindow, send: (NSPoint, Int) -> Void) async -> Result {
         let points = sweep(in: window.contentLayoutRect.size)
         AppKitCounts.reset()
         let hovers = RowProbe.pointerHovers
@@ -100,7 +94,7 @@ enum PointerProbe {
         let start = threadCPU()
         for (number, point) in points.enumerated() {
             send(point, number)
-            settle()
+            await pause()
         }
         let cpu = threadCPU() - start
         return Result(driver: driver, moves: points.count, hovers: RowProbe.pointerHovers - hovers,
@@ -110,9 +104,8 @@ enum PointerProbe {
     }
 
     /// True when the setup is valid and at least one driver reached the rows' hover tracking.
-    private static func run() -> Bool {
+    private static func run() async -> Bool {
         AppKitCounts.install()
-        NSApp.setActivationPolicy(.regular)
         let store = Store(previewing: Sample.state(Sample.populated, apps: []), runningApps: Sample.running, directory: Sample.directory)
         let host = NSHostingView(rootView: SettingsView(store: store).frame(width: 1000, height: 560))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 560), styleMask: [.titled], backing: .buffered, defer: false)
@@ -123,17 +116,19 @@ enum PointerProbe {
             window.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - 1000, y: screen.visibleFrame.minY))
         }
         window.makeKeyAndOrderFront(nil)
-        // Waits for the activation to arrive instead of assuming it; gives up after 3 s and lets the check say what is missing.
+        // Lets the launch finish and activation arrive on the app's own run loop; gives up after 3 s and lets the
+        // check say what is missing.
         let deadline = Date().addingTimeInterval(3)
         while Date() < deadline, !(NSApp.isActive && window.isKeyWindow) {
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.activate()
+            NSRunningApplication.current.activate(options: [.activateAllWindows])
             window.makeKeyAndOrderFront(nil)
-            settle(0.1)
+            await pause(0.1)
         }
-        settle(0.5)
+        await pause(0.5)
         defer { window.orderOut(nil) }
 
-        print("PROBE pointer: window key \(window.isKeyWindow), visible \(window.isVisible), app active \(NSApp.isActive)")
+        print("PROBE pointer: window key \(window.isKeyWindow), visible \(window.isVisible), app active \(NSApp.isActive), NSApp.isRunning \(NSApp.isRunning), NSRunningApplication.current.isActive \(NSRunningApplication.current.isActive), activation policy \(NSApp.activationPolicy().rawValue) (0 regular)")
         let areas = trackingAreas(in: host)
         print("PROBE pointer: tracking areas in the view tree: \(areas.count) \(areas.map { "\($0.0):\($0.1.options.rawValue)" })")
         var problems: [String] = []
@@ -147,16 +142,16 @@ enum PointerProbe {
         }
 
         // Control: the same number of settles with no events at all.
-        let idle = measure("idle (control)", window: window) { _, _ in }
-        let a = measure("window.sendEvent(mouseMoved)", window: window) { point, n in
+        let idle = await measure("idle (control)", window: window) { _, _ in }
+        let a = await measure("window.sendEvent(mouseMoved)", window: window) { point, n in
             window.sendEvent(moveEvent(at: point, window: window, number: n))
         }
-        let b = measure("NSApp.postEvent(mouseMoved)", window: window) { point, n in
+        let b = await measure("NSApp.postEvent(mouseMoved)", window: window) { point, n in
             NSApp.postEvent(moveEvent(at: point, window: window, number: n), atStart: false)
         }
         // Global display coordinates have their origin top left; the window's frame is bottom left.
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
-        let c = measure("CGEventPostToPid(self, mouseMoved)", window: window) { point, _ in
+        let c = await measure("CGEventPostToPid(self, mouseMoved)", window: window) { point, _ in
             let screenPoint = window.convertPoint(toScreen: point)
             CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
                     mouseCursorPosition: CGPoint(x: screenPoint.x, y: primaryHeight - screenPoint.y), mouseButton: .left)?
