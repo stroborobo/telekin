@@ -40,8 +40,7 @@ struct LayerList<Footer: View>: View {
     @ViewBuilder let footer: Footer
 
     var body: some View {
-        GeometryReader { geometry in
-            let columns = columns(for: geometry.size.width)
+        sized { columns in
             ScrollViewReader { proxy in
                 ScrollView {
                     // Lazy: only the rows on screen are built, so opening and switching pages cost the same
@@ -108,6 +107,16 @@ struct LayerList<Footer: View>: View {
         }
     }
 
+    /// Measures the width for the columns; the `geometry` measuring variant uses a fixed one instead.
+    @ViewBuilder
+    private func sized<Content: View>(@ViewBuilder _ content: @escaping (RowColumns) -> Content) -> some View {
+        if HoverVariants.geometry {
+            GeometryReader { content(columns(for: $0.size.width)) }
+        } else {
+            content(columns(for: 1000))
+        }
+    }
+
     /// The layers of the shown scope's own rows.
     private var shownLayers: [Layer] { settings.layers(forApp: scope) }
 
@@ -143,7 +152,7 @@ struct LayerList<Footer: View>: View {
                                    keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store, follow: nil,
                                    general: generalInApp(row, app), previewHover: previewHover == row.id)
                         .contentShape(Rectangle())
-                        .onDrag { drag(row) }
+                        .rowDrag { drag(row) }
                 } else {
                     MappingRowView(row: row, settings: settings, runtime: runtime, isSelected: selection == row.id, columns: columns,
                                    keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store, follow: store.follow,
@@ -154,8 +163,8 @@ struct LayerList<Footer: View>: View {
                             selection = row.id
                             focused = true
                         }
-                        .contextMenu { contextMenu(row) }
-                        .onDrag { drag(row) }
+                        .rowContextMenu { contextMenu(row) }
+                        .rowDrag { drag(row) }
                 }
             }
         }

@@ -44,15 +44,24 @@ struct MappingRowView: View {
         HoverReveal(editable: general == nil, selected: isSelected, content: content())
     }
 
+    @ViewBuilder private var enabledSwitch: some View {
+        if HoverVariants.switchControl {
+            Toggle("Enabled", isOn: Binding(get: { row.enabled }, set: { store.send(.setMappingEnabled(row.id, $0)) }))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+        } else {
+            // Measuring variant: a plain shape of the mini switch's size.
+            Capsule().fill(row.enabled ? Color.accentColor : Color.secondary.opacity(0.4)).frame(width: 26, height: 15)
+        }
+    }
+
     var body: some View {
         #if DEBUG
         let _ = { RowProbe.bodies += 1 }()
         #endif
         HStack(spacing: RowColumns.spacing) {
-            Toggle("Enabled", isOn: Binding(get: { row.enabled }, set: { store.send(.setMappingEnabled(row.id, $0)) }))
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .labelsHidden()
+            enabledSwitch
                 .allowsHitTesting(general == nil)
                 .opacity(general == nil ? 1 : dimming / (row.enabled ? 1 : 0.45))
                 .frame(width: RowColumns.switchWidth, alignment: .leading)
@@ -125,7 +134,7 @@ struct MappingRowView: View {
                 Text("tap")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .help(tapHelp(input))
+                    .rowHelp(tapHelp(input))
             }
             controls
         }
@@ -143,7 +152,7 @@ struct MappingRowView: View {
                 Chip(text: "", dashed: true, symbol: "plus")
             }
             .chipMenu()
-            .help("Add a modifier: an input held before the input")
+            .rowHelp("Add a modifier: an input held before the input")
             Button {
                 store.send(.startInputRecording(row.id))
             } label: {
@@ -151,7 +160,7 @@ struct MappingRowView: View {
             }
             .buttonStyle(.borderless)
             .disabled(!runtime.connected)
-            .help(runtime.connected ? "Record the chain: press it on the controller" : "Connect the controller to record a chain")
+            .rowHelp(runtime.connected ? "Record the chain: press it on the controller" : "Connect the controller to record a chain")
             .accessibilityLabel("Record on controller")
             }
         }
@@ -277,7 +286,7 @@ struct MappingRowView: View {
                             }, remove: nil)
                         } label: { Keycap(text: "+", dashed: true) }
                         .chipMenu()
-                        .help("Add a modifier")
+                        .rowHelp("Add a modifier")
                         if combo != nil {
                             Button {
                                 keyRecordingRow = row.id
@@ -285,7 +294,7 @@ struct MappingRowView: View {
                                 Image(systemName: "record.circle")
                             }
                             .buttonStyle(.borderless)
-                            .help("Record keys: press the combination")
+                            .rowHelp("Record keys: press the combination")
                             .accessibilityLabel("Record keys")
                         }
                     }
@@ -322,13 +331,13 @@ struct MappingRowView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.tertiary)
                 .fixedSize()
-                .help("Replaced in \(general.appName) by \(replacedBy).")
+                .rowHelp("Replaced in \(general.appName) by \(replacedBy).")
         } else {
             HoverReveal(editable: true, selected: false, content: Button("Override", action: general.override)
                 .buttonStyle(.link)
                 .font(.system(size: 12))
                 .fixedSize())
-                .help("Copy to \(general.appName) and change it there. Other apps keep this mapping.")
+                .rowHelp("Copy to \(general.appName) and change it there. Other apps keep this mapping.")
         }
     }
 
@@ -341,17 +350,17 @@ struct MappingRowView: View {
                     Image(systemName: "trash")
                 }
                 .buttonStyle(.borderless)
-                .help("Delete this mapping")
+                .rowHelp("Delete this mapping")
                 .accessibilityLabel("Delete mapping")
             }
             switch settings.status(of: row) {
             case .invalid:
                 Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
-                    .help("\(row.input.map { runtime.label(of: $0).name } ?? "Input") and \(row.action.map { effectLabel($0.effect) } ?? "action") don't fit together.")
+                    .rowHelp("\(row.input.map { runtime.label(of: $0).name } ?? "Input") and \(row.action.map { effectLabel($0.effect) } ?? "action") don't fit together.")
                     .accessibilityLabel("Invalid")
             case .duplicate:
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-                    .help("Fires together with \(settings.chainMeaning(of: row, scope: row.forApp).duplicates.map(runtime.chainDescription).joined(separator: ", ")). "
+                    .rowHelp("Fires together with \(settings.chainMeaning(of: row, scope: row.forApp).duplicates.map(runtime.chainDescription).joined(separator: ", ")). "
                           + "All matching rows fire.")
                     .accessibilityLabel("Duplicate")
             case .incomplete, .ok:
