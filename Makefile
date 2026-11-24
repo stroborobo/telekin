@@ -18,6 +18,15 @@ test:
 # limits, the probe always quits) into build/probe-ui.trace; PROBE_ARGS="--hover-variants=all" adds launch arguments.
 PROBE_APP := build/TelekinProbe.app
 PROBE_LOG := $(CURDIR)/build/probe-ui.log
+# FOCUS=1: the opt-in setup that takes focus (regular app, started in the foreground, window made key).
+ifdef FOCUS
+PROBE_ARGS += --focus
+PROBE_OPEN := open
+PROBE_UIELEMENT := NO
+else
+PROBE_OPEN := open -g
+PROBE_UIELEMENT := YES
+endif
 
 probe-ui: $(SOURCES) Info.plist
 	swift build --product Telekin
@@ -29,13 +38,14 @@ probe-ui: $(SOURCES) Info.plist
 	# No Bluetooth purpose string: the probe must never use Bluetooth. A missed access then ends the process with a
 	# crash report naming the caller (~/Library/Logs/DiagnosticReports/Telekin-*.ips) instead of a permission
 	# prompt that keeps the app from becoming active.
+	plutil -replace LSUIElement -bool $(PROBE_UIELEMENT) $(PROBE_APP)/Contents/Info.plist
 	plutil -remove NSBluetoothAlwaysUsageDescription $(PROBE_APP)/Contents/Info.plist
 	codesign --force --sign - --entitlements tools/probe.entitlements $(PROBE_APP)
 	rm -f $(PROBE_LOG)
 ifdef PROFILE
 	tools/probe-profile.sh $(PROBE_APP) $(PROBE_LOG) $(CURDIR)/build/probe-ui.trace --sweeps=5 --driver=send $(PROBE_ARGS)
 else
-	open -g -W -n --env CFFIXED_USER_HOME=$(CURDIR)/build/probe-home --stdout $(PROBE_LOG) --stderr $(PROBE_LOG) $(PROBE_APP) --args --pointer-probe $(PROBE_ARGS)
+	$(PROBE_OPEN) -W -n --env CFFIXED_USER_HOME=$(CURDIR)/build/probe-home --stdout $(PROBE_LOG) --stderr $(PROBE_LOG) $(PROBE_APP) --args --pointer-probe $(PROBE_ARGS)
 	cat $(PROBE_LOG)
 	grep -q "RESULT PASS" $(PROBE_LOG) || { echo "probe-ui: no RESULT PASS; a crash report in ~/Library/Logs/DiagnosticReports/ may say why"; exit 1; }
 endif

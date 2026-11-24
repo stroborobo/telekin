@@ -76,7 +76,7 @@ enum PointerProbe {
 
     static func start(_ arguments: [String]) -> Bool {
         guard arguments.contains("--pointer-probe") else { return false }
-        let known = ["--pointer-probe", "--visible", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants="]
+        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants="]
         let unknown = arguments.dropFirst().filter { argument in !known.contains { argument == $0 || ($0.hasSuffix("=") && argument.hasPrefix($0)) } }
         if !unknown.isEmpty {
             print("PROBE pointer: unknown argument(s) \(unknown.joined(separator: " ")); RESULT FAIL")
@@ -210,9 +210,21 @@ enum PointerProbe {
         window.setFrameOrigin(origin)
         guarded = window
         // No focus: in front but never key, the app stays an accessory app. Invisible (alpha 0) unless `--visible`.
-        window.alphaValue = CommandLine.arguments.contains("--visible") ? 1 : 0
+        let focus = CommandLine.arguments.contains("--focus")
+        window.alphaValue = focus || CommandLine.arguments.contains("--visible") ? 1 : 0
         abortIfPointerInside()
-        window.orderFrontRegardless()
+        if focus {
+            // Opt-in: the setup of the first PASS run, takes focus. Waits for activation and key, at most 3 s.
+            window.makeKeyAndOrderFront(nil)
+            let until = Date().addingTimeInterval(3)
+            while Date() < until, !(NSApp.isActive && window.isKeyWindow) {
+                NSApp.activate()
+                window.makeKeyAndOrderFront(nil)
+                await pause(0.1)
+            }
+        } else {
+            window.orderFrontRegardless()
+        }
         await pause(0.5)
         defer { window.orderOut(nil) }
 
@@ -221,6 +233,7 @@ enum PointerProbe {
         print("PROBE pointer: tracking areas in the view tree: \(areas.count) \(areas.map { "\($0.0):\($0.1.options.rawValue)" })")
         var problems: [String] = []
         if !window.isVisible { problems.append("window not visible") }
+        if focus, !(NSApp.isActive && window.isKeyWindow) { problems.append("--focus: app not active or window not key") }
         if areas.isEmpty { problems.append("no tracking areas anywhere in the view tree") }
         guard problems.isEmpty else {
             print("PROBE pointer: SETUP INVALID: \(problems.joined(separator: ", ")); sweep not run")
