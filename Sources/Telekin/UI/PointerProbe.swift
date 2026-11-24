@@ -10,6 +10,9 @@ import TelekinCore
 enum AppKitCounts {
     nonisolated(unsafe) static var classes: [String: Int] = [:]
     nonisolated(unsafe) static var layout = 0, hostingLayout = 0, trackingUpdates = 0, cursorSets = 0, installed = false
+    /// Which views rebuild their tracking areas: calls of `updateTrackingAreas` (when a subclass calls super) and the
+    /// areas added to and removed from views, by view class.
+    nonisolated(unsafe) static var updateClasses: [String: Int] = [:], addClasses: [String: Int] = [:], removeClasses: [String: Int] = [:]
 
     static func install() {
         guard !installed else { return }
@@ -22,15 +25,28 @@ enum AppKitCounts {
             let block: @convention(block) (AnyObject) -> Void = { object in count(object); original(object, sel) }
             method_setImplementation(method, imp_implementationWithBlock(block))
         }
+        func hookArea(_ cls: AnyClass, _ name: String, _ count: @escaping (AnyObject) -> Void) {
+            let sel = Selector(name)
+            guard let method = class_getInstanceMethod(cls, sel) else { return }
+            typealias Fn = @convention(c) (AnyObject, Selector, NSTrackingArea) -> Void
+            let original = unsafeBitCast(method_getImplementation(method), to: Fn.self)
+            let block: @convention(block) (AnyObject, NSTrackingArea) -> Void = { object, area in count(object); original(object, sel, area) }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
         hook(NSView.self, "layout") { view in
             layout += 1
             classes[String(describing: type(of: view)), default: 0] += 1
             if String(describing: type(of: view)).contains("NSHostingView") { hostingLayout += 1 }
         }
-        hook(NSView.self, "updateTrackingAreas") { _ in trackingUpdates += 1 }
+        hook(NSView.self, "updateTrackingAreas") { view in
+            trackingUpdates += 1
+            updateClasses[String(describing: type(of: view)), default: 0] += 1
+        }
+        hookArea(NSView.self, "addTrackingArea:") { view in addClasses[String(describing: type(of: view)), default: 0] += 1 }
+        hookArea(NSView.self, "removeTrackingArea:") { view in removeClasses[String(describing: type(of: view)), default: 0] += 1 }
         hook(NSCursor.self, "set") { _ in cursorSets += 1 }
     }
-    static func reset() { classes = [:]; layout = 0; hostingLayout = 0; trackingUpdates = 0; cursorSets = 0 }
+    static func reset() { classes = [:]; updateClasses = [:]; addClasses = [:]; removeClasses = [:]; layout = 0; hostingLayout = 0; trackingUpdates = 0; cursorSets = 0 }
 }
 /// `--pointer-probe` (started by `make probe-ui` in a small bundle of the debug build, so a real run loop and a real
 /// activation): hosts the Settings rows in a key window, sends the same mouse-move sweep through three drivers
@@ -49,6 +65,12 @@ enum PointerProbe {
         let cursorSets: Int
         let bodies: Int
         let cpuMs: Double
+        /// Main-thread CPU spent inside the send call itself (the synchronous part), apart from the display cycle after it.
+        let cpuSendMs: Double
+        let layoutClasses: [String: Int]
+        let updateClasses: [String: Int]
+        let addClasses: [String: Int]
+        let removeClasses: [String: Int]
         var reached: Bool { hovers > 0 }
     }
 
@@ -86,21 +108,45 @@ enum PointerProbe {
         view.trackingAreas.map { (String(describing: type(of: view)), $0) } + view.subviews.flatMap { trackingAreas(in: $0) }
     }
 
+    /// Sweeps repeated `--sweeps=n` times (default 1): more moves for a profile.
+    private static let sweeps = CommandLine.arguments.first { $0.hasPrefix("--sweeps=") }.flatMap { Int($0.dropFirst(9)) } ?? 1
+
     private static func measure(_ driver: String, window: NSWindow, send: (NSPoint, Int) -> Void) async -> Result {
-        let points = sweep(in: window.contentLayoutRect.size)
+        let points = Array(repeating: sweep(in: window.contentLayoutRect.size), count: sweeps).flatMap { $0 }
         AppKitCounts.reset()
         let hovers = RowProbe.pointerHovers
         let bodies = RowProbe.bodies
         let start = threadCPU()
+        var inSend = 0.0
         for (number, point) in points.enumerated() {
+            let t = threadCPU()
             send(point, number)
+            inSend += threadCPU() - t
             await pause()
         }
         let cpu = threadCPU() - start
         return Result(driver: driver, moves: points.count, hovers: RowProbe.pointerHovers - hovers,
                       layout: AppKitCounts.layout, hostingLayout: AppKitCounts.hostingLayout,
                       trackingUpdates: AppKitCounts.trackingUpdates, cursorSets: AppKitCounts.cursorSets,
-                      bodies: RowProbe.bodies - bodies, cpuMs: cpu)
+                      bodies: RowProbe.bodies - bodies, cpuMs: cpu, cpuSendMs: inSend,
+                      layoutClasses: AppKitCounts.classes, updateClasses: AppKitCounts.updateClasses, addClasses: AppKitCounts.addClasses,
+                      removeClasses: AppKitCounts.removeClasses)
+    }
+
+    /// The biggest entries of a histogram, per move.
+    private static func top(_ histogram: [String: Int], moves: Int) -> String {
+        let entries = histogram.sorted { $0.value > $1.value }.prefix(4)
+        return entries.isEmpty ? "none" : entries.map { "\($0.key) \(String(format: "%.2f", Double($0.value) / Double(moves)))" }.joined(separator: ", ")
+    }
+
+    /// With `--profile-go=<file>`: waits (at most 30 s) until the file exists, so `make probe-ui PROFILE=1` can
+    /// attach xctrace to this process first and start the sweep when the recording runs.
+    private static func waitForProfiler() async {
+        guard let go = CommandLine.arguments.first(where: { $0.hasPrefix("--profile-go=") }).map({ String($0.dropFirst(13)) }) else { return }
+        print("PROBE pointer: waiting for \(go)")
+        fflush(stdout)
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline, !FileManager.default.fileExists(atPath: go) { await pause(0.1) }
     }
 
     /// True when the setup is valid and at least one driver reached the rows' hover tracking.
@@ -141,6 +187,7 @@ enum PointerProbe {
             return false
         }
 
+        await waitForProfiler()
         // Control: the same number of settles with no events at all.
         let idle = await measure("idle (control)", window: window) { _, _ in }
         let a = await measure("window.sendEvent(mouseMoved)", window: window) { point, n in
@@ -161,6 +208,10 @@ enum PointerProbe {
         for r in all {
             let verdict = r.driver.hasPrefix("idle") ? "control" : r.reached ? "REACHED tracking" : "NO EFFECT"
             print("PROBE pointer: \(r.driver): moves \(r.moves), row onHover calls \(r.hovers), layout \(r.layout) (hosting \(r.hostingLayout)), tracking updates \(r.trackingUpdates), cursor sets \(r.cursorSets), row bodies \(r.bodies), main-thread CPU \(Int(r.cpuMs)) ms -> \(verdict)")
+            if r.reached {
+                print("PROBE pointer: \(r.driver): CPU per move \(String(format: "%.2f", r.cpuMs / Double(r.moves))) ms, of it in the send call \(String(format: "%.2f", r.cpuSendMs / Double(r.moves))) ms, in the display cycle after it \(String(format: "%.2f", (r.cpuMs - r.cpuSendMs) / Double(r.moves))) ms")
+                print("PROBE pointer: \(r.driver): per move, updateTrackingAreas by class: \(top(r.updateClasses, moves: r.moves)); added: \(top(r.addClasses, moves: r.moves)); removed: \(top(r.removeClasses, moves: r.moves)); layout by class: \(top(r.layoutClasses, moves: r.moves))")
+            }
         }
         for r in all.dropFirst() where r.reached {
             print("PROBE pointer: \(r.driver): per move: layout \(Double(r.layout) / Double(r.moves)), tracking updates \(Double(r.trackingUpdates) / Double(r.moves)), cursor sets \(Double(r.cursorSets) / Double(r.moves)), CPU \(r.cpuMs / Double(r.moves)) ms (idle \(idle.cpuMs / Double(idle.moves)) ms)")

@@ -24,3 +24,7 @@ Run rules live in `.claude/rules/autoforge.md`; this file holds the project's ow
 - It takes the window and focus, so run it only when Bo is not at the Mac, or when he agrees. `make test` does not
   run it and opens no window beyond the invisible ones of the other tests.
 - Run it after a change to the rows or to the hover code, and compare the per-move counts with the previous run.
+- `make probe-ui PROFILE=1` also records a Time Profiler trace of the sweep (`tools/probe-profile.sh`: xctrace attaches
+  to the running probe, hard time limits, the probe always quits) into `build/probe-ui.trace`; it repeats the sweep
+  10 times for more samples. `PROBE_ARGS="--hover-variants=all"` passes launch arguments to the probe. Never
+  `xctrace record --launch` the binary in the bundle: that hung.

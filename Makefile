@@ -14,7 +14,8 @@ test:
 # Opt-in UI harness (see CLAUDE.md, "UI performance"): the debug build in a small bundle of its own, so it has a
 # real run loop and can become the active app, started with --pointer-probe. It opens a visible, key window and
 # drives the pointer in-process. A throwaway home folder keeps it off Bo's real files. Passes when its output
-# says RESULT PASS.
+# says RESULT PASS. PROFILE=1 also records a Time Profiler trace of the sweep (tools/probe-profile.sh, hard time
+# limits, the probe always quits) into build/probe-ui.trace; PROBE_ARGS="--hover-variants=all" adds launch arguments.
 PROBE_APP := build/TelekinProbe.app
 PROBE_LOG := $(CURDIR)/build/probe-ui.log
 
@@ -30,11 +31,15 @@ probe-ui: $(SOURCES) Info.plist
 	# crash report naming the caller (~/Library/Logs/DiagnosticReports/Telekin-*.ips) instead of a permission
 	# prompt that keeps the app from becoming active.
 	plutil -remove NSBluetoothAlwaysUsageDescription $(PROBE_APP)/Contents/Info.plist
-	codesign --force --sign - $(PROBE_APP)
+	codesign --force --sign - --entitlements tools/probe.entitlements $(PROBE_APP)
 	rm -f $(PROBE_LOG)
-	open -W -n --env CFFIXED_USER_HOME=$(CURDIR)/build/probe-home --stdout $(PROBE_LOG) --stderr $(PROBE_LOG) $(PROBE_APP) --args --pointer-probe
+ifdef PROFILE
+	tools/probe-profile.sh $(PROBE_APP) $(PROBE_LOG) $(CURDIR)/build/probe-ui.trace --sweeps=10 $(PROBE_ARGS)
+else
+	open -W -n --env CFFIXED_USER_HOME=$(CURDIR)/build/probe-home --stdout $(PROBE_LOG) --stderr $(PROBE_LOG) $(PROBE_APP) --args --pointer-probe $(PROBE_ARGS)
 	cat $(PROBE_LOG)
 	grep -q "RESULT PASS" $(PROBE_LOG) || { echo "probe-ui: no RESULT PASS; a crash report in ~/Library/Logs/DiagnosticReports/ may say why"; exit 1; }
+endif
 
 # The architecture rules from the spec snapshot (spec/files/Telekin - Architecture.json).
 check:
