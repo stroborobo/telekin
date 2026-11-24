@@ -115,7 +115,7 @@ enum PointerProbe {
 
     static func start(_ arguments: [String]) -> Bool {
         guard arguments.contains("--pointer-probe") else { return false }
-        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants="]
+        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants=", "--pointer-inside"]
         let unknown = arguments.dropFirst().filter { argument in !known.contains { argument == $0 || ($0.hasSuffix("=") && argument.hasPrefix($0)) } }
         if !unknown.isEmpty {
             print("PROBE pointer: unknown argument(s) \(unknown.joined(separator: " ")); RESULT FAIL")
@@ -202,6 +202,7 @@ enum PointerProbe {
         AppKitCounts.reset()
         let hovers = RowProbe.pointerHovers
         let bodies = RowProbe.bodies
+        let pointerStart = FakePointer.real
         let start = threadCPU()
         var inSend = 0.0
         for (number, point) in points.enumerated() {
@@ -211,6 +212,8 @@ enum PointerProbe {
             await pause()
         }
         let cpu = threadCPU() - start
+        let end = FakePointer.real
+        print("PROBE pointer: \(driver): real pointer \(pointerStart) -> \(end), inside the window \(window.frame.contains(pointerStart)) -> \(window.frame.contains(end))\(pointerStart == end ? "" : ", MOVED")")
         return Result(driver: driver, moves: points.count, hovers: RowProbe.pointerHovers - hovers,
                       layout: AppKitCounts.layout, hostingLayout: AppKitCounts.hostingLayout,
                       trackingUpdates: AppKitCounts.trackingUpdates, cursorSets: AppKitCounts.cursorSets,
@@ -248,12 +251,19 @@ enum PointerProbe {
         window.contentView = host
         window.acceptsMouseMovedEvents = true
         window.isReleasedWhenClosed = false
-        guard let origin = originFarthestFromPointer(size: window.frame.size) else {
-            print("PROBE pointer: no screen corner is 40 pt or more away from the real pointer; not started")
-            return false
+        // `--pointer-inside`: the positive control. Bo rests the real pointer in the sidebar (inside the window, off the
+        // rows), so the abort guard is off and the window sits at a fixed place: bottom right of the main screen.
+        let pointerInside = CommandLine.arguments.contains("--pointer-inside")
+        if pointerInside, let area = NSScreen.main?.visibleFrame {
+            window.setFrameOrigin(NSPoint(x: area.maxX - window.frame.width, y: area.minY))
+        } else {
+            guard let origin = originFarthestFromPointer(size: window.frame.size) else {
+                print("PROBE pointer: no screen corner is 40 pt or more away from the real pointer; not started")
+                return false
+            }
+            window.setFrameOrigin(origin)
+            guarded = window
         }
-        window.setFrameOrigin(origin)
-        guarded = window
         // No focus: in front but never key, the app stays an accessory app. Invisible (alpha 0) unless `--visible`.
         let focus = CommandLine.arguments.contains("--focus")
         window.alphaValue = focus || CommandLine.arguments.contains("--visible") ? 1 : 0
@@ -315,6 +325,17 @@ enum PointerProbe {
             print("PROBE pointer: row \(id.uuidString.prefix(4)) frame (global, top-left) \(frame)")
         }
         print("PROBE pointer: row sweep \(rowPoints.count) points, first \(rowPoints.first.map { "\($0)" } ?? "none"), last \(rowPoints.last.map { "\($0)" } ?? "none"); fixed sweep first \(fixedSweep(in: size).first.map { "\($0)" } ?? "none")")
+        if pointerInside {
+            // The pointer must rest inside the content, left of every row (the sidebar), or the control means nothing.
+            let local = window.convertPoint(fromScreen: FakePointer.real)
+            let rowsLeft = RowProbe.frames.values.map(\.minX).min() ?? 0
+            let inSidebar = local.x >= 0 && local.x < rowsLeft && local.y >= 0 && local.y < size.height
+            print("PROBE pointer: --pointer-inside: real pointer screen \(FakePointer.real), window-local \(local), rows start at x \(rowsLeft), in the sidebar \(inSidebar)")
+            guard inSidebar else {
+                print("PROBE pointer: SETUP INVALID: --pointer-inside needs the real pointer in the sidebar (window-local x 0..<\(rowsLeft)); sweep not run")
+                return false
+            }
+        }
         let moves = rowPoints.count * sweeps
         // `--driver=send,fake`: a comma-separated choice; all three without it.
         let only = CommandLine.arguments.first { $0.hasPrefix("--driver=") }.map { $0.dropFirst(9).split(separator: ",").map(String.init) }
