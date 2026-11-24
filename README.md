@@ -9,7 +9,7 @@ Plan and tasks: `tasks/plan.md`, `tasks/todo.md`.
 
 ## Status
 
-Version 1.5.0 (the build number is the commit count), 491 unit tests green. The gamepad support (1.2.0) has run: buttons and sticks of an Elite 2 worked on 15 November 2026 (build 205) and again with 1.2.3; what is still untested on a device is listed under the gamepad entry below. Not published yet.
+Version 1.5.0 (the build number is the commit count), 490 unit tests green. The gamepad support (1.2.0) has run: buttons and sticks of an Elite 2 worked on 15 November 2026 (build 205) and again with 1.2.3; what is still untested on a device is listed under the gamepad entry below. Not published yet.
 
 **Works, tested by Bo on the real Joy-Cons:**
 - Right Joy-Con (2026-10-11): key combinations (dictation with F12, Return), mouse move, click and drag, scroll, Mission Control, chains with modifiers and taps, input recording, dead zone, open at login, removing a device type, releasing everything on quit, Home LED off.
