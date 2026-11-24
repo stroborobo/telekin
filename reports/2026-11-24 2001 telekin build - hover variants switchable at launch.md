@@ -1,7 +1,7 @@
 ---
 type: report
 description: "Telekin can be launched with parts of the mapping rows left out (tooltips, drag, context menu, switch, GeometryReader) to find the hover CPU cost live; without the flag nothing changes."
-created: 2026-11-24T20:01:36:z
+created: 2026-11-24T20:01:36+01:00
 via: autoforge
 project: telekin
 operation: implement
