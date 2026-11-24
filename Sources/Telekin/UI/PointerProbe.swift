@@ -281,6 +281,13 @@ enum PointerProbe {
             window.orderFrontRegardless()
         }
         await pause(0.5)
+        if pointerInside {
+            // The window appears only now: Bo gets 5 s to rest the pointer in its sidebar.
+            print("PROBE pointer: --pointer-inside: window up, waiting 5 s for the pointer in the sidebar")
+            fflush(stdout)
+            try? await Task.sleep(for: .seconds(5))
+            print("PROBE pointer: pointer now \(FakePointer.real)")
+        }
         defer { window.orderOut(nil) }
 
         print("PROBE pointer: window key \(window.isKeyWindow), visible \(window.isVisible), app active \(NSApp.isActive), NSApp.isRunning \(NSApp.isRunning), NSRunningApplication.current.isActive \(NSRunningApplication.current.isActive), activation policy \(NSApp.activationPolicy().rawValue) (0 regular)")
@@ -341,9 +348,11 @@ enum PointerProbe {
         let only = CommandLine.arguments.first { $0.hasPrefix("--driver=") }.map { $0.dropFirst(9).split(separator: ",").map(String.init) }
         let drivers = [("send", "window.sendEvent(mouseMoved)"), ("post", "NSApp.postEvent(mouseMoved)"),
                        ("fake", "window.sendEvent + fake pointer")].filter { only == nil || only!.contains($0.0) }
-        let fixedMoves = fixedSweep(in: size).count
-        let expected = Double(sweep(in: window.contentLayoutRect.size).count) * 0.04 + Double(moves * drivers.count) * 0.04
-            + Double(2 * fixedMoves) * 0.04
+        // The positive control skips the fixed sweeps (coordinates are ruled out) to fit its 5 s wait into the cap.
+        let fixedMoves = pointerInside ? 0 : fixedSweep(in: size).count
+        let sweepMoves = Double(sweep(in: window.contentLayoutRect.size).count + moves * drivers.count + 2 * fixedMoves)
+        let wait: Double = pointerInside ? 5.5 : 0
+        let expected = sweepMoves * 0.04 + wait
         print("PROBE pointer: plan: rows \(RowProbe.frames.count), drivers \(drivers.map(\.0).joined(separator: "+")), sweeps \(sweeps), moves per driver \(moves), expected \(String(format: "%.1f", expected)) s of 15 s")
         if expected > 12 { print("PROBE pointer: plan does not fit the 15 s cap; RESULT FAIL"); return false }
 
@@ -376,19 +385,21 @@ enum PointerProbe {
             all.append(r)
             report(r, idle: idle)
         }
-        // The first version's fixed sweep (geometry known to cross the rows), with the real pointer and with the fake one.
-        let fixed = await measure("window.sendEvent, fixed sweep (control)", window: window, points: fixedSweep(in: size)) { point, n in
-            window.sendEvent(moveEvent(at: point, window: window, number: n))
+        if !pointerInside {
+            // The first version's fixed sweep (geometry known to cross the rows), with the real pointer and with the fake one.
+            let fixed = await measure("window.sendEvent, fixed sweep (control)", window: window, points: fixedSweep(in: size)) { point, n in
+                window.sendEvent(moveEvent(at: point, window: window, number: n))
+            }
+            all.append(fixed)
+            report(fixed, idle: idle)
+            let fixedFake = await measure("window.sendEvent + fake pointer, fixed sweep (control)", window: window, points: fixedSweep(in: size)) { point, n in
+                FakePointer.screen = window.convertPoint(toScreen: point)
+                window.sendEvent(moveEvent(at: point, window: window, number: n))
+            }
+            FakePointer.screen = nil
+            all.append(fixedFake)
+            report(fixedFake, idle: idle)
         }
-        all.append(fixed)
-        report(fixed, idle: idle)
-        let fixedFake = await measure("window.sendEvent + fake pointer, fixed sweep (control)", window: window, points: fixedSweep(in: size)) { point, n in
-            FakePointer.screen = window.convertPoint(toScreen: point)
-            window.sendEvent(moveEvent(at: point, window: window, number: n))
-        }
-        FakePointer.screen = nil
-        all.append(fixedFake)
-        report(fixedFake, idle: idle)
         let reached = all.dropFirst().contains { $0.reached }
         if !reached { print("PROBE pointer: no in-process driver reached SwiftUI's hover tracking") }
         return reached
