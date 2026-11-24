@@ -50,3 +50,66 @@ import TelekinCore
     #expect(evaluated == 0, "a hover change must not evaluate a row body")
     print("PROBE hover: \(changes) hover changes, row bodies at start \(rows), evaluated \(evaluated) (\(Double(evaluated) / Double(changes)) per change), process CPU \(Int(cpu * 1000)) ms, control without hover \(Int(control * 1000)) ms, net \(String(format: "%.2f", (cpu - control) * 1000 / Double(changes))) ms per change")
 }
+
+/// Counts what a hover change makes AppKit do: layout passes, tracking-area rebuilds and cursor sets
+/// (the live profile of 1.5.0 showed a layout pass, a tracking-area update and a cursor set on every display cycle
+/// while the pointer was over the rows). Swizzles in the test process only.
+@MainActor
+enum AppKitCounts {
+    nonisolated(unsafe) static var classes: [String: Int] = [:]
+    nonisolated(unsafe) static var layout = 0, hostingLayout = 0, trackingUpdates = 0, cursorSets = 0, installed = false
+
+    static func install() {
+        guard !installed else { return }
+        installed = true
+        func hook(_ cls: AnyClass, _ name: String, _ count: @escaping (AnyObject) -> Void) {
+            let sel = Selector(name)
+            guard let method = class_getInstanceMethod(cls, sel) else { return }
+            typealias Fn = @convention(c) (AnyObject, Selector) -> Void
+            let original = unsafeBitCast(method_getImplementation(method), to: Fn.self)
+            let block: @convention(block) (AnyObject) -> Void = { object in count(object); original(object, sel) }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+        hook(NSView.self, "layout") { view in
+            layout += 1
+            classes[String(describing: type(of: view)), default: 0] += 1
+            if String(describing: type(of: view)).contains("NSHostingView") { hostingLayout += 1 }
+        }
+        hook(NSView.self, "updateTrackingAreas") { _ in trackingUpdates += 1 }
+        hook(NSCursor.self, "set") { _ in cursorSets += 1 }
+    }
+    static func reset() { classes = [:]; layout = 0; hostingLayout = 0; trackingUpdates = 0; cursorSets = 0 }
+}
+
+@MainActor
+@Test func hoveringRowsCausesNoLayoutPass() async throws {
+    _ = NSApplication.shared
+    AppKitCounts.install()
+    let store = Store(previewing: Sample.state(Sample.populated, apps: []), runningApps: Sample.running, directory: Sample.directory)
+    let host = NSHostingView(rootView: SettingsView(store: store).frame(width: 1000, height: 560))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 560), styleMask: [.titled], backing: .buffered, defer: false)
+    window.contentView = host
+    window.alphaValue = 0
+    window.orderBack(nil)
+    func settle() { RunLoop.current.run(until: Date().addingTimeInterval(0.1)); host.layoutSubtreeIfNeeded() }
+    settle(); settle()
+    let ids = Sample.populated.mappings.map(\.id)
+    // Control: nothing changes.
+    AppKitCounts.reset(); for _ in 0..<10 { settle() }
+    let idle = (AppKitCounts.layout, AppKitCounts.hostingLayout, AppKitCounts.trackingUpdates, AppKitCounts.cursorSets)
+    AppKitCounts.reset()
+    var changes = 0
+    for id in ids {
+        for on in [true, false] {
+            NotificationCenter.default.post(name: RowProbe.hover, object: id, userInfo: ["on": on])
+            settle()
+            changes += 1
+        }
+    }
+    print("PROBE appkit: idle over 10 settles: layout \(idle.0), hosting layout \(idle.1), tracking updates \(idle.2), cursor sets \(idle.3)")
+    print("PROBE appkit classes: \(AppKitCounts.classes)")
+    print("PROBE appkit: \(changes) hover changes: layout \(AppKitCounts.layout) (\(Double(AppKitCounts.layout) / Double(changes)) per change), hosting layout \(AppKitCounts.hostingLayout), tracking updates \(AppKitCounts.trackingUpdates), cursor sets \(AppKitCounts.cursorSets)")
+    // The state change alone never lays out the hosting view, rebuilds tracking areas or sets the cursor. Only the
+    // pointer itself can, and no test can move it (see report).
+    #expect(AppKitCounts.hostingLayout == 0 && AppKitCounts.trackingUpdates == 0 && AppKitCounts.cursorSets == 0)
+}
