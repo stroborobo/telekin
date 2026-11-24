@@ -42,8 +42,11 @@ struct PointerHarness {
 
     /// A window with the rows, visible and key, in the bottom right corner of the main screen.
     private func makeWindow() -> (NSWindow, NSHostingView<some View>) {
-        _ = NSApplication.shared
-        NSApp.setActivationPolicy(.accessory)
+        // A command line test process is not an activatable app by itself: a regular policy and finishLaunching
+        // are what let a window become key (an accessory app never got there in the first run).
+        let app = NSApplication.shared
+        app.setActivationPolicy(.regular)
+        app.finishLaunching()
         let store = Store(previewing: Sample.state(Sample.populated, apps: []), runningApps: Sample.running, directory: Sample.directory)
         let host = NSHostingView(rootView: SettingsView(store: store).frame(width: 1000, height: 560))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 560), styleMask: [.titled], backing: .buffered, defer: false)
@@ -54,9 +57,32 @@ struct PointerHarness {
             window.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - 1000, y: screen.visibleFrame.minY))
         }
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        settle(0.3)
+        // Waits for the activation to arrive (didBecomeActive) instead of assuming it; gives up after 3 s and lets
+        // the setup check report what is missing.
+        let deadline = Date().addingTimeInterval(3)
+        while Date() < deadline, !(NSApp.isActive && window.isKeyWindow) {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            settle(0.1)
+        }
+        settle(0.5)
         return (window, host)
+    }
+
+    /// Every tracking area in the view tree: SwiftUI may keep its hover tracking in a subview, not the hosting view.
+    private func trackingAreas(in view: NSView, depth: Int = 0) -> [(String, NSTrackingArea)] {
+        view.trackingAreas.map { (String(describing: type(of: view)), $0) }
+            + view.subviews.flatMap { trackingAreas(in: $0, depth: depth + 1) }
+    }
+
+    /// What must hold before a sweep means anything. Empty: the setup is valid.
+    private func setupProblems(window: NSWindow, host: NSView) -> [String] {
+        var problems: [String] = []
+        if !NSApp.isActive { problems.append("app not active") }
+        if !window.isKeyWindow { problems.append("window not key") }
+        if !window.isVisible { problems.append("window not visible") }
+        if trackingAreas(in: host).isEmpty { problems.append("no tracking areas anywhere in the view tree") }
+        return problems
     }
 
     private func measure(_ driver: String, window: NSWindow, host: NSView, send: (NSPoint, Int) -> Void) -> Result {
@@ -81,7 +107,15 @@ struct PointerHarness {
         let (window, host) = makeWindow()
         defer { window.orderOut(nil) }
         print("PROBE pointer: window key \(window.isKeyWindow), visible \(window.isVisible), app active \(NSApp.isActive)")
-        print("PROBE pointer: tracking areas of the hosting view: \(host.trackingAreas.map { "\($0.options.rawValue)" })")
+        let areas = trackingAreas(in: host)
+        print("PROBE pointer: tracking areas in the view tree: \(areas.count) \(areas.map { "\($0.0):\($0.1.options.rawValue)" })")
+        let problems = setupProblems(window: window, host: host)
+        // Separate from "drivers had no effect": without these the sweep proves nothing, so it does not run.
+        guard problems.isEmpty else {
+            print("PROBE pointer: SETUP INVALID: \(problems.joined(separator: ", ")); sweep not run")
+            Issue.record("SETUP INVALID: \(problems.joined(separator: ", "))")
+            return
+        }
 
         // Control: the same number of settles with no events at all.
         let idle = measure("idle (control)", window: window, host: host) { _, _ in }
