@@ -6,10 +6,14 @@ SOURCES := Package.swift $(shell find Sources -name '*.swift')
 LOG := $(CURDIR)/build/app.log
 LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
-.PHONY: test check app run install stop clean probe battery-probe
+.PHONY: test check app run install stop clean probe battery-probe probe-ui
 
 test:
 	swift test
+
+# Opt-in UI harness: opens a visible, key window and drives the pointer in-process (see CLAUDE.md, "UI performance").
+probe-ui:
+	TELEKIN_UI_PROBE=1 swift test --filter PointerHarness
 
 # The architecture rules from the spec snapshot (spec/files/Telekin - Architecture.json).
 check:

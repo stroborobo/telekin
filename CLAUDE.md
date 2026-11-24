@@ -10,3 +10,14 @@ Run rules live in `.claude/rules/autoforge.md`; this file holds the project's ow
   it is missing or points into `~/Library/Application Support/Telekin/`. A new
   probe goes through that script, or carries the same two checks. The shipped
   app has no such override.
+
+## UI performance
+
+- `make probe-ui` (`Tests/TelekinTests/PointerHarnessTests.swift`) hosts the Settings rows in a visible, key window
+  and sends mouse moves in-process (`window.sendEvent`, `NSApp.postEvent`, `CGEventPostToPid` to its own pid), never
+  moving the real cursor. It prints, per driver, the row `onHover` calls (did tracking see the moves?), layout
+  passes, tracking-area updates, cursor sets and row body evaluations. Only a driver marked `REACHED tracking`
+  measures anything.
+- It takes the window and focus, so run it only when Bo is not at the Mac, or when he agrees. `make test` skips it
+  (needs `TELEKIN_UI_PROBE=1`) and opens no window beyond the invisible ones of the other tests.
+- Run it after a change to the rows or to the hover code, and compare the per-move counts with the previous run.

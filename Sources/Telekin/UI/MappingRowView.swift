@@ -405,7 +405,12 @@ private struct HoverTracking: ViewModifier {
         content
             .environment(\.rowHovering, hovering || preview)
             .background(tint ?? (hovering || preview ? Color.primary.opacity(0.05) : .clear))
-            .onHover { hovering = $0 }
+            .onHover { on in
+                hovering = on
+                #if DEBUG
+                RowProbe.pointerHovers += 1
+                #endif
+            }
             #if DEBUG
             .onReceive(NotificationCenter.default.publisher(for: RowProbe.hover)) { note in
                 if note.object as? UUID == row { hovering = note.userInfo?["on"] as? Bool ?? false }
@@ -432,6 +437,9 @@ private struct HoverReveal<Content: View>: View {
 /// Counts the evaluations of `MappingRowView.body`, for the hover probe (`Tests/TelekinTests/HoverProbeTests.swift`).
 enum RowProbe {
     nonisolated(unsafe) static var bodies = 0
+    /// Calls of the rows' `onHover` (SwiftUI's own, not the stand-in notification): what tells a harness that real
+    /// pointer events reached SwiftUI's tracking.
+    nonisolated(unsafe) static var pointerHovers = 0
     /// Stands in for the pointer entering or leaving a row: AppKit hover can't be driven from a test.
     static let hover = Notification.Name("telekin.probe.rowHover")
 }
