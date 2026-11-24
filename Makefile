@@ -26,11 +26,15 @@ probe-ui: $(SOURCES) Info.plist
 	cp Info.plist $(PROBE_APP)/Contents/Info.plist
 	plutil -replace CFBundleIdentifier -string de.kbct.autoforge.telekin.probe $(PROBE_APP)/Contents/Info.plist
 	plutil -replace LSUIElement -bool NO $(PROBE_APP)/Contents/Info.plist
+	# No Bluetooth purpose string: the probe must never use Bluetooth. A missed access then ends the process with a
+	# crash report naming the caller (~/Library/Logs/DiagnosticReports/Telekin-*.ips) instead of a permission
+	# prompt that keeps the app from becoming active.
+	plutil -remove NSBluetoothAlwaysUsageDescription $(PROBE_APP)/Contents/Info.plist
 	codesign --force --sign - $(PROBE_APP)
 	rm -f $(PROBE_LOG)
 	open -W -n --env CFFIXED_USER_HOME=$(CURDIR)/build/probe-home --stdout $(PROBE_LOG) --stderr $(PROBE_LOG) $(PROBE_APP) --args --pointer-probe
 	cat $(PROBE_LOG)
-	grep -q "RESULT PASS" $(PROBE_LOG)
+	grep -q "RESULT PASS" $(PROBE_LOG) || { echo "probe-ui: no RESULT PASS; a crash report in ~/Library/Logs/DiagnosticReports/ may say why"; exit 1; }
 
 # The architecture rules from the spec snapshot (spec/files/Telekin - Architecture.json).
 check:
