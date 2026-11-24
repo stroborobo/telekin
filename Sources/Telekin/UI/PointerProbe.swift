@@ -74,7 +74,16 @@ enum PointerProbe {
                            windowNumber: window.windowNumber, context: nil, eventNumber: number, clickCount: 0, pressure: 0)!
     }
 
-    private static func settle(_ seconds: Double = 0.04) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
+    /// Pumps AppKit's event queue for a while, not only the run loop: activation, key-window changes and the posted
+    /// mouse events reach the app through `nextEvent`/`sendEvent`, which `RunLoop.run(until:)` never calls (inside a
+    /// block of the main queue, as here, or in a test process nobody else pumps them).
+    private static func settle(_ seconds: Double = 0.04) {
+        let deadline = Date().addingTimeInterval(seconds)
+        while let event = NSApp.nextEvent(matching: .any, until: deadline, inMode: .default, dequeue: true) {
+            NSApp.sendEvent(event)
+            if Date() >= deadline { break }
+        }
+    }
 
     private static func threadCPU() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e6 }
 
