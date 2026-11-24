@@ -211,7 +211,7 @@ layers:
           then: the copy sits in the app's layers; layers.follow_row; the general row shows Replaced
           not_on: a replaced row
         replaced:
-          when: an active mapping of this app is in the row's Mapping.same_place
+          when: an active mapping of this app is in the row's Mapping.same_chain
           look: dimmed further, with the muted text "Replaced" at the end of the row, always shown, in the place where other rows show Override
           tooltip: "Replaced in <app> by <the app's row>."
         tap_badge: also when an active mapping of this app uses the row's input as a modifier
@@ -290,7 +290,7 @@ row:
   chain:
     modifiers:
       look: chip, dimmed
-      menu: input_menu without free stick and without inputs already in the chain, plus "Remove"
+      menu: input_menu without the stick's directions and free stick (rule SetChain) and without inputs already in the chain, plus "Remove"
       event: SetChain
     input:
       look: chip
@@ -311,7 +311,7 @@ row:
     hover_controls:
       - id: add_modifier
         look: dashed chip with plus
-        menu: input_menu without free stick and without inputs already in the chain
+        menu: input_menu without the stick's directions and free stick (rule SetChain) and without inputs already in the chain
         event: SetChain
         suggestion: "the same chip with a dashed border"
       - id: record
@@ -405,13 +405,13 @@ row:
       context menu does the same without dragging)
   target_conflict:
     when: >
-      The target already has a mapping on the same place (Mapping.same_place),
+      The target already has a mapping with the same chain (Mapping.same_chain),
       active or not; the same for a drop, the context menu and Override.
     kind: an alert, before anything changes
     text: "“<target>” already has a mapping for <chain>."
     buttons:
       - { label: Replace, does: "the event with replace: the target's mapping is removed" }
-      - { label: Keep Both, does: "the event without replace: both mappings stay on the same place and fire together; both rows show the duplicate status (a test holds it with two active mappings)" }
+      - { label: Keep Both, does: "the event without replace: both mappings stay on the same chain and fire together; both rows show the duplicate status (a test holds it with two active mappings)" }
       - { label: Cancel, default: true }
   context_menu:
     - Record on Controller…
@@ -685,8 +685,9 @@ extra_modifiers:
     add:
       look: a dashed chip with a plus, after the chips
       opens: >
-        a menu of the device type's buttons and stick directions as in
-        menus.input_menu, without Record on Controller, without Free, and
+        a menu of the device type's buttons as in menus.input_menu,
+        without Record on Controller, without the stick's directions and
+        Free (rule AddExtraModifier), and
         without the buttons already shown in the row (in an app's view
         the general ones too)
       event: AddExtraModifier for the shown scope
@@ -975,7 +976,7 @@ decisions:
     topic: Mappings per app
     chosen: >
       An app's mappings lie over the general ones. The general ones apply
-      in every app; where an app has a mapping on the same place, the
+      in every app; where an app has a mapping with the same chain, the
       app's wins (Bo, 2026-11-16)
     reason: >
       Most mappings are the same everywhere (dictation, send, scroll); an

@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.4.4
+-- version: 1.5.0
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -18,7 +18,7 @@
 --   - Individual devices and profiles (later; mappings belong to a type;
 --     Joy-Cons can be told apart by their serial number)
 --   - An app switching a general mapping off: an app can only put its
---     own mapping on the same place (not wanted for now)
+--     own mapping with the same chain (not wanted for now)
 --   - Dead zone and stick mode per app: they stay per device type
 --   - Choosing an app that isn't running (from /Applications)
 --   - Controllers that are neither Joy-Con (R) or (L) nor an extended
@@ -56,6 +56,27 @@
 -- Fixed: Purpose, Yardstick, Failure and Delivery above (a finished,
 --   signed .app is the baseline for a Mac app). Everything else is
 --   decided unless marked open; @guidance is open (Spec defaults).
+-- Terms: one name per concept, the same in this spec, the UI spec and the
+--   code; the German word is the one used in conversation.
+--   - mapping (Mapping): a chain and an action, general or for one app.
+--   - input (Eingabe): a button, a stick direction or the free stick. The
+--     stick click is a button. Stick directions and the free stick are the
+--     stick inputs; they are separate inputs and never collide.
+--   - modifier (Modifier): an input held before the last one of a chain.
+--     A button only, never a stick input.
+--   - chain (Kette): modifiers + input, what a mapping reacts to. Two
+--     mappings with the same chain react to the same press (same_chain).
+--   - general mapping / app mapping (allgemeines Mapping / App-Mapping):
+--     for_app = null / for_app = the app.
+--   - replaced (ersetzt): a general mapping that gives way to an active
+--     mapping of the app in front with the same chain.
+--   - duplicate (Duplikat): two active mappings with the same chain in the
+--     same scope; they fire together.
+--   - extra modifier (Extra-Modifier): a button that counts as a modifier
+--     without a mapping using it.
+--   - applies (gilt): a mapping an input can fire now.
+--   - action (Aktion), key combination (Tastenkombination): what a mapping
+--     sends; "key combination" is only ever the output side.
 
 ------------------------------------------------------------
 -- Given
@@ -79,6 +100,8 @@ external entity DeviceType {
 
 -- One input a device type offers: a button, a stick direction, or the
 -- free stick. Stick directions are triggers, the free stick is continuous.
+-- A stick moved out of the dead zone presses two separate inputs, its
+-- direction and the free stick (InputPressedAsTrigger).
 -- A gamepad's name is the stable key GameController gives the element
 -- ("Button A", "Left Thumbstick Up"), the same on every brand: on a
 -- PlayStation controller "Button A" is the cross. Mappings are stored by
@@ -235,11 +258,10 @@ entity ExtraModifier {
     for_app: KnownApp?
     input: Input
 
-    applies: for_app = null or for_app?.in_front = true
-
-    invariant FreeStickNeverExtraModifier {
-        input.stick != free
-    }
+    -- An older file may hold a stick direction here (before 1.5.0): it is
+    -- kept and shown, never counts, and can be removed.
+    applies: input.stick = none
+        and (for_app = null or for_app?.in_front = true)
 }
 
 -- One mapping: modifiers (a set, order irrelevant), an input and an
@@ -255,7 +277,10 @@ entity Mapping {
 
     is_complete: input != null and action != null
         and (action?.effect != key_combo or action?.keys != null)
+    -- A stick input among the modifiers is only possible in a file from
+    -- before 1.5.0: such a mapping is invalid and never fires.
     is_valid: is_complete and input?.kind = action?.kind
+        and not modifiers.any(i => i.stick != none)
     is_active: enabled and is_valid
     -- Fires only on a short press: the input is a modifier in an active
     -- mapping, so holding it means the modifier (rule InputReleased). What
@@ -269,29 +294,24 @@ entity Mapping {
         or owner.extra_modifiers.any(e =>
             e.input = input
             and (e.for_app = null or e.for_app = for_app)))
-    -- The mappings on the same place of the controller, this one among
-    -- them: same modifier set and the same input, or the free stick against
-    -- any direction of the same stick. They would fire together.
-    same_place: owner.mappings where modifiers = this.modifiers
-        and (input = this.input
-            or (input?.stick = free and this.input?.stick = direction
-                and input?.stick_id = this.input?.stick_id)
-            or (input?.stick = direction and this.input?.stick = free
-                and input?.stick_id = this.input?.stick_id))
-    -- Duplicates fire together: two active mappings on the same place that
+    -- The mappings with the same chain, this one among them: the same
+    -- modifier set and the same input. They would fire together. A free
+    -- stick and a direction of the same stick are different inputs: with
+    -- the same modifiers both fire, and neither is a duplicate or replaced.
+    same_chain: owner.mappings where modifiers = this.modifiers
+        and input = this.input
+    -- Duplicates fire together: two active mappings with the same chain that
     -- are both general or both the same app's.
-    has_duplicate: same_place.any(m =>
+    has_duplicate: same_chain.any(m =>
         m != this and m.is_active and m.for_app = for_app)
     -- A general mapping gives way while the app in front has an active
-    -- mapping on the same place: the app's wins, the general one does
+    -- mapping with the same chain: the app's wins, the general one does
     -- nothing there. An app's mapping that is switched off, incomplete or
     -- invalid replaces nothing.
     -- Example: "A -> Return" is general, "A -> Space" is World of
     -- Warcraft's. In World of Warcraft A sends Space, everywhere else
-    -- Return. Example: the free stick moves the mouse in general, World of
-    -- Warcraft maps "stick up -> W": there the stick no longer moves the
-    -- mouse, in any direction.
-    replaced: for_app = null and same_place.any(m =>
+    -- Return.
+    replaced: for_app = null and same_chain.any(m =>
         m.is_active and m.for_app?.in_front = true)
     -- Applies now: what an input can fire. The general mappings apply in
     -- every app, also in one that has mappings of its own, unless replaced
@@ -305,11 +325,9 @@ entity Mapping {
         else: ok
     chain: modifiers + {input}
 
-    -- The free stick is for moving; holding it while pressing a button
-    -- can't be done reliably. Stick directions may be modifiers.
-    invariant FreeStickNeverModifier {
-        not modifiers.any(i => i.stick = free)
-    }
+    -- Stick inputs are never modifiers: holding the free stick while
+    -- pressing a button can't be done reliably, and a held direction
+    -- presses the free stick too, so it would collide with it (1.5.0).
 }
 
 -- Filling one mapping from the device: inputs pressed in order, the last
@@ -612,7 +630,7 @@ rule AddMapping {
 rule SetChain {
     when: SetChain(user, mapping, modifiers, input?)
     requires: app.running_recording.count = 0
-    requires: not modifiers.any(i => i.stick = free)
+    requires: not modifiers.any(i => i.stick != none)
     ensures:
         mapping.modifiers = modifiers
         mapping.input = input
@@ -649,16 +667,16 @@ rule MoveMapping {
     requires: mapping.for_app != for_app
     ensures:
         if replace:
-            for m in mapping.same_place:
+            for m in mapping.same_chain:
                 if m != mapping and m.for_app = for_app:
                     not exists m
         mapping.for_app = for_app
 
     -- replace: if the target (the app, or the general mappings) already
-    -- has a mapping on the same place, active or not, the user is asked
+    -- has a mapping with the same chain, active or not, the user is asked
     -- first: replace it, keep both, or cancel. Replacing removes the
     -- target's mapping. Keeping both (replace = false) leaves two
-    -- mappings on one place: duplicates, which fire together
+    -- mappings with one chain: duplicates, which fire together
     -- (Mapping.has_duplicate). Without such a mapping nothing is asked.
     -- From the general mappings to an app, back (for_app = null), or from
     -- one app to another. The mapping stays as it is (chain, action,
@@ -674,7 +692,7 @@ rule CopyMapping {
     requires: mapping.for_app != for_app
     ensures:
         if replace:
-            for m in mapping.same_place:
+            for m in mapping.same_chain:
                 if m != mapping and m.for_app = for_app:
                     not exists m
         Mapping.created(
@@ -755,14 +773,14 @@ rule AddKnownApp {
 rule AddExtraModifier {
     when: AddExtraModifier(user, known, for_app?, input)
     requires: app.running_recording.count = 0
-    requires: input.stick != free
+    requires: input.stick = none
     requires: not known.extra_modifiers.any(e =>
         e.input = input and e.for_app = for_app)
     ensures:
         known.configured = true
         ExtraModifier.created(owner: known, for_app: for_app, input: input)
 
-    -- Chosen from the device type's buttons and stick directions, so it
+    -- Chosen from the device type's buttons, so it
     -- works while no device is connected. The same button may be an extra
     -- modifier in general and for an app; the app's entry changes nothing
     -- then. It counts from the next press: what the press of a button held
@@ -866,9 +884,9 @@ rule InputRecordingCompletes {
     -- No actions fire while input recording runs. Inputs are pressed in
     -- order until all are released; earlier ones become modifiers, the last
     -- one the input. A stick moved in one direction gives that direction;
-    -- moved in several, the free stick. A free stick before the last input
-    -- is left out of the chain, the rest is kept, and a warning says that
-    -- the free stick can't be a modifier.
+    -- moved in several, the free stick. A stick input (direction or free)
+    -- before the last input is left out of the chain, the rest is kept,
+    -- and a warning says that a stick can't be a modifier.
     -- While input recording runs, a stick that reports its deflection
     -- (stick_mode precise, gamepads) counts only beyond
     -- config.recording_stick_percent, or beyond the dead zone if that is
@@ -1177,7 +1195,7 @@ surface DeviceSettings {
             e.input
         for m in known.mappings:
             m.for_app
-            m.same_place
+            m.same_chain
             m.enabled
             m.modifiers
             m.input
