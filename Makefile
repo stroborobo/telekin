@@ -40,7 +40,9 @@ probe-ui: $(SOURCES) Info.plist
 	# prompt that keeps the app from becoming active.
 	plutil -replace LSUIElement -bool $(PROBE_UIELEMENT) $(PROBE_APP)/Contents/Info.plist
 	plutil -remove NSBluetoothAlwaysUsageDescription $(PROBE_APP)/Contents/Info.plist
-	codesign --force --sign - --entitlements tools/probe.entitlements $(PROBE_APP)
+	# Apple Development like the app: a designated requirement of bundle ID + certificate, so an Accessibility grant
+	# for TelekinProbe (needed by --driver=hid to post events) survives rebuilds; an ad-hoc signature would not.
+	codesign --force --sign "Apple Development" --entitlements tools/probe.entitlements $(PROBE_APP)
 	rm -f $(PROBE_LOG)
 ifdef PROFILE
 	tools/probe-profile.sh $(PROBE_APP) $(PROBE_LOG) $(CURDIR)/build/probe-ui.trace --sweeps=5 --driver=send $(PROBE_ARGS)

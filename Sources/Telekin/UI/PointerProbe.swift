@@ -48,6 +48,74 @@ enum AppKitCounts {
     }
     static func reset() { classes = [:]; updateClasses = [:]; addClasses = [:]; removeClasses = [:]; layout = 0; hostingLayout = 0; trackingUpdates = 0; cursorSets = 0 }
 }
+/// `--driver=hid`: moves the real cursor through the window server, the path Telekin's own output takes
+/// (`ActionOutput` posts at the HID tap), so the background probe window gets its moves the way a Joy-Con's reach it.
+/// Acts only while nobody uses the Mac: it starts at 120 s or more of HID idle time, stops at the first real input
+/// (the cursor away from the last posted point, or any key, click or scroll since the run began), and puts the cursor
+/// back on every exit path it controls (end, abort, deadline; not a crash).
+@MainActor
+enum HIDDriver {
+    /// Tags the probe's own events (`eventSourceUserData`), as `ActionOutput` tags Telekin's.
+    static let marker: Int64 = 0x7E1E_0B0B
+    static let idleNeeded = 120.0
+    /// The cursor before the run, global coordinates (origin top left).
+    nonisolated(unsafe) static var saved: CGPoint?
+    nonisolated(unsafe) private static var lastPosted: CGPoint?
+    nonisolated(unsafe) private static var since: Date?
+
+    /// Seconds since the last input of any kind in the HID system state (`kCGAnyInputEventType`): the idle time
+    /// that IOHIDSystem's `HIDIdleTime` also reports, read through CoreGraphics because the UI module may not import
+    /// IOKit (architecture rule R5). Events the probe posts count too, so it is read only before the first post.
+    nonisolated static func idleSeconds() -> Double? {
+        guard let any = CGEventType(rawValue: ~0) else { return nil }
+        return CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: any)
+    }
+
+    static var cursor: CGPoint { CGEvent(source: nil)?.location ?? .zero }
+
+    /// Why the run must stop, or nil: the cursor is not where the probe last put it (someone moved the mouse), or a
+    /// key, click or scroll came after the run began (the probe posts none of those).
+    nonisolated static func interruption(cursor: CGPoint, expected: CGPoint?, secondsSinceOtherInput: Double, runSeconds: Double) -> String? {
+        if let expected, hypot(cursor.x - expected.x, cursor.y - expected.y) > 1 {
+            return "the cursor is at \(cursor), not at the probe's \(expected)"
+        }
+        if secondsSinceOtherInput < runSeconds {
+            return "a key, click or scroll \(String(format: "%.1f", secondsSinceOtherInput)) s ago, inside the run's \(String(format: "%.1f", runSeconds)) s"
+        }
+        return nil
+    }
+
+    /// Starts watching: remembers the cursor and the time; from now on every key, click or scroll is real input.
+    static func begin() {
+        saved = cursor
+        since = Date()
+    }
+
+    static func check() -> String? {
+        guard let since else { return nil }
+        let types: [CGEventType] = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+        let other = types.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
+        return interruption(cursor: cursor, expected: lastPosted, secondsSinceOtherInput: other, runSeconds: Date().timeIntervalSince(since))
+    }
+
+    /// One mouse move to a window point, posted at the HID tap.
+    static func post(_ point: NSPoint, in window: NSWindow) {
+        let screen = window.convertPoint(toScreen: point)
+        let global = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.height ?? 0) - screen.y)
+        guard let event = CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: .mouseMoved,
+                                  mouseCursorPosition: global, mouseButton: .left) else { return }
+        event.setIntegerValueField(.eventSourceUserData, value: marker)
+        event.post(tap: .cghidEventTap)
+        lastPosted = global
+    }
+
+    /// Puts the cursor back where it was before the run; stops watching. Safe from any thread (the deadline's).
+    nonisolated static func restore() {
+        if let saved { CGWarpMouseCursorPosition(saved) }
+        saved = nil
+    }
+}
+
 /// `--pointer-probe` (started by `make probe-ui` in a small bundle of the debug build, so a real run loop and a real
 /// activation): hosts the Settings rows in a key window, sends the same mouse-move sweep through three drivers
 /// and prints what AppKit and SwiftUI do per move (`PROBE pointer:` lines, the last one `RESULT PASS` or
@@ -76,7 +144,7 @@ enum PointerProbe {
 
     static func start(_ arguments: [String]) -> Bool {
         guard arguments.contains("--pointer-probe") else { return false }
-        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants=", "--pointer-inside"]
+        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants=", "--pointer-inside", "--wait-idle"]
         let unknown = arguments.dropFirst().filter { argument in !known.contains { argument == $0 || ($0.hasSuffix("=") && argument.hasPrefix($0)) } }
         if !unknown.isEmpty {
             print("PROBE pointer: unknown argument(s) \(unknown.joined(separator: " ")); RESULT FAIL")
@@ -85,14 +153,23 @@ enum PointerProbe {
         }
         // Steps separated by `Task.sleep`, so the app's own run loop keeps running between them (no nested loops):
         // launch finishes, activation and events arrive the normal way.
-        // Hard cap, from a thread of its own so a stuck main thread cannot hold it up: the probe lives 15 s at most.
-        DispatchQueue.global().asyncAfter(deadline: .now() + 15) {
-            print("PROBE pointer: DEADLINE of 15 s reached; RESULT FAIL")
-            fflush(stdout)
-            exit(1)
-        }
         Task { @MainActor in
+            // `--wait-idle`: waits (at most 30 min, no window yet) until nobody has used the Mac for 120 s, then runs once.
+            if arguments.contains("--wait-idle"), !(await waitForIdle()) {
+                print("PROBE pointer: no 120 s of idle time within 30 min; not run; RESULT FAIL")
+                fflush(stdout)
+                NSApp.terminate(nil)
+                return
+            }
+            // Hard cap, from a thread of its own so a stuck main thread cannot hold it up: the run lives 15 s at most.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 15) {
+                HIDDriver.restore()
+                print("PROBE pointer: DEADLINE of 15 s reached; RESULT FAIL")
+                fflush(stdout)
+                exit(1)
+            }
             let passed = await run()
+            HIDDriver.restore()
             print("PROBE pointer: RESULT \(passed ? "PASS" : "FAIL")")
             fflush(stdout)
             NSApp.terminate(nil)
@@ -130,7 +207,28 @@ enum PointerProbe {
 
     private static func pause(_ seconds: Double = 0.04) async {
         abortIfPointerInside()
+        if let reason = HIDDriver.check() {
+            HIDDriver.restore()
+            print("PROBE pointer: real input: \(reason); aborted, cursor put back; RESULT FAIL")
+            fflush(stdout)
+            exit(1)
+        }
         try? await Task.sleep(for: .milliseconds(Int(seconds * 1000)))
+    }
+
+    /// Polls the HID idle time every 5 s until it reaches 120 s; false after 30 min.
+    private static func waitForIdle() async -> Bool {
+        print("PROBE pointer: --wait-idle: waiting for \(Int(HIDDriver.idleNeeded)) s of HID idle time (at most 30 min)")
+        fflush(stdout)
+        let until = Date().addingTimeInterval(30 * 60)
+        while Date() < until {
+            if let idle = HIDDriver.idleSeconds(), idle >= HIDDriver.idleNeeded {
+                print("PROBE pointer: --wait-idle: idle \(Int(idle)) s at \(Date())")
+                return true
+            }
+            try? await Task.sleep(for: .seconds(5))
+        }
+        return false
     }
 
     /// The corner of the screen holding the pointer that is farthest from it, as the window's origin; nil when the
@@ -224,6 +322,23 @@ enum PointerProbe {
         // `--pointer-inside`: the positive control. Bo rests the real pointer in the sidebar (inside the window, off the
         // rows), so the abort guard is off and the window sits at a fixed place: bottom right of the main screen.
         let pointerInside = CommandLine.arguments.contains("--pointer-inside")
+        // `--driver=send,post,hid`: a comma-separated choice; send and post without it (hid moves the real cursor).
+        let only = CommandLine.arguments.first { $0.hasPrefix("--driver=") }.map { $0.dropFirst(9).split(separator: ",").map(String.init) }
+        let hid = only?.contains("hid") ?? false
+        if hid {
+            // Moves the real cursor: only while nobody uses the Mac, and only with the right to post events.
+            let idle = HIDDriver.idleSeconds()
+            print("PROBE pointer: --driver=hid: HID idle \(idle.map { String(format: "%.0f", $0) } ?? "unknown") s (needs \(Int(HIDDriver.idleNeeded))), may post events \(CGPreflightPostEventAccess())")
+            guard let idle, idle >= HIDDriver.idleNeeded else {
+                print("PROBE pointer: SETUP INVALID: --driver=hid needs \(Int(HIDDriver.idleNeeded)) s of idle time; not started")
+                return false
+            }
+            guard CGPreflightPostEventAccess() else {
+                print("PROBE pointer: SETUP INVALID: --driver=hid needs Accessibility for TelekinProbe (System Settings, Privacy & Security, Accessibility); not started")
+                return false
+            }
+            HIDDriver.begin()
+        }
         if pointerInside, let area = NSScreen.main?.visibleFrame {
             window.setFrameOrigin(NSPoint(x: area.maxX - window.frame.width, y: area.minY))
         } else {
@@ -232,11 +347,12 @@ enum PointerProbe {
                 return false
             }
             window.setFrameOrigin(origin)
-            guarded = window
+            // The hid driver moves the real cursor into the window on purpose.
+            if !hid { guarded = window }
         }
         // No focus: in front but never key, the app stays an accessory app. Invisible (alpha 0) unless `--visible`.
         let focus = CommandLine.arguments.contains("--focus")
-        window.alphaValue = focus || CommandLine.arguments.contains("--visible") ? 1 : 0
+        window.alphaValue = focus || hid || CommandLine.arguments.contains("--visible") ? 1 : 0
         abortIfPointerInside()
         if focus {
             // Opt-in: the setup of the first PASS run, takes focus. Waits for activation and key, at most 3 s.
@@ -314,11 +430,10 @@ enum PointerProbe {
             }
         }
         let moves = rowPoints.count * sweeps
-        // `--driver=send,post`: a comma-separated choice; both without it.
-        let only = CommandLine.arguments.first { $0.hasPrefix("--driver=") }.map { $0.dropFirst(9).split(separator: ",").map(String.init) }
-        let drivers = [("send", "window.sendEvent(mouseMoved)"), ("post", "NSApp.postEvent(mouseMoved)")].filter { only == nil || only!.contains($0.0) }
+        let drivers = [("send", "window.sendEvent(mouseMoved)"), ("post", "NSApp.postEvent(mouseMoved)"), ("hid", "CGEvent.post(cghidEventTap)")]
+            .filter { only?.contains($0.0) ?? ($0.0 != "hid") }
         // The positive control skips the fixed sweeps (coordinates are ruled out) to fit its 5 s wait into the cap.
-        let fixedMoves = pointerInside ? 0 : fixedSweep(in: size).count
+        let fixedMoves = pointerInside || hid ? 0 : fixedSweep(in: size).count
         let sweepMoves = Double(sweep(in: window.contentLayoutRect.size).count + moves * drivers.count + fixedMoves)
         let wait: Double = pointerInside ? 5.5 : 0
         let expected = sweepMoves * 0.04 + wait
@@ -344,12 +459,16 @@ enum PointerProbe {
         for (key, name) in drivers {
             let r = await measure(name, window: window) { point, n in
                 let event = moveEvent(at: point, window: window, number: n)
-                if key == "send" { window.sendEvent(event) } else { NSApp.postEvent(event, atStart: false) }
+                switch key {
+                case "hid": HIDDriver.post(point, in: window)
+                case "post": NSApp.postEvent(event, atStart: false)
+                default: window.sendEvent(event)
+                }
             }
             all.append(r)
             report(r, idle: idle)
         }
-        if !pointerInside {
+        if !pointerInside && !hid {
             // Known-good control: the first version's fixed sweep through the same send path.
             let fixed = await measure("window.sendEvent, fixed sweep (control)", window: window, points: fixedSweep(in: size)) { point, n in
                 window.sendEvent(moveEvent(at: point, window: window, number: n))

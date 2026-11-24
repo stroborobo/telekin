@@ -92,3 +92,19 @@ struct HoverProbes {
         #expect(AppKitCounts.hostingLayout == 0 && AppKitCounts.trackingUpdates == 0 && AppKitCounts.cursorSets == 0)
     }
 }
+
+/// The hid driver stops at the first real input: someone moving the mouse, or a key, click or scroll during the run.
+struct HIDDriverInterruption {
+    @Test func theProbesOwnMoveIsNoInput() {
+        #expect(HIDDriver.interruption(cursor: CGPoint(x: 10, y: 10), expected: CGPoint(x: 10.4, y: 10), secondsSinceOtherInput: 300, runSeconds: 5) == nil)
+    }
+    @Test func aMovedCursorStopsTheRun() {
+        #expect(HIDDriver.interruption(cursor: CGPoint(x: 40, y: 10), expected: CGPoint(x: 10, y: 10), secondsSinceOtherInput: 300, runSeconds: 5) != nil)
+    }
+    @Test func aKeyDuringTheRunStopsIt() {
+        #expect(HIDDriver.interruption(cursor: .zero, expected: nil, secondsSinceOtherInput: 1, runSeconds: 5) != nil)
+    }
+    @Test func aKeyBeforeTheRunDoesNot() {
+        #expect(HIDDriver.interruption(cursor: .zero, expected: nil, secondsSinceOtherInput: 200, runSeconds: 5) == nil)
+    }
+}
