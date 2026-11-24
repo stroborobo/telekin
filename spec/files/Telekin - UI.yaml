@@ -548,8 +548,8 @@ input_recording_overlay:
     - chain: inputs fill in live as chips, "?" marks the next one
     - countdown: config.recording_timeout
     - warning:
-        when: free stick moved before the last input
-        text: "The free stick can't be a modifier, so it was left out."
+        when: a stick input (direction or free) before the last input
+        text: "A stick can't be a modifier, so it was left out."
   buttons:
     cancel:
       label: Cancel
