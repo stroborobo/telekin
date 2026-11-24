@@ -25,9 +25,12 @@ Run rules live in `.claude/rules/autoforge.md`; this file holds the project's ow
   sweep hovers nothing); `SETUP INVALID` is a different failure from `NO EFFECT`. Only a driver marked
   `REACHED tracking` measures anything. `CGEventPostToPid` was dropped: it reached no row.
 - `make probe-ui FOCUS=1` (`--focus`) is the opt-in setup that takes focus (regular app started in the foreground,
-  window made key); it takes the screen's focus for ~10 s. Result so far: with the real pointer outside the window
-  and the self-checks passing, neither driver reaches a row, in the focus setup too (see the report of 2026-11-24
-  2155). In-process mouse events therefore do not reproduce hover; the earlier REACHED was most likely the real pointer.
+  window made key); it takes the screen's focus for ~10 s.
+- In-process mouse events reach the rows only while the real pointer rests inside the probe window (measured, report
+  of 2026-11-24 2216): with it outside, every driver hovers nothing, at `104518f` too and with focus too.
+  `make probe-ui PROBE_ARGS="--visible --pointer-inside --driver=send,fake"` is the run that measures: a visible window
+  bottom right of the main screen, no focus, abort guard off; Bo rests the pointer in its sidebar (left ~220 pt) within
+  5 s of the window appearing, and the probe refuses to sweep unless the pointer is there, left of every row.
 - Without `FOCUS=1` it never takes focus, but a window of the probe exists on Bo's screen area for a few seconds: run it when Bo
   knows. `make test` does not run it.
 - Run it after a change to the rows or to the hover code, and compare the per-move counts with the previous run.
