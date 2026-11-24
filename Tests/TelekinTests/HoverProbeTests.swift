@@ -1,0 +1,52 @@
+import AppKit
+import SwiftUI
+import Testing
+import TelekinCore
+@testable import Telekin
+
+/// A hover change evaluates no row body: the hover state lives in `HoverTracking`, not in `MappingRowView`
+/// (1.5.0 evaluated one row body per change, ~30-40 % CPU while the pointer moved over the rows). AppKit hover can't be
+/// driven from a test, so `RowProbe.hover` stands in for the pointer. The window is invisible (alpha 0), never made
+/// key and never activates the app. `HOVER_LOOPS=n` repeats the sweep for timing (numbers printed as PROBE lines).
+@MainActor
+@Test func hoveringRowsEvaluatesNoRowBody() async throws {
+    _ = NSApplication.shared
+    let store = Store(previewing: Sample.state(Sample.populated, apps: []), runningApps: Sample.running, directory: Sample.directory)
+    let host = NSHostingView(rootView: SettingsView(store: store).frame(width: 1000, height: 560))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 560), styleMask: [.titled], backing: .buffered, defer: false)
+    window.contentView = host
+    window.alphaValue = 0
+    window.acceptsMouseMovedEvents = true
+    window.orderBack(nil)
+    // The main thread's own CPU time: what Activity Monitor adds up while the pointer moves.
+    func threadCPU() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e6 }
+    func settle() async { RunLoop.current.run(until: Date().addingTimeInterval(0.03)) }
+    await settle()
+    let ids = Sample.populated.mappings.map(\.id)
+    let rows = RowProbe.bodies
+    var evaluated = 0
+    let start = Date()
+    var cpu = 0.0
+    var control = 0.0
+    // Control: the same loop without a hover change, so the cost of the probe's own layout and drawing is known.
+    for _ in 0..<(10 * ids.count * 2) {
+        let t = threadCPU()
+        await settle()
+        control += (threadCPU() - t) / 1000
+    }
+    for _ in 0..<(Int(ProcessInfo.processInfo.environment["HOVER_LOOPS"] ?? "") ?? 2) {
+        for id in ids {
+            for on in [true, false] {
+                let before = RowProbe.bodies
+                let t = threadCPU()
+                NotificationCenter.default.post(name: RowProbe.hover, object: id, userInfo: ["on": on])
+                await settle()
+                cpu += (threadCPU() - t) / 1000
+                evaluated += RowProbe.bodies - before
+            }
+        }
+    }
+    let changes = 10 * ids.count * 2
+    #expect(evaluated == 0, "a hover change must not evaluate a row body")
+    print("PROBE hover: \(changes) hover changes, row bodies at start \(rows), evaluated \(evaluated) (\(Double(evaluated) / Double(changes)) per change), process CPU \(Int(cpu * 1000)) ms, control without hover \(Int(control * 1000)) ms, net \(String(format: "%.2f", (cpu - control) * 1000 / Double(changes))) ms per change")
+}

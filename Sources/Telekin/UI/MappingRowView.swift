@@ -30,11 +30,8 @@ struct MappingRowView: View {
     var general: GeneralInApp?
     /// Previews only: draws the row as hovered.
     var previewHover = false
-    @State private var hovering = false
     @State private var highlighted = false
     @FocusState private var actionFocused: Bool
-
-    private var showControls: Bool { (hovering || previewHover || isSelected) && general == nil }
 
     /// Off rows fade; a general row in an app's view is dimmed, further when replaced there.
     private var dimming: Double {
@@ -44,10 +41,13 @@ struct MappingRowView: View {
 
     /// Hover controls keep their space and only fade in, so nothing shifts.
     private func hoverOnly<V: View>(@ViewBuilder _ content: () -> V) -> some View {
-        content().opacity(showControls ? 1 : 0).allowsHitTesting(showControls).accessibilityHidden(!showControls)
+        HoverReveal(editable: general == nil, selected: isSelected, content: content())
     }
 
     var body: some View {
+        #if DEBUG
+        let _ = { RowProbe.bodies += 1 }()
+        #endif
         HStack(spacing: RowColumns.spacing) {
             Toggle("Enabled", isOn: Binding(get: { row.enabled }, set: { store.send(.setMappingEnabled(row.id, $0)) }))
                 .toggleStyle(.switch)
@@ -70,8 +70,7 @@ struct MappingRowView: View {
         .padding(.horizontal, RowColumns.padding)
         .padding(.vertical, 6)
         .frame(minHeight: 36)
-        .background(rowBackground)
-        .onHover { hovering = $0 }
+        .modifier(HoverTracking(row: row.id, preview: previewHover, tint: rowTint))
         .onChange(of: follow) { _, follow in
             guard let follow, follow.rowID == row.id else { return }
             highlighted = true
@@ -83,10 +82,11 @@ struct MappingRowView: View {
         }
     }
 
-    private var rowBackground: Color {
+    /// The background that wins over the hover tint; nil while neither applies.
+    private var rowTint: Color? {
         if highlighted { return Color.accentColor.opacity(0.35) }
         if isSelected { return Color.accentColor.opacity(0.13) }
-        return hovering || previewHover ? Color.primary.opacity(0.05) : .clear
+        return nil
     }
 
     // MARK: chain
@@ -324,13 +324,10 @@ struct MappingRowView: View {
                 .fixedSize()
                 .help("Replaced in \(general.appName) by \(replacedBy).")
         } else {
-            Button("Override", action: general.override)
+            HoverReveal(editable: true, selected: false, content: Button("Override", action: general.override)
                 .buttonStyle(.link)
                 .font(.system(size: 12))
-                .fixedSize()
-                .opacity(hovering || previewHover ? 1 : 0)
-                .allowsHitTesting(hovering || previewHover)
-                .accessibilityHidden(!(hovering || previewHover))
+                .fixedSize())
                 .help("Copy to \(general.appName) and change it there. Other apps keep this mapping.")
         }
     }
@@ -374,3 +371,59 @@ extension View {
             .fixedSize()
     }
 }
+
+private struct RowHoveringKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// The pointer is over the row. Only `HoverReveal` reads it.
+    fileprivate var rowHovering: Bool {
+        get { self[RowHoveringKey.self] }
+        set { self[RowHoveringKey.self] = newValue }
+    }
+}
+
+/// Holds the row's hover state apart from the row: a hover change evaluates this modifier, the background and the
+/// `HoverReveal`s, not `MappingRowView.body` (measured on 1.5.0: one row body per change, ~30-40 % CPU while the
+/// pointer moved over the rows, because each body rebuilds the row's menus). `tint` (highlight, selection) wins
+/// over the hover tint.
+private struct HoverTracking: ViewModifier {
+    let row: UUID
+    let preview: Bool
+    let tint: Color?
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.rowHovering, hovering || preview)
+            .background(tint ?? (hovering || preview ? Color.primary.opacity(0.05) : .clear))
+            .onHover { hovering = $0 }
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: RowProbe.hover)) { note in
+                if note.object as? UUID == row { hovering = note.userInfo?["on"] as? Bool ?? false }
+            }
+            #endif
+    }
+}
+
+/// A control that keeps its space and fades in while the pointer is over the row (or, for a selected editable row,
+/// always). The only view that reads the row's hover state.
+private struct HoverReveal<Content: View>: View {
+    @Environment(\.rowHovering) private var hovering
+    let editable: Bool
+    let selected: Bool
+    let content: Content
+
+    var body: some View {
+        let shown = editable && (hovering || selected)
+        content.opacity(shown ? 1 : 0).allowsHitTesting(shown).accessibilityHidden(!shown)
+    }
+}
+
+#if DEBUG
+/// Counts the evaluations of `MappingRowView.body`, for the hover probe (`Tests/TelekinTests/HoverProbeTests.swift`).
+enum RowProbe {
+    nonisolated(unsafe) static var bodies = 0
+    /// Stands in for the pointer entering or leaving a row: AppKit hover can't be driven from a test.
+    static let hover = Notification.Name("telekin.probe.rowHover")
+}
+#endif
