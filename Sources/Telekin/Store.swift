@@ -7,12 +7,14 @@ import TelekinCore
 final class Store: ObservableObject {
     // No @Published: the views must hear of a change only while Settings is open (R8). The window is only hidden on
     // close (AD-7), so its views stay subscribed; measured on 1.4.1 every controller input re-rendered them (~60 % CPU).
-    private(set) var state: AppState { willSet { notifyViews() } }
+    private(set) var state: AppState { willSet { if viewsHear(of: state, newValue) { notifyViews() } } }
     /// Shown on top of Settings: the settings file could not be read or saved.
     private(set) var storageError: String? { willSet { notifyViews() } }
     /// The running apps with a Dock icon, read when they can change (an app starts or quits, Settings opens) and
     /// handed to the views as a value: a view body runs no system query (R8).
     private(set) var runningApps: [RunningApp] { willSet { notifyViews() } }
+    /// The apps' icons, as values, read with the running apps (R8: no closure in a view reaches the system).
+    private(set) var directory: AppDirectory { willSet { notifyViews() } }
 
     /// A row the list should show the user (layers.follow_row): select it,
     /// scroll to it, highlight it, and for a new row focus "Choose Action".
@@ -46,13 +48,15 @@ final class Store: ObservableObject {
                          ownBundleID: ownBundleID)
         storageError = loaded.error
         runningApps = []
+        directory = .none
         settingsShown = false
         if let error = loaded.error { log(error) }
     }
 
     /// For previews: a fixed state, saved nowhere useful.
-    init(previewing state: AppState, runningApps: [RunningApp] = []) {
+    init(previewing state: AppState, runningApps: [RunningApp] = [], directory: AppDirectory = .none) {
         self.runningApps = runningApps
+        self.directory = directory
         settingsShown = true
         file = SettingsFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("telekin-preview.json"))
         labelCache = LabelCacheFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("telekin-preview-labels.json"))
@@ -67,10 +71,11 @@ final class Store: ObservableObject {
 
     /// The window opens or closes. Opening tells the views once, so they show the current state at once; the view
     /// itself is not rebuilt (AD-7).
-    func setSettingsShown(_ shown: Bool, runningApps apps: [RunningApp]) {
+    func setSettingsShown(_ shown: Bool, runningApps apps: [RunningApp], directory icons: AppDirectory = .none) {
         guard shown != settingsShown else { return }
         if shown {
             runningApps = apps
+            directory = icons
             settingsShown = true
             viewNotifications += 1
             objectWillChange.send()
@@ -80,9 +85,10 @@ final class Store: ObservableObject {
     }
 
     /// An app started or quit.
-    func setRunningApps(_ apps: [RunningApp]) {
+    func setRunningApps(_ apps: [RunningApp], directory icons: AppDirectory) {
         guard apps != runningApps else { return }
         runningApps = apps
+        directory = icons
     }
 
     func send(_ event: Event) {

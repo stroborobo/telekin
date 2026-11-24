@@ -2,13 +2,17 @@ import AppKit
 import SwiftUI
 import TelekinCore
 
-/// What the views know of the apps on this Mac; the composition root fills it from the Edge (R5: views call no
-/// system API).
+/// The icons of the apps on this Mac, as values: read when an app can come or go and handed to the views, which
+/// never reach the system themselves (R5, R8).
 struct AppDirectory {
-    /// The app's icon; the generic app icon while the app can't be found.
-    var icon: (String) -> NSImage
+    var icons: [String: NSImage]
+    /// The generic app icon, for an app that can't be found.
+    var fallback: NSImage
 
-    static let none = AppDirectory(icon: { _ in NSImage() })
+    static let none = AppDirectory(icons: [:], fallback: NSImage())
+
+    /// The app's icon; the generic app icon while the app can't be found.
+    func icon(_ bundleID: String) -> NSImage { icons[bundleID] ?? fallback }
 }
 
 /// An item of the scope bar a row can be dropped on: All Apps or one app.

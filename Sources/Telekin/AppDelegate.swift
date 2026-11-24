@@ -72,7 +72,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         gameWatcher?.start()
         frontApp = FrontApp { [weak self] bundleID in self?.store.send(.frontAppChanged(bundleID)) }
         frontApp?.start()
-        AppCatalog.watch { [weak self] apps in self?.store.setRunningApps(apps) }
+        AppCatalog.watch { [weak self] in
+            guard let self, store.settingsShown else { return }
+            let (apps, directory) = appsAndIcons()
+            store.setRunningApps(apps, directory: directory)
+        }
 
         store.send(.openAtLoginReported(LoginItem.isEnabled))
         store.send(.appStarted(firstStart: FirstStart.consume(), granted: Permission.granted()))
@@ -98,10 +102,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let reducerEvent = event.reducerEvent { store.send(reducerEvent) }
     }
 
+    /// The running apps and the icons of those and of the known apps: read when the apps can change, then handed to
+    /// the views as values (R8).
+    private func appsAndIcons() -> ([RunningApp], AppDirectory) {
+        let apps = AppCatalog.running()
+        return (apps, AppCatalog.directory(of: Array(Set(apps.map(\.bundleID) + store.state.apps.map(\.bundleID)))))
+    }
+
     private func showSettings() {
         // Opening tells the hidden views once (R8); the running apps are read now, not in a view body.
         let wasHidden = settingsWindow?.isVisible != true
-        if wasHidden { store.setSettingsShown(true, runningApps: AppCatalog.running()) }
+        if wasHidden {
+            let (apps, directory) = appsAndIcons()
+            store.setSettingsShown(true, runningApps: apps, directory: directory)
+        }
         if settingsWindow == nil {
             // The style is set at creation and the view attached after it: with NSWindow(contentViewController:) and a
             // styleMask change afterwards the pages' navigationTitle never reached the first window ("Untitled").
@@ -110,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                   styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
             window.contentViewController = NSHostingController(rootView: SettingsView(
-                store: store, directory: AppDirectory(icon: AppCatalog.icon)))
+                store: store))
             window.toolbarStyle = .unified
             window.setContentSize(NSSize(width: 1000, height: 520))
             window.isReleasedWhenClosed = false

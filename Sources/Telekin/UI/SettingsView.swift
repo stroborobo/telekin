@@ -41,11 +41,9 @@ struct SettingsView: View {
     /// whenever Settings opens; never stored and never following the app in front.
     @State private var scope: String?
     @State private var confirmingAppRemoval = false
-    let directory: AppDirectory
 
-    init(store: Store, directory: AppDirectory = .none, initialSelection: SidebarItem? = nil) {
+    init(store: Store, initialSelection: SidebarItem? = nil) {
         self.store = store
-        self.directory = directory
         _selection = State(initialValue: initialSelection ?? Self.rule(store.state.devices))
     }
 
@@ -73,7 +71,7 @@ struct SettingsView: View {
                 switch selection {
                 case let .device(type):
                     if let known = store.known(type) {
-                        DeviceDetail(known: known, store: store, scope: $scope, directory: directory)
+                        DeviceDetail(known: known, store: store, scope: $scope)
                     }
                 case .general:
                     GeneralPage(store: store)

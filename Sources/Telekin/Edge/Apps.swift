@@ -54,19 +54,22 @@ enum AppCatalog {
         }
     }
 
-    /// Calls `onChange` with the running apps whenever one starts or quits. Lives as long as the app.
-    static func watch(onChange: @escaping ([RunningApp]) -> Void) {
+    /// Calls `onChange` whenever an app starts or quits. Lives as long as the app.
+    static func watch(onChange: @escaping () -> Void) {
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
-            center.addObserver(forName: name, object: nil, queue: .main) { _ in onChange(running()) }
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in onChange() }
         }
     }
 
-    /// The app's icon; the generic app icon while the app can't be found.
-    static func icon(of bundleID: String) -> NSImage {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
-            return NSWorkspace.shared.icon(for: .applicationBundle)
+    /// The icons of `bundleIDs` and the generic one. Read when the apps can change, not by a view.
+    static func directory(of bundleIDs: [String]) -> AppDirectory {
+        let workspace = NSWorkspace.shared
+        var icons: [String: NSImage] = [:]
+        for id in bundleIDs {
+            guard let url = workspace.urlForApplication(withBundleIdentifier: id) else { continue }
+            icons[id] = workspace.icon(forFile: url.path)
         }
-        return NSWorkspace.shared.icon(forFile: url.path)
+        return AppDirectory(icons: icons, fallback: workspace.icon(for: .applicationBundle))
     }
 }

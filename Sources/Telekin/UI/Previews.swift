@@ -121,17 +121,20 @@ enum Sample {
     static let running = [RunningApp(bundleID: "com.apple.finder", name: "Finder"), RunningApp(bundleID: "md.obsidian", name: "Obsidian"),
                           RunningApp(bundleID: "com.apple.Safari", name: "Safari"), RunningApp(bundleID: "com.apple.Terminal", name: "Terminal")]
 
-    static let directory = AppDirectory(
-        icon: { id in
-            let colours: [String: NSColor] = [claude.bundleID: NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1),
+    static let directory: AppDirectory = {
+        let colours: [String: NSColor] = [claude.bundleID: NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1),
                                              wow.bundleID: NSColor(red: 0.17, green: 0.29, blue: 0.48, alpha: 1),
                                              teams.bundleID: NSColor(red: 0.36, green: 0.37, blue: 0.78, alpha: 1)]
-            return NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
+        func square(_ id: String) -> NSImage {
+            NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
                 (colours[id] ?? .systemGray).setFill()
                 NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
                 return true
             }
-        })
+        }
+        let ids = running.map(\.bundleID) + [claude.bundleID, wow.bundleID, teams.bundleID]
+        return AppDirectory(icons: Dictionary(ids.map { ($0, square($0)) }, uniquingKeysWith: { a, _ in a }), fallback: square(""))
+    }()
 
     static let statuses: KnownDeviceType = {
         let duplicate = key("Delete")
@@ -158,9 +161,9 @@ private func both<Content: View>(width: CGFloat = 900, height: CGFloat = 520, @V
 func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil, keyRecordingRow: UUID? = nil,
           keyDrafts: [UUID: Set<KeyModifier>] = [:], apps: [KnownApp] = [], scope: KnownApp? = nil,
           hover: UUID? = nil, dropTarget: ScopeTarget? = nil) -> some View {
-    let store = Store(previewing: Sample.state(known, granted: granted, apps: apps), runningApps: Sample.running)
+    let store = Store(previewing: Sample.state(known, granted: granted, apps: apps), runningApps: Sample.running, directory: Sample.directory)
     return NavigationStack {
-        DeviceDetail(known: known, store: store, scope: .constant(scope?.bundleID), directory: Sample.directory,
+        DeviceDetail(known: known, store: store, scope: .constant(scope?.bundleID),
                      selection: selection, keyRecordingRow: keyRecordingRow, keyDrafts: keyDrafts, previewHover: hover,
                      dropTarget: dropTarget)
     }
@@ -177,12 +180,12 @@ struct ScopeSwitch: View {
 
     init(_ known: KnownDeviceType) {
         self.known = known
-        _store = StateObject(wrappedValue: Store(previewing: Sample.state(known, apps: allApps), runningApps: Sample.running))
+        _store = StateObject(wrappedValue: Store(previewing: Sample.state(known, apps: allApps), runningApps: Sample.running, directory: Sample.directory))
     }
 
     var body: some View {
         NavigationStack {
-            DeviceDetail(known: known, store: store, scope: $scope, directory: Sample.directory)
+            DeviceDetail(known: known, store: store, scope: $scope)
         }
         .task {
             try? await Task.sleep(for: .milliseconds(300))
@@ -254,7 +257,7 @@ func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false
 }
 
 func window(_ state: AppState, selecting item: SidebarItem? = nil) -> some View {
-    SettingsView(store: Store(previewing: state, runningApps: Sample.running), directory: Sample.directory, initialSelection: item).frame(width: 940, height: 520)
+    SettingsView(store: Store(previewing: state, runningApps: Sample.running, directory: Sample.directory), initialSelection: item).frame(width: 940, height: 520)
 }
 
 #Preview("window: sidebar mixed") {

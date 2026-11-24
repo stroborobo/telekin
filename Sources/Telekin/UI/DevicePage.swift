@@ -17,7 +17,7 @@ struct DeviceDetail: View {
     @ObservedObject var store: Store
     /// The app whose mappings the page shows and edits; nil for All Apps. One for the window (`scope_picker.selection`).
     @Binding var scope: String?
-    let directory: AppDirectory
+    private var directory: AppDirectory { store.directory }
     @State private var selection: UUID?
     @State private var keyRecordingRow: UUID?
     @State private var keyDrafts: [UUID: Set<KeyModifier>]
@@ -27,13 +27,12 @@ struct DeviceDetail: View {
     /// Previews only: the row drawn as hovered.
     private let previewHover: UUID?
 
-    init(known: KnownDeviceType, store: Store, scope: Binding<String?>, directory: AppDirectory, selection: UUID? = nil,
+    init(known: KnownDeviceType, store: Store, scope: Binding<String?>, selection: UUID? = nil,
          keyRecordingRow: UUID? = nil, keyDrafts: [UUID: Set<KeyModifier>] = [:], previewHover: UUID? = nil,
          dropTarget: ScopeTarget? = nil) {
         self.known = known
         self.store = store
         _scope = scope
-        self.directory = directory
         self.previewHover = previewHover
         _selection = State(initialValue: selection)
         _keyRecordingRow = State(initialValue: keyRecordingRow)
