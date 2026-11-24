@@ -10,7 +10,7 @@ rm -rf "$trace" "$go"
 quit() { pkill -f "$app/Contents/MacOS/Telekin" 2>/dev/null || true; }
 trap quit EXIT
 
-open -n --env CFFIXED_USER_HOME="$PWD/build/probe-home" --stdout "$log" --stderr "$log" "$app" \
+open -g -n --env CFFIXED_USER_HOME="$PWD/build/probe-home" --stdout "$log" --stderr "$log" "$app" \
   --args --pointer-probe --profile-go="$go" "$@"
 
 # Time budget, worst case: 10 s until the probe waits + 4 s head start + 30 s for its result + 10 s to stop xctrace

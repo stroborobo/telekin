@@ -161,16 +161,10 @@ enum PointerProbe {
         if let screen = NSScreen.main {
             window.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - 1000, y: screen.visibleFrame.minY))
         }
-        window.makeKeyAndOrderFront(nil)
-        // Lets the launch finish and activation arrive on the app's own run loop; gives up after 3 s and lets the
-        // check say what is missing.
-        let deadline = Date().addingTimeInterval(3)
-        while Date() < deadline, !(NSApp.isActive && window.isKeyWindow) {
-            NSApp.activate()
-            NSRunningApplication.current.activate(options: [.activateAllWindows])
-            window.makeKeyAndOrderFront(nil)
-            await pause(0.1)
-        }
+        // No focus: invisible (alpha 0), in front but never key, the app stays an accessory app.
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.orderFrontRegardless()
         await pause(0.5)
         defer { window.orderOut(nil) }
 
@@ -178,8 +172,6 @@ enum PointerProbe {
         let areas = trackingAreas(in: host)
         print("PROBE pointer: tracking areas in the view tree: \(areas.count) \(areas.map { "\($0.0):\($0.1.options.rawValue)" })")
         var problems: [String] = []
-        if !NSApp.isActive { problems.append("app not active") }
-        if !window.isKeyWindow { problems.append("window not key") }
         if !window.isVisible { problems.append("window not visible") }
         if areas.isEmpty { problems.append("no tracking areas anywhere in the view tree") }
         guard problems.isEmpty else {
