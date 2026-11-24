@@ -34,7 +34,7 @@ probe-ui: $(SOURCES) Info.plist
 	codesign --force --sign - --entitlements tools/probe.entitlements $(PROBE_APP)
 	rm -f $(PROBE_LOG)
 ifdef PROFILE
-	tools/probe-profile.sh $(PROBE_APP) $(PROBE_LOG) $(CURDIR)/build/probe-ui.trace --sweeps=10 $(PROBE_ARGS)
+	tools/probe-profile.sh $(PROBE_APP) $(PROBE_LOG) $(CURDIR)/build/probe-ui.trace --sweeps=5 --driver=send $(PROBE_ARGS)
 else
 	open -W -n --env CFFIXED_USER_HOME=$(CURDIR)/build/probe-home --stdout $(PROBE_LOG) --stderr $(PROBE_LOG) $(PROBE_APP) --args --pointer-probe $(PROBE_ARGS)
 	cat $(PROBE_LOG)

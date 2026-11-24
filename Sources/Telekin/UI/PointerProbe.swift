@@ -111,8 +111,8 @@ enum PointerProbe {
     /// Sweeps repeated `--sweeps=n` times (default 1): more moves for a profile.
     private static let sweeps = CommandLine.arguments.first { $0.hasPrefix("--sweeps=") }.flatMap { Int($0.dropFirst(9)) } ?? 1
 
-    private static func measure(_ driver: String, window: NSWindow, send: (NSPoint, Int) -> Void) async -> Result {
-        let points = Array(repeating: sweep(in: window.contentLayoutRect.size), count: sweeps).flatMap { $0 }
+    private static func measure(_ driver: String, window: NSWindow, sweeps times: Int? = nil, send: (NSPoint, Int) -> Void) async -> Result {
+        let points = Array(repeating: sweep(in: window.contentLayoutRect.size), count: times ?? sweeps).flatMap { $0 }
         AppKitCounts.reset()
         let hovers = RowProbe.pointerHovers
         let bodies = RowProbe.bodies
@@ -188,23 +188,22 @@ enum PointerProbe {
         }
 
         await waitForProfiler()
-        // Control: the same number of settles with no events at all.
-        let idle = await measure("idle (control)", window: window) { _, _ in }
-        let a = await measure("window.sendEvent(mouseMoved)", window: window) { point, n in
-            window.sendEvent(moveEvent(at: point, window: window, number: n))
+        // Control: one sweep of settles with no events at all (counts are per move).
+        let idle = await measure("idle (control)", window: window, sweeps: 1) { _, _ in }
+        // `--driver=send` or `--driver=post` runs one driver only (a profile needs just the one); default: both.
+        // No CGEventPostToPid driver: it did not reach the rows and it moved the real cursor.
+        let only = CommandLine.arguments.first { $0.hasPrefix("--driver=") }.map { String($0.dropFirst(9)) }
+        var all = [idle]
+        if only == nil || only == "send" {
+            all.append(await measure("window.sendEvent(mouseMoved)", window: window) { point, n in
+                window.sendEvent(moveEvent(at: point, window: window, number: n))
+            })
         }
-        let b = await measure("NSApp.postEvent(mouseMoved)", window: window) { point, n in
-            NSApp.postEvent(moveEvent(at: point, window: window, number: n), atStart: false)
+        if only == nil || only == "post" {
+            all.append(await measure("NSApp.postEvent(mouseMoved)", window: window) { point, n in
+                NSApp.postEvent(moveEvent(at: point, window: window, number: n), atStart: false)
+            })
         }
-        // Global display coordinates have their origin top left; the window's frame is bottom left.
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
-        let c = await measure("CGEventPostToPid(self, mouseMoved)", window: window) { point, _ in
-            let screenPoint = window.convertPoint(toScreen: point)
-            CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
-                    mouseCursorPosition: CGPoint(x: screenPoint.x, y: primaryHeight - screenPoint.y), mouseButton: .left)?
-                .postToPid(ProcessInfo.processInfo.processIdentifier)
-        }
-        let all = [idle, a, b, c]
         for r in all {
             let verdict = r.driver.hasPrefix("idle") ? "control" : r.reached ? "REACHED tracking" : "NO EFFECT"
             print("PROBE pointer: \(r.driver): moves \(r.moves), row onHover calls \(r.hovers), layout \(r.layout) (hosting \(r.hostingLayout)), tracking updates \(r.trackingUpdates), cursor sets \(r.cursorSets), row bodies \(r.bodies), main-thread CPU \(Int(r.cpuMs)) ms -> \(verdict)")
