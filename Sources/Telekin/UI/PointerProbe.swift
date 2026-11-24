@@ -108,6 +108,11 @@ enum PointerProbe {
         return stride(from: first.midY, through: last.midY, by: 6).map { NSPoint(x: x, y: size.height - $0) }
     }
 
+    /// The first version's sweep, known to have reached the rows: a fixed column, every 6 pt, bottom left origin.
+    private static func fixedSweep(in size: CGSize) -> [NSPoint] {
+        stride(from: size.height - 110, to: 30, by: -6).map { NSPoint(x: 600, y: $0) }
+    }
+
     private static func moveEvent(at point: NSPoint, window: NSWindow, number: Int) -> NSEvent {
         NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                            windowNumber: window.windowNumber, context: nil, eventNumber: number, clickCount: 0, pressure: 0)!
@@ -153,8 +158,8 @@ enum PointerProbe {
     /// Sweeps repeated `--sweeps=n` times (default 1): more moves for a profile.
     private static let sweeps = CommandLine.arguments.first { $0.hasPrefix("--sweeps=") }.flatMap { Int($0.dropFirst(9)) } ?? 1
 
-    private static func measure(_ driver: String, window: NSWindow, sweeps times: Int? = nil, send: (NSPoint, Int) -> Void) async -> Result {
-        let points = Array(repeating: sweep(in: window.contentLayoutRect.size), count: times ?? sweeps).flatMap { $0 }
+    private static func measure(_ driver: String, window: NSWindow, sweeps times: Int? = nil, points custom: [NSPoint]? = nil, send: (NSPoint, Int) -> Void) async -> Result {
+        let points = custom ?? Array(repeating: sweep(in: window.contentLayoutRect.size), count: times ?? sweeps).flatMap { $0 }
         AppKitCounts.reset()
         let hovers = RowProbe.pointerHovers
         let bodies = RowProbe.bodies
@@ -263,7 +268,14 @@ enum PointerProbe {
         print("PROBE pointer: counters positive control: \(positive ? "ok" : "FAILED") (layout \(AppKitCounts.layout), updates \(AppKitCounts.trackingUpdates), adds \(AppKitCounts.addClasses.values.reduce(0, +)), removes \(AppKitCounts.removeClasses.values.reduce(0, +)))")
         guard positive else { return false }
 
-        let moves = sweep(in: window.contentLayoutRect.size).count * sweeps
+        let size = window.contentLayoutRect.size
+        let rowPoints = sweep(in: size)
+        print("PROBE pointer: geometry: window frame \(window.frame), content layout rect \(window.contentLayoutRect), host frame \(host.frame), host flipped \(host.isFlipped)")
+        for (id, frame) in RowProbe.frames.sorted(by: { $0.value.minY < $1.value.minY }) {
+            print("PROBE pointer: row \(id.uuidString.prefix(4)) frame (global, top-left) \(frame)")
+        }
+        print("PROBE pointer: row sweep \(rowPoints.count) points, first \(rowPoints.first.map { "\($0)" } ?? "none"), last \(rowPoints.last.map { "\($0)" } ?? "none"); fixed sweep first \(fixedSweep(in: size).first.map { "\($0)" } ?? "none")")
+        let moves = rowPoints.count * sweeps
         let only = CommandLine.arguments.first { $0.hasPrefix("--driver=") }.map { String($0.dropFirst(9)) }
         let drivers = [("send", "window.sendEvent(mouseMoved)"), ("post", "NSApp.postEvent(mouseMoved)")].filter { only == nil || only == $0.0 }
         let expected = Double(sweep(in: window.contentLayoutRect.size).count) * 0.04 + Double(moves * drivers.count) * 0.04
@@ -294,6 +306,12 @@ enum PointerProbe {
             all.append(r)
             report(r, idle: idle)
         }
+        // Known-good control: the first version's fixed sweep through the same send path.
+        let fixed = await measure("window.sendEvent, fixed sweep (control)", window: window, points: fixedSweep(in: size)) { point, n in
+            window.sendEvent(moveEvent(at: point, window: window, number: n))
+        }
+        all.append(fixed)
+        report(fixed, idle: idle)
         let reached = all.dropFirst().contains { $0.reached }
         if !reached { print("PROBE pointer: no in-process driver reached SwiftUI's hover tracking") }
         return reached
