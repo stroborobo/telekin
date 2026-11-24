@@ -14,12 +14,19 @@ code and builds live in this repo.
 - `Makefile` as the single entry point for the project's commands; Nix and
   other tools sit behind its targets. Use real file targets and dependencies
   where they fit, not only phony command lists.
+- `make clean` removes every build product and generated output, the build
+  output of probes included, never their sources: `probe/` is committed and
+  nothing tried is thrown away. A run that adds a build or render target adds
+  its output to `clean` in the same commit.
 - A project that can be put to use by a command gets `make install` for it.
   One that can't (a userscript that can only be pasted) gets no `install`
   target; its README says how instead.
 
 ## Tools
 
+- Toolchains come from the project's `flake.nix`. The system's Xcode only
+  where Apple's SDK is needed (SwiftUI, AppKit, AVFoundation); the README
+  says so. Never let a tool from outside the flake stand in unnoticed.
 - CLI tools need the direnv shell: if a tool is not on PATH, run it as
   `direnv exec <dir> <command> [args...]`.
 - Nix only sees files tracked by git: `git add` a new `flake.nix` before
@@ -35,14 +42,16 @@ code and builds live in this repo.
 ## Specs from the spec source
 
 - A project built from a spec has `spec/`: a snapshot copied from the spec
-  source by `autoforge handover`: `spec/SOURCE.md` names the source commit
-  and the files, which are in `spec/files/`. Never edit `spec/`; a new spec
-  version arrives as a new snapshot commit.
+  source by `autoforge handover`: `spec/SOURCE.md` names the source commit,
+  the standards, which are in `spec/` beside it, and the spec files, which
+  are in `spec/files/`. Never edit `spec/`; a new spec version arrives as a
+  new snapshot commit.
 - The `build` plugin the settings enable (`/estimate`, `/plan`, `/build`)
   works from it. Don't run a spec-writing step here: specs are written at the
   spec source.
-- `spec/files/` always contains `Decision rules.md` and `Spec defaults.md`;
-  they apply wherever the spec is silent. `Decision rules.md` holds the
+- `spec/` always contains `Decision rules.md` and `Spec defaults.md`
+  beside `SOURCE.md`, `spec/files/` the spec; the standards apply wherever
+  the spec is silent. `Decision rules.md` holds the
   binding levels (fixed, decided, open), the order for when rules and results
   conflict, and when to ask; `Spec defaults.md` says where decisions and
   spec updates go, and holds defaults such as strict input.
@@ -63,11 +72,15 @@ that starts it:
 
 Rules for every run:
 
-- Before anything becomes a question: decide what `spec/files/Decision rules.md`
+- Before anything becomes a question: decide what `spec/Decision rules.md`
   settles, and look up missing facts yourself (docs, source code, a quick
   probe). Ask only what needs knowledge from the spec source or Bo's intent.
   Never decide an unclear or contradictory point in code when the Decision
   rules don't settle it; it goes under *Questions*.
+- Checks never take Bo's focus or show a window: Bo works on the same Mac.
+  Render offscreen or without a window, start apps in the background
+  (`open -g`), use non-activating panels where something must be visible.
+  Where that can't be done, the check goes on Bo's test list instead.
 - Nothing you try is thrown away: probes, spikes and experiments live under
   `probe/` in this repo, each with a line in `probe/README.md` saying what
   it showed, and are committed. Code from `probe/` reaches the real code
