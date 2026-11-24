@@ -13,11 +13,14 @@ Run rules live in `.claude/rules/autoforge.md`; this file holds the project's ow
 
 ## UI performance
 
-- `make probe-ui` (`Tests/TelekinTests/PointerHarnessTests.swift`) hosts the Settings rows in a visible, key window
-  and sends mouse moves in-process (`window.sendEvent`, `NSApp.postEvent`, `CGEventPostToPid` to its own pid), never
-  moving the real cursor. It prints, per driver, the row `onHover` calls (did tracking see the moves?), layout
-  passes, tracking-area updates, cursor sets and row body evaluations. Only a driver marked `REACHED tracking`
-  measures anything.
-- It takes the window and focus, so run it only when Bo is not at the Mac, or when he agrees. `make test` skips it
-  (needs `TELEKIN_UI_PROBE=1`) and opens no window beyond the invisible ones of the other tests.
+- `make probe-ui` (`Sources/Telekin/UI/PointerProbe.swift`, debug builds only) builds the debug binary into
+  `build/TelekinProbe.app` (own bundle ID, ad-hoc signed, throwaway home folder) and runs it with `--pointer-probe`:
+  a real run loop, so the app can become active. It hosts the Settings rows in a visible, key window and sends mouse
+  moves in-process (`window.sendEvent`, `NSApp.postEvent`, `CGEventPostToPid` to its own pid), never moving the real
+  cursor. It prints, per driver, the row `onHover` calls (did tracking see the moves?), layout passes,
+  tracking-area updates, cursor sets and row body evaluations, and ends with `RESULT PASS` or `RESULT FAIL`
+  (non-zero exit). `SETUP INVALID` (not active, not key, no tracking areas) is a different failure from `NO EFFECT`
+  (drivers did not reach the rows); only a driver marked `REACHED tracking` measures anything.
+- It takes the window and focus, so run it only when Bo is not at the Mac, or when he agrees. `make test` does not
+  run it and opens no window beyond the invisible ones of the other tests.
 - Run it after a change to the rows or to the hover code, and compare the per-move counts with the previous run.

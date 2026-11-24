@@ -11,9 +11,26 @@ LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/Launc
 test:
 	swift test
 
-# Opt-in UI harness: opens a visible, key window and drives the pointer in-process (see CLAUDE.md, "UI performance").
-probe-ui:
-	TELEKIN_UI_PROBE=1 swift test --filter PointerHarness
+# Opt-in UI harness (see CLAUDE.md, "UI performance"): the debug build in a small bundle of its own, so it has a
+# real run loop and can become the active app, started with --pointer-probe. It opens a visible, key window and
+# drives the pointer in-process. A throwaway home folder keeps it off Bo's real files. Passes when its output
+# says RESULT PASS.
+PROBE_APP := build/TelekinProbe.app
+PROBE_LOG := $(CURDIR)/build/probe-ui.log
+
+probe-ui: $(SOURCES) Info.plist
+	swift build --product Telekin
+	rm -rf $(PROBE_APP) build/probe-home
+	mkdir -p $(PROBE_APP)/Contents/MacOS build/probe-home
+	cp .build/debug/Telekin $(PROBE_APP)/Contents/MacOS/Telekin
+	cp Info.plist $(PROBE_APP)/Contents/Info.plist
+	plutil -replace CFBundleIdentifier -string de.kbct.autoforge.telekin.probe $(PROBE_APP)/Contents/Info.plist
+	plutil -replace LSUIElement -bool NO $(PROBE_APP)/Contents/Info.plist
+	codesign --force --sign - $(PROBE_APP)
+	rm -f $(PROBE_LOG)
+	open -W -n --env CFFIXED_USER_HOME=$(CURDIR)/build/probe-home --stdout $(PROBE_LOG) --stderr $(PROBE_LOG) $(PROBE_APP) --args --pointer-probe
+	cat $(PROBE_LOG)
+	grep -q "RESULT PASS" $(PROBE_LOG)
 
 # The architecture rules from the spec snapshot (spec/files/Telekin - Architecture.json).
 check:

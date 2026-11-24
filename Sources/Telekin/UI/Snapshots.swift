@@ -184,6 +184,7 @@ enum DebugProbes {
             Task { @MainActor in await Snapshots.run(into: directory) }
             return true
         }
+        if PointerProbe.start(arguments) { return true }
         return OverlayProbe.demo(arguments)
     }
 }

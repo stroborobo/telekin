@@ -51,36 +51,6 @@ import TelekinCore
     print("PROBE hover: \(changes) hover changes, row bodies at start \(rows), evaluated \(evaluated) (\(Double(evaluated) / Double(changes)) per change), process CPU \(Int(cpu * 1000)) ms, control without hover \(Int(control * 1000)) ms, net \(String(format: "%.2f", (cpu - control) * 1000 / Double(changes))) ms per change")
 }
 
-/// Counts what a hover change makes AppKit do: layout passes, tracking-area rebuilds and cursor sets
-/// (the live profile of 1.5.0 showed a layout pass, a tracking-area update and a cursor set on every display cycle
-/// while the pointer was over the rows). Swizzles in the test process only.
-@MainActor
-enum AppKitCounts {
-    nonisolated(unsafe) static var classes: [String: Int] = [:]
-    nonisolated(unsafe) static var layout = 0, hostingLayout = 0, trackingUpdates = 0, cursorSets = 0, installed = false
-
-    static func install() {
-        guard !installed else { return }
-        installed = true
-        func hook(_ cls: AnyClass, _ name: String, _ count: @escaping (AnyObject) -> Void) {
-            let sel = Selector(name)
-            guard let method = class_getInstanceMethod(cls, sel) else { return }
-            typealias Fn = @convention(c) (AnyObject, Selector) -> Void
-            let original = unsafeBitCast(method_getImplementation(method), to: Fn.self)
-            let block: @convention(block) (AnyObject) -> Void = { object in count(object); original(object, sel) }
-            method_setImplementation(method, imp_implementationWithBlock(block))
-        }
-        hook(NSView.self, "layout") { view in
-            layout += 1
-            classes[String(describing: type(of: view)), default: 0] += 1
-            if String(describing: type(of: view)).contains("NSHostingView") { hostingLayout += 1 }
-        }
-        hook(NSView.self, "updateTrackingAreas") { _ in trackingUpdates += 1 }
-        hook(NSCursor.self, "set") { _ in cursorSets += 1 }
-    }
-    static func reset() { classes = [:]; layout = 0; hostingLayout = 0; trackingUpdates = 0; cursorSets = 0 }
-}
-
 @MainActor
 @Test func hoveringRowsCausesNoLayoutPass() async throws {
     _ = NSApplication.shared
