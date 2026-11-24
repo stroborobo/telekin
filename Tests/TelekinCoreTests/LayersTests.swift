@@ -67,8 +67,8 @@ private let runtime = DeviceRuntime(deviceType: joyConR)
     let off = mapping([], .button("A"), key("F3"), enabled: false)
     let other = mapping([], .button("B"), key("F4"))
     let k = known([a, twin, off, other])
-    #expect(k.duplicates(of: a).map(\.id) == [twin.id])
-    #expect(k.duplicates(of: other).isEmpty)
+    #expect(k.chainMeaning(of: a, scope: a.forApp).duplicates.map(\.id) == [twin.id])
+    #expect(k.chainMeaning(of: other, scope: other.forApp).duplicates.isEmpty)
 }
 
 @Test func theModifierMappingsAnInputIsPartOfAreListed() {

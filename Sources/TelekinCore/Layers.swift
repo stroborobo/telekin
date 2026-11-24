@@ -30,7 +30,7 @@ extension DeviceSettings {
         let order = canonicalOrder(of: deviceType)
         let rank = { (modifier: Modifier) in order[modifier.input] ?? Int.max }
         var grouped = Dictionary(grouping: mappings(forApp: app)) { row in row.modifiers.sorted { rank($0) < rank($1) } }
-        for extra in extraModifiers(forApp: app) where grouped[[extra]] == nil { grouped[[extra]] = [] }
+        for extra in extraModifiers(forApp: app) where !extra.isStickInput && grouped[[extra]] == nil { grouped[[extra]] = [] }
         return grouped
             .map { modifiers, rows in
                 Layer(modifiers: modifiers, rows: rows.sorted { a, b in

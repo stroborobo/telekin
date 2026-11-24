@@ -233,16 +233,16 @@ let draggedGeneral = Sample.populated.mappings[1].id
     both { page(Sample.withExtraModifier, apps: allApps, scope: Sample.wow) }
 }
 
-func sheet(_ chain: [Input], dropsFreeStick: Bool = false, fromAdd: Bool = false) -> some View {
+func sheet(_ chain: [Input], dropsStick: Bool = false, fromAdd: Bool = false) -> some View {
     InputRecordingSheet(runtime: DeviceRuntime(deviceType: Sample.r), chain: chain, startedAt: Date(), timeout: 10,
-                        dropsFreeStick: dropsFreeStick, canSetManually: fromAdd, cancel: {}, setManually: {})
+                        dropsStick: dropsStick, canSetManually: fromAdd, cancel: {}, setManually: {})
 }
 
 #Preview("recording: waiting") { both(width: 420, height: 300) { sheet([]) } }
 #Preview("recording: partial") { both(width: 420, height: 300) { sheet([.button("ZR"), .button("R")]) } }
 #Preview("recording: from add") { both(width: 420, height: 300) { sheet([.button("ZR")], fromAdd: true) } }
 #Preview("recording: free stick warning") {
-    both(width: 420, height: 320) { sheet([.button("A")], dropsFreeStick: true) }
+    both(width: 420, height: 320) { sheet([.button("A")], dropsStick: true) }
 }
 
 #Preview("overlay: connected") {

@@ -21,7 +21,7 @@ struct InputMenuItems: View {
     let runtime: DeviceRuntime
     let current: Input?
     let excluded: Set<Input>
-    let allowFree: Bool
+    let allowStick: Bool
     let record: (() -> Void)?
     let choose: (Input) -> Void
 
@@ -30,7 +30,7 @@ struct InputMenuItems: View {
     }
 
     var body: some View {
-        let menu = runtime.inputMenu(current: current, excluded: excluded, allowFree: allowFree)
+        let menu = runtime.inputMenu(current: current, excluded: excluded, allowStick: allowStick)
         if let record, runtime.connected {
             Button("Record on Controller…", action: record)
             Divider()

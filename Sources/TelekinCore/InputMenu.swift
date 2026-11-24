@@ -25,8 +25,8 @@ public struct InputMenu: Equatable, Sendable {
 
 extension DeviceRuntime {
     /// The input menu of this device type. `excluded` inputs are left out
-    /// (the current one never); the free stick only when `allowFree` is false.
-    public func inputMenu(current: Input?, excluded: Set<Input>, allowFree: Bool) -> InputMenu {
+    /// (the current one never); a stick's directions and free movement only when `allowStick` (a stick is never a modifier).
+    public func inputMenu(current: Input?, excluded: Set<Input>, allowStick: Bool) -> InputMenu {
         func item(_ input: Input, title: String? = nil) -> InputMenuItem? {
             guard !excluded.contains(input) || input == current else { return nil }
             let label = label(of: input)
@@ -40,8 +40,8 @@ extension DeviceRuntime {
                 sticks: [(Stick.left, "Left Stick"), (Stick.right, "Right Stick")].map { stick, title in
                     InputMenuStick(
                         title: title,
-                        directions: StickDirection.allCases.compactMap { item(.direction($0, stick)) },
-                        free: allowFree ? item(.free(stick), title: "Free") : nil,
+                        directions: allowStick ? StickDirection.allCases.compactMap { item(.direction($0, stick)) } : [],
+                        free: allowStick ? item(.free(stick), title: "Free") : nil,
                         press: item(.press(stick), title: "Click"))
                 })
         case .joyCon:
@@ -52,8 +52,8 @@ extension DeviceRuntime {
                 buttons: buttons.compactMap { item($0) },
                 sticks: [InputMenuStick(
                     title: "Stick",
-                    directions: StickDirection.allCases.compactMap { item(.stick($0), title: $0.rawValue.capitalized) },
-                    free: allowFree ? item(.freeStick, title: "Free") : nil,
+                    directions: allowStick ? StickDirection.allCases.compactMap { item(.stick($0), title: $0.rawValue.capitalized) } : [],
+                    free: allowStick ? item(.freeStick, title: "Free") : nil,
                     press: item(.press(.joyCon), title: "Press"))])
         }
     }

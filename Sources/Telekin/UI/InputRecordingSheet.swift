@@ -9,7 +9,7 @@ struct InputRecordingSheet: View {
     let chain: [Input]
     let startedAt: Date
     let timeout: TimeInterval
-    let dropsFreeStick: Bool
+    let dropsStick: Bool
     let canSetManually: Bool
     let cancel: () -> Void
     let setManually: () -> Void
@@ -44,8 +44,8 @@ struct InputRecordingSheet: View {
                 }
             }
             .padding(.bottom, 14)
-            if dropsFreeStick {
-                Label("The free stick can't be a modifier, so it was left out.", systemImage: "exclamationmark.triangle.fill")
+            if dropsStick {
+                Label("A stick can't be a modifier, so it was left out.", systemImage: "exclamationmark.triangle.fill")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .symbolRenderingMode(.multicolor)

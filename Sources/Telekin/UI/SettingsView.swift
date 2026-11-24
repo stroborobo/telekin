@@ -101,7 +101,7 @@ struct SettingsView: View {
                 InputRecordingSheet(
                     runtime: known.runtime, chain: store.state.recordingChain,
                     startedAt: recording.startedAt, timeout: Config.standard.recordingTimeout,
-                    dropsFreeStick: store.state.recordingDropsFreeStick,
+                    dropsStick: store.state.recordingDropsStick,
                     canSetManually: recording.startedFromAdd,
                     cancel: { store.send(.cancelInputRecording(.button)) }, setManually: { store.send(.setRecordingManually) })
             }

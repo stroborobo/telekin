@@ -131,7 +131,7 @@ func freeStick(pressed: Bool) -> Event {
         (stick(.up, pressed: false), t0 + 1.5), (stick(.left, pressed: true), t0 + 1.5),
         (press("A"), t0 + 2),
     ])
-    #expect(holding.recordingDropsFreeStick)
+    #expect(holding.recordingDropsStick)
     let (state, _) = run(holding, [
         (release("A"), t0 + 3), (stick(.left, pressed: false), t0 + 3), (freeStick(pressed: false), t0 + 3),
     ])
@@ -140,15 +140,15 @@ func freeStick(pressed: Bool) -> Event {
     #expect(state.mapping(empty.id)?.input == .button("A"))
 }
 
-@Test func aStickDirectionBeforeTheLastInputStaysAModifier() {
+@Test func aStickDirectionBeforeTheLastInputIsLeftOutAndWarned() {
     let (holding, _) = run(recording(), [
         (stick(.up, pressed: true), t0 + 1), (freeStick(pressed: true), t0 + 1), (press("A"), t0 + 2),
     ])
-    #expect(!holding.recordingDropsFreeStick)
+    #expect(holding.recordingDropsStick)
     let (state, _) = run(holding, [
         (release("A"), t0 + 3), (stick(.up, pressed: false), t0 + 3), (freeStick(pressed: false), t0 + 3),
     ])
-    #expect(state.mapping(empty.id)?.modifiers == [.stick(.up)])
+    #expect(state.mapping(empty.id)?.modifiers == [])
     #expect(state.mapping(empty.id)?.input == .button("A"))
 }
 

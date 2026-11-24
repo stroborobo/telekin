@@ -81,7 +81,7 @@ enum Snapshots {
             overlayCase("overlay-low-0", Sample.l.name, 0, low: true),
             overlayCase("overlay-gamepad-60", "Xbox One", 60, low: false),
             Case(name: "sheet-partial", size: sheetSize, view: AnyView(sheet([.button("ZR"), .button("R")], fromAdd: true))),
-            Case(name: "sheet-warning", size: sheetSize, view: AnyView(sheet([.button("A")], dropsFreeStick: true))),
+            Case(name: "sheet-warning", size: sheetSize, view: AnyView(sheet([.button("A")], dropsStick: true))),
         ]
     }
 

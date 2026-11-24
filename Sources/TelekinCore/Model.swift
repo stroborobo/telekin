@@ -63,8 +63,8 @@ public func dropCopies(to target: String?, option: Bool, command: Bool) -> Bool 
 }
 
 /// A button the user declared a modifier for one device type, in general (`forApp` nil) or for one app, without a
-/// mapping that uses it (DD-29): while it is held, only mappings that name it fire. A `Modifier` is never the free
-/// stick (FreeStickNeverExtraModifier).
+/// mapping that uses it (DD-29): while it is held, only mappings that name it fire. A file from before 1.5.0 may
+/// hold a stick direction: it is kept and shown, never counts, and can be removed.
 public struct ExtraModifier: Hashable, Codable, Sendable {
     public var forApp: String?
     public var modifier: Modifier
@@ -75,6 +75,9 @@ public struct ExtraModifier: Hashable, Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey { case forApp, modifier = "input" }
+
+    /// Counts while `scope` (an app, or nil for none) is in front: not a stick input, and general or the scope's.
+    func counts(in scope: String?) -> Bool { !modifier.isStickInput && isInScope(forApp, scope) }
 }
 
 /// One row in Settings: modifiers (a set), the input below them, an action.
@@ -103,7 +106,8 @@ public struct Mapping: Identifiable, Hashable, Codable, Sendable {
         return action.effect != .keyCombo || action.keys != nil
     }
 
-    public var isValid: Bool { isComplete && input?.kind == action?.kind }
+    /// A stick input among the modifiers is only possible in a file from before 1.5.0: such a mapping never fires.
+    public var isValid: Bool { isComplete && input?.kind == action?.kind && !modifiers.contains(where: \.isStickInput) }
     public var isActive: Bool { enabled && isValid }
 
     /// The modifiers as inputs.
@@ -182,50 +186,25 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
 
     /// The extra modifiers that count now: the general ones and the front app's.
     public func applyingExtraModifiers(frontApp: String?) -> Set<Input> {
-        Set(extraModifiers.filter { $0.forApp == nil || $0.forApp == frontApp }.map(\.modifier.input))
+        Set(extraModifiers.filter { $0.counts(in: frontApp) }.map(\.modifier.input))
     }
 
     /// The extra modifiers a row's view counts, as `modifierRows` does for mappings.
     private func extraModifierInputs(seenBy row: Mapping, shownFor app: String?) -> Set<Input> {
         let scope = row.forApp ?? app
-        return Set(extraModifiers.filter { $0.forApp == nil || $0.forApp == scope }.map(\.modifier.input))
-    }
-
-    /// The mappings on the same place of the controller, `row` among them: same modifier set and the same input,
-    /// or the free stick against any direction of the same stick. Of every app and the general ones.
-    public func samePlace(as row: Mapping) -> [Mapping] {
-        mappings.filter { $0.modifiers == row.modifiers && Self.fireTogether($0.input, row.input) }
-    }
-
-    /// Duplicates fire together: the other active rows on the same place that are both general or both the same app's.
-    public func duplicates(of row: Mapping) -> [Mapping] {
-        samePlace(as: row).filter { $0.id != row.id && $0.isActive && $0.forApp == row.forApp }
-    }
-
-    /// What a move or copy of `row` to `target` (an app, or nil for the general mappings) meets: the target's
-    /// mappings on the same place, active or not. The user is asked before they are replaced or kept.
-    public func conflicts(moving row: Mapping, to target: String?) -> [Mapping] {
-        samePlace(as: row).filter { $0.id != row.id && $0.forApp == target }
-    }
-
-    /// A general mapping gives way while the app in front has an active mapping on the same place.
-    public func isReplaced(_ row: Mapping, frontApp: String?) -> Bool {
-        guard row.forApp == nil, let frontApp else { return false }
-        return samePlace(as: row).contains { $0.isActive && $0.forApp == frontApp }
+        return Set(extraModifiers.filter { $0.counts(in: scope) }.map(\.modifier.input))
     }
 
     /// What an input can fire now: active, not replaced, and general or the front app's.
     public func applying(frontApp: String?) -> [Mapping] {
-        mappings.filter { row in
-            row.isActive && !isReplaced(row, frontApp: frontApp) && (row.forApp == nil || row.forApp == frontApp)
-        }
+        mappings.filter { chainMeaning(of: $0, scope: frontApp).applies }
     }
 
     /// The mappings a row's view counts as modifiers, whatever app is in front: a general row under All Apps looks
     /// at the general ones; an app's row, and a general row shown in that app's view, at the general ones and the app's.
     private func modifierRows(seenBy row: Mapping, shownFor app: String?) -> [Mapping] {
         let scope = row.forApp ?? app
-        return mappings.filter { $0.isActive && ($0.forApp == nil || $0.forApp == scope) }
+        return mappings.filter { $0.isActive && isInScope($0.forApp, scope) }
     }
 
     /// Fires only on a short press: the input is a modifier in an active mapping the row sees (rule InputReleased).
@@ -244,20 +223,10 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
     /// The mappings of one scope: an app's, or the general ones (nil).
     public func mappings(forApp app: String?) -> [Mapping] { mappings.filter { $0.forApp == app } }
 
-    private static func fireTogether(_ a: Input?, _ b: Input?) -> Bool {
-        switch (a, b) {
-        case let (a?, b?): a.firesWith(b)
-        case (nil, nil): true
-        default: false
-        }
-    }
-
-    public func hasDuplicate(_ row: Mapping) -> Bool { !duplicates(of: row).isEmpty }
-
     public func status(of row: Mapping) -> MappingStatus {
         if !row.isComplete { return .incomplete }
         if !row.isValid { return .invalid }
-        if row.enabled && hasDuplicate(row) { return .duplicate }
+        if row.enabled && !chainMeaning(of: row, scope: row.forApp).duplicates.isEmpty { return .duplicate }
         return .ok
     }
 }
@@ -353,11 +322,11 @@ public struct AppState: Equatable, Sendable {
 
     public func known(_ type: DeviceType) -> KnownDeviceType? { devices.first { $0.deviceType == type } }
 
-    /// Shown in the input recording overlay: the free stick will be left out.
+    /// Shown in the input recording overlay: a stick input will be left out.
     /// What the running input recording has seen so far (live in the sheet).
     public var recordingChain: [Input] { recording != nil ? recogniser.chainSoFar : [] }
 
-    public var recordingDropsFreeStick: Bool { recording != nil && recogniser.dropsFreeStick }
+    public var recordingDropsStick: Bool { recording != nil && recogniser.dropsStick }
 
     public func mapping(_ id: UUID) -> Mapping? {
         devices.lazy.flatMap(\.mappings).first { $0.id == id }

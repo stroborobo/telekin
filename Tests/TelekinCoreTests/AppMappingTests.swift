@@ -36,12 +36,12 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
     #expect(applying(world([general, own], front: "com.apple.finder")) == [general.id])
 }
 
-@Test func anAppsStickDirectionReplacesTheGeneralFreeStickInEveryDirection() {
+@Test func anAppsStickDirectionAndTheGeneralFreeStickAreDifferentChains() {
     let mouse = mapping([], .freeStick, Action(effect: .mouseMove, keys: nil))
     let up = forApp(wow, mapping([], .stick(.up), key("W")))
     let state = world([mouse, up], front: wow)
-    #expect(applying(state) == [up.id])
-    #expect(state.known(joyConR)!.settings!.isReplaced(mouse, frontApp: wow))
+    #expect(Set(applying(state)) == [mouse.id, up.id], "both apply, as the spec says since 1.5.0")
+    #expect(!state.known(joyConR)!.settings!.chainMeaning(of: mouse, scope: wow).isReplaced)
 }
 
 @Test func theGeneralMappingsApplyInAnAppWithMappingsOfItsOwnUnlessReplaced() {
@@ -74,14 +74,14 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
     let ownToo = forApp(wow, mapping([], .button("A"), key("Tab")))
     let other = forApp(claude, mapping([], .button("A"), key("F12")))
     let settings = world([general, own, ownToo, other]).known(joyConR)!.settings!
-    #expect(settings.duplicates(of: own).map(\.id) == [ownToo.id])
-    #expect(settings.duplicates(of: general).isEmpty, "a general and an app's mapping on one place are no duplicates")
-    #expect(settings.duplicates(of: other).isEmpty)
+    #expect(settings.chainMeaning(of: own, scope: own.forApp).duplicates.map(\.id) == [ownToo.id])
+    #expect(settings.chainMeaning(of: general, scope: general.forApp).duplicates.isEmpty, "a general and an app's mapping on one place are no duplicates")
+    #expect(settings.chainMeaning(of: other, scope: other.forApp).duplicates.isEmpty)
     #expect(settings.status(of: general) == .ok)
     #expect(settings.status(of: own) == .duplicate)
-    #expect(Set(settings.samePlace(as: general).map(\.id)) == [general.id, own.id, ownToo.id, other.id])
-    #expect(settings.conflicts(moving: general, to: wow).map(\.id) == [own.id, ownToo.id])
-    #expect(settings.conflicts(moving: own, to: nil).map(\.id) == [general.id])
+
+    #expect(settings.chainMeaning(of: general, scope: wow).conflicts.map(\.id) == [own.id, ownToo.id])
+    #expect(settings.chainMeaning(of: own, scope: nil).conflicts.map(\.id) == [general.id])
 }
 
 @Test func tapOnlyLooksAtTheGeneralMappingsAndTheRowsOwnAppNotAtTheAppInFront() {
@@ -235,7 +235,7 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
                                                                      input: .button("A"), action: key("Return"), forApp: wow)])
     #expect(outputs == [.followRow(id, focusAction: false)])
     #expect(applying(state) == [id], "the general one is replaced in the app")
-    #expect(state.known(joyConR)!.settings!.isReplaced(general, frontApp: wow))
+    #expect(state.known(joyConR)!.settings!.chainMeaning(of: general, scope: wow).isReplaced)
 }
 
 @Test func aModifierOnlyTheLeftAppUsesStaysHeldThroughAChangeAwayAndBack() {
@@ -249,7 +249,7 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 
 @Test func aRunningFreeStickActionEndsWhenTheAppComingToTheFrontReplacesIt() {
     let mouse = mapping([], .freeStick, Action(effect: .mouseMove, keys: nil))
-    let up = forApp(wow, mapping([], .stick(.up), key("W")))
+    let up = forApp(wow, mapping([], .freeStick, Action(effect: .scroll, keys: nil)))
     let (state, outputs) = run(world([mouse, up], front: claude), [(.inputPressed(joyConR, .freeStick), t0),
                                                                     (.frontAppChanged(wow), t0 + 1)])
     #expect(outputs == [.actionStarted(mouse), .actionEnded(mouse)])

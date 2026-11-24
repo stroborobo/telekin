@@ -48,7 +48,7 @@ public enum Event: Equatable, Sendable {
     /// Removes the app and its mappings on every device type.
     case removeKnownApp(String)
     /// Moves a mapping to an app, or back to the general ones (nil). `replace` removes the target's mappings on the
-    /// same place first; without it both stay (duplicates).
+    /// same chain first; without it both stay (duplicates).
     case moveMapping(UUID, to: String?, replace: Bool)
     /// Copies a mapping to an app, or to the general ones (nil), as a new mapping with `newID`; `replace` as in move.
     case copyMapping(UUID, to: String?, replace: Bool, newID: UUID)
@@ -211,7 +211,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         next.removeMapping(id)
 
     case let .setChain(id, modifiers, input):
-        guard next.recording == nil else { break }
+        guard next.recording == nil, !modifiers.contains(where: \.isStickInput) else { break }
         outputs += endRunning(&next) { _, row in row.id == id }
         let moves = next.mapping(id).map { $0.modifiers != modifiers } ?? false
         next.updateMapping(id) {
@@ -305,7 +305,7 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case let .addExtraModifier(type, app, modifier):
         let extra = ExtraModifier(forApp: app, modifier)
-        guard next.recording == nil, let index = next.devices.firstIndex(where: { $0.deviceType == type }),
+        guard next.recording == nil, !modifier.isStickInput, let index = next.devices.firstIndex(where: { $0.deviceType == type }),
               app.map({ app in next.apps.contains { $0.bundleID == app } }) ?? true,
               next.devices[index].settings?.extraModifiers.contains(extra) != true else { break }
         var settings = next.devices[index].settings ?? DeviceSettings(deviceType: type, deadZonePercent: config.defaultDeadZonePercent)
@@ -371,11 +371,11 @@ extension AppState {
         return row
     }
 
-    /// Removes the target's mappings on the same place as `row` (`replace` of a move or copy).
+    /// Removes the target's mappings with the same chain as `row` (`replace` of a move or copy).
     mutating func removeConflicts(of row: Mapping, at target: String?) {
         for d in devices.indices {
             guard let settings = devices[d].settings, settings.mappings.contains(where: { $0.id == row.id }) else { continue }
-            let gone = Set(settings.conflicts(moving: row, to: target).map(\.id))
+            let gone = Set(settings.chainMeaning(of: row, scope: target).conflicts.map(\.id))
             devices[d].settings?.mappings.removeAll { gone.contains($0.id) }
         }
     }

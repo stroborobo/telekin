@@ -3,7 +3,7 @@ import Testing
 @testable import TelekinCore
 
 // The input menu as the Core describes it, item for item: what 1.2.4's `Menus.swift` showed for a Joy-Con and
-// for a gamepad (titles, order, symbols, the checkmark, what `excluded` and `allowFree` leave out).
+// for a gamepad (titles, order, symbols, the checkmark, what `excluded` and `allowStick` leave out).
 
 private let joyConLeft = DeviceType(name: "Joy-Con (L)")
 private let xbox = DeviceType(name: "Xbox One", family: .gamepad)
@@ -25,7 +25,7 @@ private func lines(_ stick: InputMenuStick) -> [String] {
 }
 
 @Test func theRightJoyConsMenuIsItsButtonsAndOneStick() {
-    let menu = device(joyConR).inputMenu(current: nil, excluded: [], allowFree: true)
+    let menu = device(joyConR).inputMenu(current: nil, excluded: [], allowStick: true)
     #expect(lines(menu.buttons) == [
         "ZR [zr.rectangle.roundedtop]", "R [r.rectangle.roundedbottom]", "SL [-]", "SR [-]",
         "X [x.circle]", "Y [y.circle]", "A [a.circle]", "B [b.circle]",
@@ -43,7 +43,7 @@ private func lines(_ stick: InputMenuStick) -> [String] {
 }
 
 @Test func theLeftJoyConsMenuHasItsOwnButtonsAndSymbols() {
-    let menu = device(joyConLeft).inputMenu(current: nil, excluded: [], allowFree: true)
+    let menu = device(joyConLeft).inputMenu(current: nil, excluded: [], allowStick: true)
     #expect(lines(menu.buttons) == [
         "ZL [zl.rectangle.roundedtop]", "L [l.rectangle.roundedbottom]", "SL [-]", "SR [-]",
         "Up [dpad.up.fill]", "Left [dpad.left.fill]", "Right [dpad.right.fill]", "Down [dpad.down.fill]",
@@ -55,30 +55,30 @@ private func lines(_ stick: InputMenuStick) -> [String] {
     ])
 }
 
-@Test func withoutAllowFreeTheFreeStickIsLeftOut() {
-    let joyCon = device(joyConR).inputMenu(current: nil, excluded: [], allowFree: false)
+@Test func withoutAllowStickNoStickMovementIsOffered() {
+    let joyCon = device(joyConR).inputMenu(current: nil, excluded: [], allowStick: false)
     #expect(joyCon.sticks[0].free == nil)
     #expect(joyCon.sticks[0].press != nil)
-    #expect(joyCon.sticks[0].directions.count == 4)
-    let pad = device(xbox).inputMenu(current: nil, excluded: [], allowFree: false)
+    #expect(joyCon.sticks[0].directions.isEmpty)
+    let pad = device(xbox).inputMenu(current: nil, excluded: [], allowStick: false)
     #expect(pad.sticks.map(\.free) == [nil, nil])
-    #expect(pad.sticks.allSatisfy { $0.press != nil && $0.directions.count == 4 })
+    #expect(pad.sticks.allSatisfy { $0.press != nil && $0.directions.isEmpty })
 }
 
 @Test func anExcludedInputIsLeftOutExceptTheCurrentOne() {
     let excluded: Set<Input> = [.button("ZR"), .stick(.left), .freeStick, .press(.joyCon)]
-    let menu = device(joyConR).inputMenu(current: nil, excluded: excluded, allowFree: true)
+    let menu = device(joyConR).inputMenu(current: nil, excluded: excluded, allowStick: true)
     #expect(!menu.buttons.map(\.input).contains(.button("ZR")))
     #expect(menu.buttons.count == 9)
     #expect(menu.sticks[0].directions.map(\.title) == ["Up", "Right", "Down"])
     #expect(menu.sticks[0].free == nil)
     #expect(menu.sticks[0].press == nil)
 
-    let current = device(joyConR).inputMenu(current: .button("ZR"), excluded: excluded, allowFree: true)
+    let current = device(joyConR).inputMenu(current: .button("ZR"), excluded: excluded, allowStick: true)
     #expect(current.buttons.first?.input == .button("ZR"))
     #expect(current.buttons.first?.selected == true)
     #expect(current.buttons.filter(\.selected).count == 1)
-    let freeIsCurrent = device(joyConR).inputMenu(current: .freeStick, excluded: excluded, allowFree: true)
+    let freeIsCurrent = device(joyConR).inputMenu(current: .freeStick, excluded: excluded, allowStick: true)
     #expect(freeIsCurrent.sticks[0].free?.selected == true)
 }
 
@@ -89,7 +89,7 @@ private func lines(_ stick: InputMenuStick) -> [String] {
         "Right Thumbstick Button": InputLabel(name: "Right Thumbstick Button", symbol: "r.joystick.press.down"),
     ])
     let menu = device(xbox, labels: labels).inputMenu(current: GamepadLayout.stickInput(.right, .down),
-                                                      excluded: [], allowFree: true)
+                                                      excluded: [], allowStick: true)
     #expect(menu.buttons.map(\.input) == GamepadLayout.buttons)
     #expect(lines(menu.buttons) == [
         "Left Shoulder [-]", "Right Shoulder [-]", "Left Trigger [-]", "Right Trigger [-]",
@@ -114,7 +114,7 @@ private func lines(_ stick: InputMenuStick) -> [String] {
 @Test func aGamepadsExcludedInputsAreLeftOutOfItsMenu() {
     let excluded: Set<Input> = [.button("Button A"), GamepadLayout.freeStick(.left), GamepadLayout.stickButton(.right),
                                 GamepadLayout.stickInput(.right, .up)]
-    let menu = device(xbox).inputMenu(current: nil, excluded: excluded, allowFree: true)
+    let menu = device(xbox).inputMenu(current: nil, excluded: excluded, allowStick: true)
     #expect(menu.buttons.count == 14)
     #expect(!menu.buttons.map(\.input).contains(.button("Button A")))
     #expect(menu.sticks[0].free == nil)
@@ -125,7 +125,7 @@ private func lines(_ stick: InputMenuStick) -> [String] {
 }
 
 @Test func aJoyConTypeNobodyKnowsStillOffersItsStick() {
-    let menu = device(DeviceType(name: "Something")).inputMenu(current: nil, excluded: [], allowFree: true)
+    let menu = device(DeviceType(name: "Something")).inputMenu(current: nil, excluded: [], allowStick: true)
     #expect(menu.buttons.isEmpty)
     #expect(menu.sticks.count == 1)
     #expect(menu.sticks[0].directions.count == 4)
@@ -186,8 +186,8 @@ private func known(_ type: DeviceType, configured: Bool = false, labels: InputLa
     let byType = Dictionary(uniqueKeysWithValues: state.devices.map { ($0.deviceType, $0.runtime) })
     #expect(byType[xbox]?.label(of: .button("Button A")) == InputLabel(name: "A Button", symbol: "a.circle"))
     #expect(byType[playStation]?.label(of: .button("Button A")) == InputLabel(name: "Cross", symbol: "xmark.circle"))
-    #expect(byType[xbox]?.inputMenu(current: nil, excluded: [], allowFree: true).buttons[4].title == "A Button")
-    #expect(byType[playStation]?.inputMenu(current: nil, excluded: [], allowFree: true).buttons[4].title == "Cross")
+    #expect(byType[xbox]?.inputMenu(current: nil, excluded: [], allowStick: true).buttons[4].title == "A Button")
+    #expect(byType[playStation]?.inputMenu(current: nil, excluded: [], allowStick: true).buttons[4].title == "Cross")
 }
 
 @Test func labelsAreNotWrittenToTheSettingsFile() throws {

@@ -95,7 +95,7 @@ struct MappingRowView: View {
         HStack(spacing: 4) {
             ForEach(sortedModifiers, id: \.self) { modifier in
                 Menu {
-                    InputMenuItems(runtime: runtime, current: modifier.input, excluded: row.chain, allowFree: false, record: nil) { choice in
+                    InputMenuItems(runtime: runtime, current: modifier.input, excluded: row.chain, allowStick: false, record: nil) { choice in
                         // The menu offers no free stick here.
                         setChain(modifiers: row.modifiers.subtracting([modifier]).union(choice.asModifier.map { [$0] } ?? []),
                                  input: row.input)
@@ -109,7 +109,7 @@ struct MappingRowView: View {
                 Text("+").foregroundStyle(.tertiary)
             }
             Menu {
-                InputMenuItems(runtime: runtime, current: row.input, excluded: row.modifierInputs, allowFree: true,
+                InputMenuItems(runtime: runtime, current: row.input, excluded: row.modifierInputs, allowStick: true,
                                record: { store.send(.startInputRecording(row.id)) }) { choice in
                     setChain(modifiers: row.modifiers.filter { $0.input != choice }, input: choice)
                 }
@@ -136,7 +136,7 @@ struct MappingRowView: View {
         hoverOnly {
             HStack(spacing: 4) {
             Menu {
-                InputMenuItems(runtime: runtime, current: nil, excluded: row.chain, allowFree: false, record: nil) { choice in
+                InputMenuItems(runtime: runtime, current: nil, excluded: row.chain, allowStick: false, record: nil) { choice in
                     setChain(modifiers: row.modifiers.union(choice.asModifier.map { [$0] } ?? []), input: row.input)
                 }
             } label: {
@@ -354,7 +354,7 @@ struct MappingRowView: View {
                     .accessibilityLabel("Invalid")
             case .duplicate:
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-                    .help("Fires together with \(settings.duplicates(of: row).map(runtime.chainDescription).joined(separator: ", ")). "
+                    .help("Fires together with \(settings.chainMeaning(of: row, scope: row.forApp).duplicates.map(runtime.chainDescription).joined(separator: ", ")). "
                           + "All matching rows fire.")
                     .accessibilityLabel("Duplicate")
             case .incomplete, .ok:

@@ -102,10 +102,10 @@ import Testing
     #expect(Input.stick(.up).asModifier == .stick(.up))
 }
 
-@Test func aStickDirectionCanBeSetAsAModifier() {
+@Test func aStickDirectionCanNotBeSetAsAModifier() {
     let a = mapping([], .button("A"), key("F12"))
     let (state, _) = run(connected([a]), [(.setChain(a.id, modifiers: [.stick(.up)], input: .button("A")), t0)])
-    #expect(state.mapping(a.id)?.modifiers == [.stick(.up)])
+    #expect(state.mapping(a.id) == a, "SetChain requires no stick input among the modifiers")
 }
 
 @Test func aNewDeviceTypeStartsInPreciseStickMode() {

@@ -98,17 +98,11 @@ public enum Input: Hashable, Codable, Sendable {
         }
     }
 
-    /// The same, or the free movement against a direction of the same stick:
-    /// what fires together.
-    public func firesWith(_ other: Input) -> Bool {
-        if self == other { return true }
-        switch (self, other) {
-        case let (.free(a), .direction(_, b)), let (.direction(_, a), .free(b)): return a == b
-        default: return false
-        }
-    }
+    /// A stick's direction or its free movement: never a modifier (1.5.0). The stick's click is a button.
+    public var isStickInput: Bool { movedStick != nil }
 
-    /// This input as a modifier; nil for the free stick, which never is one.
+    /// This input as a modifier; nil for the free stick, which never is one. A stick direction still reads as one so
+    /// a file from before 1.5.0 loads; nothing new makes one (`isStickInput`).
     public var asModifier: Modifier? {
         switch self {
         case let .button(key): .button(key)
@@ -209,6 +203,9 @@ public enum Modifier: Hashable, Codable, Sendable {
     case press(Stick)
 
     public static func stick(_ direction: StickDirection) -> Modifier { .direction(direction, .joyCon) }
+
+    /// A stick direction, possible only in a file from before 1.5.0.
+    public var isStickInput: Bool { if case .direction = self { true } else { false } }
 
     public var input: Input {
         switch self {

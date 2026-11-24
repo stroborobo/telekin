@@ -32,11 +32,11 @@ func status(_ row: Mapping, among rows: [Mapping]) -> MappingStatus {
     #expect(status(first, among: [first, second]) == .duplicate)
 }
 
-@Test func theFreeStickAndAStickDirectionAreDuplicates() {
+@Test func theFreeStickAndAStickDirectionAreNoDuplicates() {
     let free = mapping([], .freeStick, Action(effect: .scroll, keys: nil))
     let up = mapping([], .stick(.up), key("Up", 126))
-    #expect(status(free, among: [free, up]) == .duplicate)
-    #expect(status(up, among: [free, up]) == .duplicate)
+    #expect(status(free, among: [free, up]) == .ok)
+    #expect(status(up, among: [free, up]) == .ok)
 }
 
 @Test func differentModifiersAreNoDuplicates() {

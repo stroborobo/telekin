@@ -19,7 +19,7 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
     #expect(inputs(of: DeviceType(name: "Something")).isEmpty)
 }
 
-@Test func theFreeStickOfOneStickDuplicatesOnlyThatSticksDirections() {
+@Test func theFreeStickAndADirectionOfTheSameStickAreNoDuplicates() {
     func row(_ input: Input, _ effect: Effect) -> Mapping {
         Mapping(id: UUID(), enabled: true, modifiers: [], input: input, action: Action(effect: effect, keys: nil))
     }
@@ -27,7 +27,9 @@ private let pad = DeviceType(name: "Xbox One", family: .gamepad)
     let sameStick = row(GamepadLayout.stickInput(.left, .up), .missionControl)
     let otherStick = row(GamepadLayout.stickInput(.right, .up), .missionControl)
     let settings = DeviceSettings(deviceType: pad, deadZonePercent: 15, mappings: [free, sameStick, otherStick])
-    #expect(settings.duplicates(of: free).map(\.id) == [sameStick.id])
+    #expect(settings.chainMeaning(of: free, scope: free.forApp).duplicates.isEmpty)
+    #expect(settings.chainMeaning(of: sameStick, scope: nil).duplicates.isEmpty)
+    #expect(settings.chainMeaning(of: otherStick, scope: nil).duplicates.isEmpty)
 }
 
 @Test func theStickModeOfAGamepadCannotBeSet() {
@@ -142,7 +144,7 @@ private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Modifier>, inpu
 @Test func theTwoSticksOfAGamepadDontMerge() {
     let l = GamepadLayout.stickInput(.left, .up), r = GamepadLayout.stickInput(.right, .down)
     let chain = record([(true, l), (true, r), (false, l), (false, r)])
-    #expect(chain?.modifiers == [.direction(.up, .left)])
+    #expect(chain?.modifiers == [], "a stick input before the last one is left out")
     #expect(chain?.input == r)
 }
 
@@ -150,7 +152,7 @@ private func record(_ steps: [(Bool, Input)]) -> (modifiers: Set<Modifier>, inpu
     var recogniser = ChainRecogniser()
     let a = GamepadLayout.stickInput(.left, .up), b = GamepadLayout.stickInput(.left, .down)
     recogniser.pressed(a); recogniser.pressed(b); recogniser.pressed(.button("Button A"))
-    #expect(recogniser.dropsFreeStick)
+    #expect(recogniser.dropsStick)
     #expect(recogniser.chainSoFar == [GamepadLayout.freeStick(.left), .button("Button A")])
     _ = recogniser.released(a); _ = recogniser.released(b)
     let chain = recogniser.released(.button("Button A"))

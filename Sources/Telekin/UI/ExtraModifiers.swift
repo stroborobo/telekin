@@ -66,7 +66,7 @@ struct ExtraModifiers: View {
 
     private var addChip: some View {
         Menu {
-            InputMenuItems(runtime: runtime, current: nil, excluded: Set(chips.map(\.modifier.input)), allowFree: false,
+            InputMenuItems(runtime: runtime, current: nil, excluded: Set(chips.map(\.modifier.input)), allowStick: false,
                            record: nil) { input in input.asModifier.map(add) }
         } label: {
             Chip(text: "", dashed: true, symbol: "plus")

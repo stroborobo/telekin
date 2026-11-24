@@ -134,7 +134,7 @@ struct DeviceDetail: View {
         let placement = Placement(row: row, target: target, copy: copy,
                                   question: "“\(target.flatMap { id in store.state.apps.first { $0.bundleID == id }?.name } ?? "All Apps")” "
                                       + "already has a mapping for \(known.runtime.chainDescription(row)).")
-        if known.shownSettings.conflicts(moving: row, to: target).isEmpty {
+        if known.shownSettings.chainMeaning(of: row, scope: target).conflicts.isEmpty {
             send(placement, replace: false)
         } else {
             pending = placement

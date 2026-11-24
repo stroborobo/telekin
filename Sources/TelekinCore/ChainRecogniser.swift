@@ -29,7 +29,7 @@ public struct RecordingEnd: Equatable, Sendable {
 /// Turns the inputs pressed during input recording into a chain: inputs pressed in
 /// order until all are released; earlier ones become modifiers, the last one
 /// the input. A stick moved in one direction gives that direction, moved in
-/// several the free stick.
+/// several the free stick; a stick input before the last one is left out.
 struct ChainRecogniser: Equatable, Sendable {
     /// A button, or a stick (by its id: nil on a Joy-Con) that appears once however it moved.
     private enum Slot: Equatable, Sendable {
@@ -70,16 +70,15 @@ struct ChainRecogniser: Equatable, Sendable {
     mutating func released(_ input: Input) -> (modifiers: Set<Modifier>, input: Input)? {
         guard held.remove(input) != nil, held.isEmpty, !order.isEmpty else { return nil }
         let chain = chainSoFar
-        // The free stick is never a modifier: left out when it isn't last.
-        return (Set(chain.dropLast().compactMap(\.asModifier)), chain.last!)
+        // A stick input is never a modifier: left out when it isn't last.
+        return (Set(chain.dropLast().filter { !$0.isStickInput }.compactMap(\.asModifier)), chain.last!)
     }
 
     /// What has been pressed so far, in order.
     var chainSoFar: [Input] { order.map(input(of:)) }
 
-    /// A stick moved in several directions and something was pressed after
-    /// it: it will be left out of the chain, and the overlay warns.
-    var dropsFreeStick: Bool {
-        chainSoFar.dropLast().contains { $0.asModifier == nil }
+    /// A stick input was pressed and something after it: it will be left out of the chain, and the overlay warns.
+    var dropsStick: Bool {
+        chainSoFar.dropLast().contains(where: \.isStickInput)
     }
 }

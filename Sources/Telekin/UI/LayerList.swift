@@ -190,8 +190,7 @@ struct LayerList<Footer: View>: View {
     }
 
     private func generalInApp(_ row: Mapping, _ app: String) -> GeneralInApp {
-        let replacing = settings.isReplaced(row, frontApp: app)
-            ? settings.samePlace(as: row).first { $0.isActive && $0.forApp == app } : nil
+        let replacing = settings.chainMeaning(of: row, scope: app).replacedBy.first
         return GeneralInApp(app: app, appName: appName(app),
                             replacedBy: replacing.map { "\(runtime.chainDescription($0)) → \(actionDescription($0))" },
                             override: { place(row, app, true) })
