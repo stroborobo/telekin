@@ -7,7 +7,7 @@ import TelekinCore
 final class Store: ObservableObject {
     // No @Published: the views must hear of a change only while Settings is open (R8). The window is only hidden on
     // close (AD-7), so its views stay subscribed; measured on 1.4.1 every controller input re-rendered them (~60 % CPU).
-    private(set) var state: AppState { willSet { if viewsHear(of: state, newValue) { notifyViews() } } }
+    private(set) var state: AppState { willSet { if settingsShown, viewsHear(of: state, newValue) { notifyViews() } } }
     /// Shown on top of Settings: the settings file could not be read or saved.
     private(set) var storageError: String? { willSet { notifyViews() } }
     /// The running apps with a Dock icon, read when they can change (an app starts or quits, Settings opens) and

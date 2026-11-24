@@ -76,9 +76,15 @@ private func shownStoreWithMappings() throws -> Store {
 /// R9: a running input recording shows live input, so a press notifies.
 @Test func aPressDuringAnInputRecordingNotifiesTheViews() throws {
     let store = try shownStoreWithMappings()
+    let startNotifications = store.viewNotifications
     store.send(.plusPressed(pad, id: UUID()))
     #expect(store.state.recording != nil)
+    #expect(store.viewNotifications > startNotifications, "the start notifies")
     let before = store.viewNotifications
     store.send(.inputPressed(pad, .button("X")))
     #expect(store.viewNotifications > before)
+    let beforeEnd = store.viewNotifications
+    store.send(.cancelInputRecording(.button))
+    #expect(store.state.recording == nil)
+    #expect(store.viewNotifications > beforeEnd, "the end notifies")
 }

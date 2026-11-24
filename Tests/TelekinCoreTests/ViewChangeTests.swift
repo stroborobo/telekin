@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import TelekinCore
 
@@ -21,4 +22,20 @@ import Testing
     #expect(viewsHear(of: old, connectedMore))
     #expect(viewsHear(of: old, battery))
     #expect(viewsHear(of: old, recording))
+}
+
+@Test func whileARecordingRunsLiveInputIsViewState() {
+    var old = connected([mapping([], .button("A"), key("F5"))])
+    old.recording = InputRecording(id: RecordingID(number: 1), mappingID: UUID(), deviceType: joyConR, startedAt: t0, startedFromAdd: false)
+    var new = old
+    new.devices[0].runtime.held = [.button("A")]
+    #expect(viewsHear(of: old, new))
+}
+
+@Test func aRecordingStartingOrEndingIsViewState() {
+    let idle = connected([mapping([], .button("A"), key("F5"))])
+    var recording = idle
+    recording.recording = InputRecording(id: RecordingID(number: 1), mappingID: UUID(), deviceType: joyConR, startedAt: t0, startedFromAdd: false)
+    #expect(viewsHear(of: idle, recording))
+    #expect(viewsHear(of: recording, idle))
 }
