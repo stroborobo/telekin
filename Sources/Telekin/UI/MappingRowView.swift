@@ -412,6 +412,10 @@ private struct HoverTracking: ViewModifier {
                 #endif
             }
             #if DEBUG
+            // The pointer probe finds the rows by their frames (window coordinates, top left origin).
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { RowProbe.frames[row] = $0 }
+            #endif
+            #if DEBUG
             .onReceive(NotificationCenter.default.publisher(for: RowProbe.hover)) { note in
                 if note.object as? UUID == row { hovering = note.userInfo?["on"] as? Bool ?? false }
             }
@@ -440,6 +444,8 @@ enum RowProbe {
     /// Calls of the rows' `onHover` (SwiftUI's own, not the stand-in notification): what tells a harness that real
     /// pointer events reached SwiftUI's tracking.
     nonisolated(unsafe) static var pointerHovers = 0
+    /// The rows' frames, for the pointer probe.
+    nonisolated(unsafe) static var frames: [UUID: CGRect] = [:]
     /// Stands in for the pointer entering or leaving a row: AppKit hover can't be driven from a test.
     static let hover = Notification.Name("telekin.probe.rowHover")
 }

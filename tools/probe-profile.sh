@@ -7,23 +7,26 @@ app=$(cd "$1" && pwd) log=$2 trace=$3
 shift 3
 go="$(dirname "$trace")/probe-go"
 rm -rf "$trace" "$go"
-quit() { pkill -f "$app/Contents/MacOS/Telekin" 2>/dev/null || true; }
+# The id in the arguments tells this run's probe from a stale one (several can run: open -n).
+id="probe-id=$$"
+quit() { pkill -f -- "--$id" 2>/dev/null || true; }
 trap quit EXIT
 
 open -g -n --env CFFIXED_USER_HOME="$PWD/build/probe-home" --stdout "$log" --stderr "$log" "$app" \
-  --args --pointer-probe --profile-go="$go" "$@"
+  --args --pointer-probe "--$id" --profile-go="$go" "$@"
 
 # Time budget, worst case: 10 s until the probe waits + 4 s head start + 30 s for its result + 10 s to stop xctrace
 # = 54 s, and the watchdog ends everything at 55 s. The probe's own part (idle sweep + 5 sweeps of one driver) is ~17 s.
 # Wait (10 s) until the app waits for the go file, i.e. its window is up and the setup is checked.
 for _ in $(seq 1 100); do grep -q "waiting for" "$log" 2>/dev/null && break; sleep 0.1; done
 grep -q "waiting for" "$log" || { echo "probe-profile: the probe never reached the go file (setup invalid?)"; cat "$log"; exit 1; }
-pid=$(pgrep -f "$app/Contents/MacOS/Telekin" | head -1)
+pid=$(pgrep -f -- "--$id" | head -1)
 [ -n "$pid" ] || { echo "probe-profile: probe process not found"; exit 1; }
 
 xctrace record --template 'Time Profiler' --attach "$pid" --time-limit 40s --output "$trace" --no-prompt >build/xctrace.log 2>&1 &
 xpid=$!
-( sleep 55; kill -9 "$xpid" 2>/dev/null; pkill -f "$app/Contents/MacOS/Telekin" 2>/dev/null ) &
+# A loop of short sleeps, so killing this subshell leaves no orphaned sleep behind.
+( for _ in $(seq 1 550); do sleep 0.1; done; kill -9 "$xpid" 2>/dev/null; pkill -f -- "--$id" 2>/dev/null ) &
 watchdog=$!
 sleep 4          # the recording must run before the sweep starts
 touch "$go"

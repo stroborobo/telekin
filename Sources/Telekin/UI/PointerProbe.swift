@@ -76,8 +76,21 @@ enum PointerProbe {
 
     static func start(_ arguments: [String]) -> Bool {
         guard arguments.contains("--pointer-probe") else { return false }
+        let known = ["--pointer-probe", "--visible", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants="]
+        let unknown = arguments.dropFirst().filter { argument in !known.contains { argument == $0 || ($0.hasSuffix("=") && argument.hasPrefix($0)) } }
+        if !unknown.isEmpty {
+            print("PROBE pointer: unknown argument(s) \(unknown.joined(separator: " ")); RESULT FAIL")
+            fflush(stdout)
+            exit(2)
+        }
         // Steps separated by `Task.sleep`, so the app's own run loop keeps running between them (no nested loops):
         // launch finishes, activation and events arrive the normal way.
+        // Hard cap, from a thread of its own so a stuck main thread cannot hold it up: the probe lives 15 s at most.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 15) {
+            print("PROBE pointer: DEADLINE of 15 s reached; RESULT FAIL")
+            fflush(stdout)
+            exit(1)
+        }
         Task { @MainActor in
             let passed = await run()
             print("PROBE pointer: RESULT \(passed ? "PASS" : "FAIL")")
@@ -87,9 +100,12 @@ enum PointerProbe {
         return true
     }
 
-    /// Points down the rows' column, in window coordinates (origin bottom left), 6 pt apart.
+    /// Points through the rows' centres, found from their frames (window coordinates, origin bottom left), 6 pt apart.
     private static func sweep(in size: CGSize) -> [NSPoint] {
-        stride(from: size.height - 110, to: 30, by: -6).map { NSPoint(x: 600, y: $0) }
+        let rows = RowProbe.frames.values.sorted { $0.minY < $1.minY }.filter { $0.height > 0 && $0.maxY <= size.height }
+        guard let first = rows.first, let last = rows.last else { return [] }
+        let x = first.minX + 200
+        return stride(from: first.midY, through: last.midY, by: 6).map { NSPoint(x: x, y: size.height - $0) }
     }
 
     private static func moveEvent(at point: NSPoint, window: NSWindow, number: Int) -> NSEvent {
@@ -97,8 +113,34 @@ enum PointerProbe {
                            windowNumber: window.windowNumber, context: nil, eventNumber: number, clickCount: 0, pressure: 0)!
     }
 
+    nonisolated(unsafe) private static var guarded: NSWindow?
+
+    /// The real pointer inside the probe's window would hover its rows for real and could catch a click: stop at once.
+    private static func abortIfPointerInside() {
+        guard let window = guarded, window.frame.contains(NSEvent.mouseLocation) else { return }
+        print("PROBE pointer: the real pointer is inside the probe window; aborted; RESULT FAIL")
+        fflush(stdout)
+        exit(1)
+    }
+
     private static func pause(_ seconds: Double = 0.04) async {
+        abortIfPointerInside()
         try? await Task.sleep(for: .milliseconds(Int(seconds * 1000)))
+    }
+
+    /// The corner of the screen holding the pointer that is farthest from it, as the window's origin; nil when the
+    /// window would still contain the pointer.
+    private static func originFarthestFromPointer(size: CGSize) -> NSPoint? {
+        let pointer = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return nil }
+        let area = screen.visibleFrame
+        let origins = [NSPoint(x: area.minX, y: area.minY), NSPoint(x: area.maxX - size.width, y: area.minY),
+                       NSPoint(x: area.minX, y: area.maxY - size.height), NSPoint(x: area.maxX - size.width, y: area.maxY - size.height)]
+        func gap(_ origin: NSPoint) -> Double {
+            let frame = NSRect(origin: origin, size: size)
+            return hypot(max(frame.minX - pointer.x, 0, pointer.x - frame.maxX), max(frame.minY - pointer.y, 0, pointer.y - frame.maxY))
+        }
+        return origins.filter { gap($0) > 40 }.max { gap($0) < gap($1) }
     }
 
     private static func threadCPU() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e6 }
@@ -141,12 +183,15 @@ enum PointerProbe {
 
     /// With `--profile-go=<file>`: waits (at most 30 s) until the file exists, so `make probe-ui PROFILE=1` can
     /// attach xctrace to this process first and start the sweep when the recording runs.
-    private static func waitForProfiler() async {
-        guard let go = CommandLine.arguments.first(where: { $0.hasPrefix("--profile-go=") }).map({ String($0.dropFirst(13)) }) else { return }
+    private static func waitForProfiler() async -> Bool {
+        guard let go = CommandLine.arguments.first(where: { $0.hasPrefix("--profile-go=") }).map({ String($0.dropFirst(13)) }) else { return true }
         print("PROBE pointer: waiting for \(go)")
         fflush(stdout)
         let deadline = Date().addingTimeInterval(30)
         while Date() < deadline, !FileManager.default.fileExists(atPath: go) { await pause(0.1) }
+        let seen = FileManager.default.fileExists(atPath: go)
+        print("PROBE pointer: go file \(seen ? "seen" : "NOT seen within 30 s")")
+        return seen
     }
 
     /// True when the setup is valid and at least one driver reached the rows' hover tracking.
@@ -158,12 +203,15 @@ enum PointerProbe {
         window.contentView = host
         window.acceptsMouseMovedEvents = true
         window.isReleasedWhenClosed = false
-        if let screen = NSScreen.main {
-            window.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - 1000, y: screen.visibleFrame.minY))
+        guard let origin = originFarthestFromPointer(size: window.frame.size) else {
+            print("PROBE pointer: no screen corner is 40 pt or more away from the real pointer; not started")
+            return false
         }
-        // No focus: invisible (alpha 0), in front but never key, the app stays an accessory app.
-        window.alphaValue = 0
-        window.ignoresMouseEvents = true
+        window.setFrameOrigin(origin)
+        guarded = window
+        // No focus: in front but never key, the app stays an accessory app. Invisible (alpha 0) unless `--visible`.
+        window.alphaValue = CommandLine.arguments.contains("--visible") ? 1 : 0
+        abortIfPointerInside()
         window.orderFrontRegardless()
         await pause(0.5)
         defer { window.orderOut(nil) }
@@ -179,37 +227,78 @@ enum PointerProbe {
             return false
         }
 
-        await waitForProfiler()
-        // Control: one sweep of settles with no events at all (counts are per move).
-        let idle = await measure("idle (control)", window: window, sweeps: 1) { _, _ in }
-        // `--driver=send` or `--driver=post` runs one driver only (a profile needs just the one); default: both.
-        // No CGEventPostToPid driver: it did not reach the rows and it moved the real cursor.
+        guard await waitForProfiler() else { return false }
+
+        // Self-checks before any number counts.
+        guard !RowProbe.frames.isEmpty else {
+            print("PROBE pointer: SETUP INVALID: no row reported a frame; sweep not run")
+            return false
+        }
+        let scratch = NSView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+        host.addSubview(scratch)
+        AppKitCounts.reset()
+        let area = NSTrackingArea(rect: scratch.bounds, options: [.mouseMoved, .activeAlways], owner: scratch)
+        scratch.addTrackingArea(area)
+        scratch.removeTrackingArea(area)
+        scratch.updateTrackingAreas()
+        scratch.needsLayout = true
+        scratch.layoutSubtreeIfNeeded()
+        scratch.removeFromSuperview()
+        let positive = AppKitCounts.addClasses.values.reduce(0, +) > 0 && AppKitCounts.removeClasses.values.reduce(0, +) > 0
+            && AppKitCounts.trackingUpdates > 0 && AppKitCounts.layout > 0
+            && class_getInstanceMethod(NSCursor.self, Selector("set")) != nil
+        print("PROBE pointer: counters positive control: \(positive ? "ok" : "FAILED") (layout \(AppKitCounts.layout), updates \(AppKitCounts.trackingUpdates), adds \(AppKitCounts.addClasses.values.reduce(0, +)), removes \(AppKitCounts.removeClasses.values.reduce(0, +)))")
+        guard positive else { return false }
+
+        let moves = sweep(in: window.contentLayoutRect.size).count * sweeps
         let only = CommandLine.arguments.first { $0.hasPrefix("--driver=") }.map { String($0.dropFirst(9)) }
+        let drivers = [("send", "window.sendEvent(mouseMoved)"), ("post", "NSApp.postEvent(mouseMoved)")].filter { only == nil || only == $0.0 }
+        let expected = Double(sweep(in: window.contentLayoutRect.size).count) * 0.04 + Double(moves * drivers.count) * 0.04
+        print("PROBE pointer: plan: rows \(RowProbe.frames.count), drivers \(drivers.map(\.0).joined(separator: "+")), sweeps \(sweeps), moves per driver \(moves), expected \(String(format: "%.1f", expected)) s of 15 s")
+        if expected > 12 { print("PROBE pointer: plan does not fit the 15 s cap; RESULT FAIL"); return false }
+
+        // Control: one sweep with no events at all; nothing may hover.
+        let idle = await measure("idle (control)", window: window, sweeps: 1) { _, _ in }
+        report(idle, idle: idle)
+        guard idle.hovers == 0 else {
+            print("PROBE pointer: SETUP INVALID: rows hovered with no event sent (the real pointer?); RESULT FAIL")
+            return false
+        }
+        // One move at the centre of the first row must reach its onHover before a sweep means anything.
+        if let first = sweep(in: window.contentLayoutRect.size).first {
+            let before = RowProbe.pointerHovers
+            window.sendEvent(moveEvent(at: first, window: window, number: 0))
+            await pause(0.1)
+            let reach = RowProbe.pointerHovers - before
+            print("PROBE pointer: reach check at the first row's centre: \(reach) onHover call(s)")
+        }
         var all = [idle]
-        if only == nil || only == "send" {
-            all.append(await measure("window.sendEvent(mouseMoved)", window: window) { point, n in
-                window.sendEvent(moveEvent(at: point, window: window, number: n))
-            })
-        }
-        if only == nil || only == "post" {
-            all.append(await measure("NSApp.postEvent(mouseMoved)", window: window) { point, n in
-                NSApp.postEvent(moveEvent(at: point, window: window, number: n), atStart: false)
-            })
-        }
-        for r in all {
-            let verdict = r.driver.hasPrefix("idle") ? "control" : r.reached ? "REACHED tracking" : "NO EFFECT"
-            print("PROBE pointer: \(r.driver): moves \(r.moves), row onHover calls \(r.hovers), layout \(r.layout) (hosting \(r.hostingLayout)), tracking updates \(r.trackingUpdates), cursor sets \(r.cursorSets), row bodies \(r.bodies), main-thread CPU \(Int(r.cpuMs)) ms -> \(verdict)")
-            if r.reached {
-                print("PROBE pointer: \(r.driver): CPU per move \(String(format: "%.2f", r.cpuMs / Double(r.moves))) ms, of it in the send call \(String(format: "%.2f", r.cpuSendMs / Double(r.moves))) ms, in the display cycle after it \(String(format: "%.2f", (r.cpuMs - r.cpuSendMs) / Double(r.moves))) ms")
-                print("PROBE pointer: \(r.driver): per move, updateTrackingAreas by class: \(top(r.updateClasses, moves: r.moves)); added: \(top(r.addClasses, moves: r.moves)); removed: \(top(r.removeClasses, moves: r.moves)); layout by class: \(top(r.layoutClasses, moves: r.moves))")
+        for (key, name) in drivers {
+            let r = await measure(name, window: window) { point, n in
+                let event = moveEvent(at: point, window: window, number: n)
+                if key == "send" { window.sendEvent(event) } else { NSApp.postEvent(event, atStart: false) }
             }
-        }
-        for r in all.dropFirst() where r.reached {
-            print("PROBE pointer: \(r.driver): per move: layout \(Double(r.layout) / Double(r.moves)), tracking updates \(Double(r.trackingUpdates) / Double(r.moves)), cursor sets \(Double(r.cursorSets) / Double(r.moves)), CPU \(r.cpuMs / Double(r.moves)) ms (idle \(idle.cpuMs / Double(idle.moves)) ms)")
+            all.append(r)
+            report(r, idle: idle)
         }
         let reached = all.dropFirst().contains { $0.reached }
         if !reached { print("PROBE pointer: no in-process driver reached SwiftUI's hover tracking") }
         return reached
+    }
+
+    /// One result, printed as soon as its driver ends: a readable line, the detail lines, and one `SUMMARY` line
+    /// (key=value, CPU as ms per move and as percent of one core at 100 moves per second).
+    private static func report(_ r: Result, idle: Result) {
+        let perMove = r.cpuMs / Double(r.moves)
+        let verdict = r.driver.hasPrefix("idle") ? "control" : r.reached ? "REACHED tracking" : "NO EFFECT"
+        print("PROBE pointer: \(r.driver): moves \(r.moves), row onHover calls \(r.hovers), layout \(r.layout) (hosting \(r.hostingLayout)), tracking updates \(r.trackingUpdates), cursor sets \(r.cursorSets), row bodies \(r.bodies), main-thread CPU \(Int(r.cpuMs)) ms -> \(verdict)")
+        if r.reached {
+            print("PROBE pointer: \(r.driver): CPU per move \(String(format: "%.2f", perMove)) ms (idle \(String(format: "%.2f", idle.cpuMs / Double(idle.moves))) ms), in the send call \(String(format: "%.2f", r.cpuSendMs / Double(r.moves))) ms, in the display cycle after it \(String(format: "%.2f", (r.cpuMs - r.cpuSendMs) / Double(r.moves))) ms")
+            print("PROBE pointer: \(r.driver): per move, updateTrackingAreas by class: \(top(r.updateClasses, moves: r.moves)); added: \(top(r.addClasses, moves: r.moves)); removed: \(top(r.removeClasses, moves: r.moves)); layout by class: \(top(r.layoutClasses, moves: r.moves))")
+        }
+        let m = Double(r.moves)
+        print("PROBE pointer: SUMMARY driver=\(r.driver.split(separator: "(")[0]) verdict=\(verdict.split(separator: " ")[0]) moves=\(r.moves) hovers=\(r.hovers) cpu_ms_per_move=\(String(format: "%.2f", perMove)) cpu_percent_at_100_moves_per_s=\(String(format: "%.1f", perMove * 10)) layout_per_move=\(String(format: "%.2f", Double(r.layout) / m)) tracking_updates_per_move=\(String(format: "%.2f", Double(r.trackingUpdates) / m)) cursor_sets_per_move=\(String(format: "%.2f", Double(r.cursorSets) / m))")
+        fflush(stdout)
     }
 }
 #endif
