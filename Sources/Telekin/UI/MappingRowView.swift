@@ -409,6 +409,7 @@ private struct HoverTracking: ViewModifier {
                 hovering = on
                 #if DEBUG
                 RowProbe.pointerHovers += 1
+                RowProbe.hoverLog.append((row, on))
                 #endif
             }
             #if DEBUG
@@ -446,6 +447,8 @@ enum RowProbe {
     nonisolated(unsafe) static var pointerHovers = 0
     /// The rows' frames, for the pointer probe.
     nonisolated(unsafe) static var frames: [UUID: CGRect] = [:]
+    /// Every `onHover` call in order (row, entered), so the pointer probe can tell flicker from one enter and exit.
+    nonisolated(unsafe) static var hoverLog: [(row: UUID, on: Bool)] = []
     /// Stands in for the pointer entering or leaving a row: AppKit hover can't be driven from a test.
     static let hover = Notification.Name("telekin.probe.rowHover")
 }
