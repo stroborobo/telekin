@@ -54,7 +54,7 @@ Paths and allowed imports are in the JSON (`modules`).
 | R6 | An adapter that hands itself to a C callback lives as long as the app; per-device data lives inside it as values. Sources and timers that carry input run in the common run loop modes. | review; the smoke list |
 | R7 | Outside the Edge and the views, the shell calls no system framework: the composition root wires, the store reduces, saves, performs and publishes. | JSON: `imports` of `shell` |
 | R8 | A hidden window does no work: while Settings is closed, no event re-evaluates or lays out its views; on reopening they show the current state at once (AD-7 stays: no view rebuild). A view body runs no system query (such as the running apps or app icons), also not through a closure handed to the view; lists and icons are read when they can change and given to the views as values. Measured on 1.4.1: with Settings closed, every controller input re-rendered the hidden window, ~60 % CPU while a stick moves. | a test that counts the Store's notifications to the views while Settings is hidden; the type (`AppDirectory` has no function-typed property); Telekin's CPU while a stick moves with Settings closed, on the smoke list; review |
-| R9 | Live input is not view state: while Settings is open, an event that changes only held inputs, tap candidates, running mappings or stick positions tells the views nothing; a running input recording shows live input and is told. Whether the views hear of a change is decided by a Core function that compares only what the views read. Measured on 1.4.2 with a virtual pad (WoW-shaped input): Settings open 16–23 % CPU against about 2 % closed; a prototype of this rule 1.6–1.9 %. | a Store test: Settings open, 200 alternating presses and releases (mapped, unmapped, stick directions) leave the view notifications unchanged, a press during a recording notifies; a Core test of the comparison; the load probe on the smoke list |
+| R9 | Live input is not view state: while Settings is open, an event that changes only held inputs, tap candidates, running mappings or stick positions tells the views nothing; a running input recording shows live input and is told. Whether the views hear of a change is decided by a Core function that compares the state with the live-input fields left out; anything else counts as a change, so a new field over-notifies rather than goes missing. While Settings is closed that function is not called at all (R8). Measured on 1.4.2 with a virtual pad (WoW-shaped input): Settings open 16–23 % CPU against about 2 % closed; a prototype of this rule 1.6–1.9 %. | a Store test: Settings open, 200 alternating presses and releases (mapped, unmapped, stick directions) leave the view notifications unchanged, a press during a recording notifies, a recording's start and end notify; Core tests of the comparison, its recording branch included; the load probe on the smoke list |
 
 # Checks
 
@@ -148,8 +148,8 @@ wiring, not macOS.
 - Load probe with a virtual Xbox pad (OpenJoystickDriver, `ojd virtual feed`,
   WoW-shaped feed with `holdMilliseconds: 8` on every frame, never Menu or a
   stick button): 60 s with Settings closed and 60 s open; both stay at or
-  below about 3 % CPU. With Settings open, the recording sheet and the tap
-  badge still follow live input.
+  below about 3 % CPU. With Settings open, the recording sheet still
+  follows live input.
 
 # Open
 
