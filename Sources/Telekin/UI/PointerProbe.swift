@@ -68,6 +68,8 @@ enum HIDDriver {
     /// The cursor before the run, global coordinates (origin top left).
     nonisolated(unsafe) static var saved: CGPoint?
     nonisolated(unsafe) private static var lastPosted: CGPoint?
+    /// Where the cursor was before the last post: still there means the post has not arrived (yet).
+    nonisolated(unsafe) private static var beforePost: CGPoint?
     nonisolated(unsafe) private static var since: Date?
 
     /// Seconds since the last input of any kind in the HID system state (`kCGAnyInputEventType`): the idle time
@@ -80,16 +82,25 @@ enum HIDDriver {
 
     static var cursor: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
-    /// Why the run must stop, or nil: the cursor is not where the probe last put it (someone moved the mouse), or a
-    /// key, click or scroll came after the run began (the probe posts none of those).
-    nonisolated static func interruption(cursor: CGPoint, expected: CGPoint?, secondsSinceOtherInput: Double, runSeconds: Double) -> String? {
-        if let expected, hypot(cursor.x - expected.x, cursor.y - expected.y) > 1 {
-            return "the cursor is at \(cursor), not at the probe's \(expected)"
-        }
+    /// Why a run stops: Bo's own input, or the probe's posted move not (yet) under the cursor.
+    enum Stop: Equatable {
+        case realInput(String)
+        case notArrived(String)
+    }
+
+    /// Why the run must stop, or nil. A key, click or scroll after the run began is real input (the probe posts none
+    /// of those). The cursor at the posted point is fine; still where it was before the post means the post has not
+    /// arrived; anywhere else means someone moved the mouse.
+    nonisolated static func interruption(cursor: CGPoint, expected: CGPoint?, before: CGPoint?, secondsSinceOtherInput: Double, runSeconds: Double) -> Stop? {
         if secondsSinceOtherInput < runSeconds {
-            return "a key, click or scroll \(String(format: "%.1f", secondsSinceOtherInput)) s ago, inside the run's \(String(format: "%.1f", runSeconds)) s"
+            return .realInput("a key, click or scroll \(String(format: "%.1f", secondsSinceOtherInput)) s ago, inside the run's \(String(format: "%.1f", runSeconds)) s")
         }
-        return nil
+        func near(_ a: CGPoint, _ b: CGPoint) -> Bool { hypot(a.x - b.x, a.y - b.y) <= 1 }
+        guard let expected, !near(cursor, expected) else { return nil }
+        if let before, near(cursor, before) {
+            return .notArrived("the posted move to \(expected) did not arrive; the cursor is still at \(cursor)")
+        }
+        return .realInput("the cursor is at \(cursor), not at the probe's \(expected)")
     }
 
     /// Starts watching: remembers the cursor and the time; from now on every key, click or scroll is real input.
@@ -98,11 +109,18 @@ enum HIDDriver {
         since = Date()
     }
 
-    static func check() -> String? {
+    /// Checks after a pause. A post reaches the window server asynchronously, so a cursor still at its old place gets
+    /// up to 100 ms to catch up; real input (a key, a click, the cursor somewhere else) stops at once.
+    static func check() async -> Stop? {
         guard let since else { return nil }
         let types: [CGEventType] = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
-        let other = types.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
-        return interruption(cursor: cursor, expected: lastPosted, secondsSinceOtherInput: other, runSeconds: Date().timeIntervalSince(since))
+        let waitUntil = Date().addingTimeInterval(0.1)
+        while true {
+            let other = types.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
+            let stop = interruption(cursor: cursor, expected: lastPosted, before: beforePost, secondsSinceOtherInput: other, runSeconds: Date().timeIntervalSince(since))
+            guard case .notArrived = stop, Date() < waitUntil else { return stop }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     /// One mouse move to a window point, posted at the HID tap.
@@ -112,6 +130,7 @@ enum HIDDriver {
         guard let event = CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: .mouseMoved,
                                   mouseCursorPosition: global, mouseButton: .left) else { return }
         event.setIntegerValueField(.eventSourceUserData, value: marker)
+        beforePost = lastPosted ?? saved
         event.post(tap: .cghidEventTap)
         lastPosted = global
     }
@@ -227,13 +246,17 @@ enum PointerProbe {
 
     private static func pause(_ seconds: Double = 0.04) async {
         abortIfPointerInside()
-        if let reason = HIDDriver.check() ?? (HIDDriver.saved != nil && HIDDriver.screenLocked() ? "the screen locked" : nil) {
-            HIDDriver.restore()
-            print("PROBE pointer: real input: \(reason); aborted, cursor put back; RESULT FAIL")
-            fflush(stdout)
-            exit(1)
-        }
         try? await Task.sleep(for: .milliseconds(Int(seconds * 1000)))
+        // After the sleep, so the last posted move has had time to reach the window server.
+        let stop = await HIDDriver.check() ?? (HIDDriver.saved != nil && HIDDriver.screenLocked() ? .realInput("the screen locked") : nil)
+        guard let stop else { return }
+        HIDDriver.restore()
+        switch stop {
+        case .realInput(let reason): print("PROBE pointer: real input: \(reason); aborted, cursor put back; RESULT FAIL")
+        case .notArrived(let reason): print("PROBE pointer: probe failure: \(reason) within 100 ms; aborted, cursor put back; RESULT FAIL")
+        }
+        fflush(stdout)
+        exit(1)
     }
 
     /// Polls the idle time every 30 s until it reaches an hour; nil then, else why not. Gives up at the next 08:00
@@ -365,6 +388,7 @@ enum PointerProbe {
                 print("PROBE pointer: SETUP INVALID: --driver=hid needs Accessibility for TelekinProbe (System Settings, Privacy & Security, Accessibility); not started")
                 return false
             }
+            print("PROBE pointer: --driver=hid: main display asleep \(CGDisplayIsAsleep(CGMainDisplayID()) != 0)")
             HIDDriver.begin()
         }
         if pointerInside, let area = NSScreen.main?.visibleFrame {

@@ -96,15 +96,24 @@ struct HoverProbes {
 /// The hid driver stops at the first real input: someone moving the mouse, or a key, click or scroll during the run.
 struct HIDDriverInterruption {
     @Test func theProbesOwnMoveIsNoInput() {
-        #expect(HIDDriver.interruption(cursor: CGPoint(x: 10, y: 10), expected: CGPoint(x: 10.4, y: 10), secondsSinceOtherInput: 300, runSeconds: 5) == nil)
+        #expect(HIDDriver.interruption(cursor: CGPoint(x: 10, y: 10), expected: CGPoint(x: 10.4, y: 10), before: CGPoint(x: 50, y: 50), secondsSinceOtherInput: 300, runSeconds: 5) == nil)
     }
     @Test func aMovedCursorStopsTheRun() {
-        #expect(HIDDriver.interruption(cursor: CGPoint(x: 40, y: 10), expected: CGPoint(x: 10, y: 10), secondsSinceOtherInput: 300, runSeconds: 5) != nil)
+        guard case .realInput = HIDDriver.interruption(cursor: CGPoint(x: 40, y: 10), expected: CGPoint(x: 10, y: 10), before: CGPoint(x: 90, y: 90), secondsSinceOtherInput: 300, runSeconds: 5) else {
+            Issue.record("a cursor away from both the posted and the old point is real input"); return
+        }
     }
-    @Test func aKeyDuringTheRunStopsIt() {
-        #expect(HIDDriver.interruption(cursor: .zero, expected: nil, secondsSinceOtherInput: 1, runSeconds: 5) != nil)
+    @Test func aCursorStillAtTheOldPointIsAPostNotArrived() {
+        guard case .notArrived = HIDDriver.interruption(cursor: CGPoint(x: 90.5, y: 90), expected: CGPoint(x: 10, y: 10), before: CGPoint(x: 90, y: 90), secondsSinceOtherInput: 300, runSeconds: 5) else {
+            Issue.record("a cursor still at the old point is a post that has not arrived, not real input"); return
+        }
+    }
+    @Test func aKeyDuringTheRunStopsItEvenWithThePostPending() {
+        guard case .realInput = HIDDriver.interruption(cursor: CGPoint(x: 90, y: 90), expected: CGPoint(x: 10, y: 10), before: CGPoint(x: 90, y: 90), secondsSinceOtherInput: 1, runSeconds: 5) else {
+            Issue.record("a key during the run is real input"); return
+        }
     }
     @Test func aKeyBeforeTheRunDoesNot() {
-        #expect(HIDDriver.interruption(cursor: .zero, expected: nil, secondsSinceOtherInput: 200, runSeconds: 5) == nil)
+        #expect(HIDDriver.interruption(cursor: .zero, expected: nil, before: nil, secondsSinceOtherInput: 200, runSeconds: 5) == nil)
     }
 }
