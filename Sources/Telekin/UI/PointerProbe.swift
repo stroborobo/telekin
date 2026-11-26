@@ -301,7 +301,7 @@ enum PointerProbe {
 
     /// The corner of the screen holding the pointer that is farthest from it, as the window's origin; nil when the
     /// window would still contain the pointer.
-    private static func originFarthestFromPointer(size: CGSize) -> NSPoint? {
+    private static func originFarthestFromPointer(size: CGSize, minGap: Double = 40) -> NSPoint? {
         let pointer = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return nil }
         let area = screen.visibleFrame
@@ -311,7 +311,7 @@ enum PointerProbe {
             let frame = NSRect(origin: origin, size: size)
             return hypot(max(frame.minX - pointer.x, 0, pointer.x - frame.maxX), max(frame.minY - pointer.y, 0, pointer.y - frame.maxY))
         }
-        return origins.filter { gap($0) > 40 }.max { gap($0) < gap($1) }
+        return origins.filter { gap($0) > minGap }.max { gap($0) < gap($1) }
     }
 
     private static func threadCPU() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e6 }
@@ -415,7 +415,9 @@ enum PointerProbe {
         if pointerInside, let area = NSScreen.main?.visibleFrame {
             window.setFrameOrigin(NSPoint(x: area.maxX - window.frame.width, y: area.minY))
         } else {
-            guard let origin = originFarthestFromPointer(size: window.frame.size) else {
+            // The hid driver needs no gap: real input aborts it anyway, and its first move takes the cursor away. A
+            // pointer resting on a row still fails the idle control (rows hovered with no event).
+            guard let origin = originFarthestFromPointer(size: window.frame.size, minGap: hid ? -1 : 40) else {
                 print("PROBE pointer: no screen corner is 40 pt or more away from the real pointer; not started")
                 return false
             }
