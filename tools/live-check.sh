@@ -30,6 +30,9 @@ if grep -qE "SETUP INVALID|real input|deadline" "$dir/live-check-before.log"; th
   echo "live-check: the check before the install did not run through; not installed"
   exit 1
 fi
+# The build that was installed stays restorable: ditto it back to /Applications.
+rm -rf "$dir/Telekin-before-install.app"
+ditto /Applications/Telekin.app "$dir/Telekin-before-install.app" || { echo "live-check: could not keep a copy of the installed app; not installed"; exit 1; }
 make install || { echo "live-check: make install failed"; exit 1; }
 for _ in $(seq 1 50); do pgrep -f /Applications/Telekin.app/Contents/MacOS/Telekin >/dev/null && break; sleep 0.1; done
 sleep 3   # the status item exists only once launching is done
