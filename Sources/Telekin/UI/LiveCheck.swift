@@ -349,21 +349,29 @@ enum LiveCheck {
         guard await front(app, ax, window) else { return await finish("Settings did not become key") }
         await pause(0.5)
         guard var page = read(window) else { return await finish("the Settings window has no frame") }
-        // SwiftUI builds its accessibility tree on demand: the first answers can be partial.
-        for _ in 0..<3 where page.rows.count < 2 {
-            await pause(0.5)
-            page = read(window) ?? page
+        // SwiftUI builds its accessibility tree on demand: the first answers can be partial. Read until the row
+        // count holds still for two reads in a row.
+        func settled(_ first: Page) async -> Page {
+            var last = first
+            for _ in 0..<6 {
+                await pause(0.5)
+                let again = read(window) ?? last
+                defer { last = again }
+                if again.rows.count == last.rows.count && again.rows.count >= 2 { break }
+            }
+            return last
         }
+        page = await settled(page)
         if page.rows.count < 2 {
             // Not a device page: the first sidebar entry other than General.
             log("sidebar: \(page.sidebar.map(rowText).joined(separator: " | "))")
             guard let device = page.sidebar.first(where: { !rowText($0).isEmpty && !rowText($0).contains("General") }) else { return await finish("no device page in the sidebar") }
             device.set(kAXSelectedAttribute, kCFBooleanTrue)
             await pause(0.8)
-            page = read(window) ?? page
+            page = await settled(read(window) ?? page)
         }
         log("window \(page.frame), \(page.rows.count) rows, \(page.menuButtons.count) row menus")
-        guard page.rows.count >= 2 else { return await finish("fewer than 2 rows found") }
+        guard page.rows.count >= 4 else { return await finish("fewer than 4 rows found") }
         outcome.expect("title_set", page.title.isEmpty ? "no" : "yes", "yes")
         outcome.note("title", page.title)
         outcome.expect("add_button", page.hasAddButton ? "yes" : "no", "yes")
@@ -384,7 +392,9 @@ enum LiveCheck {
         if let why = await interrupted() { return await finish(why) }
         await glide(to: page.rows[0])
         let top = page.rows.first!.y
-        let bottom = page.rows.last!.y
+        // The same sweep for every build: over the first (at most) 6 rows.
+        let swept = min(page.rows.count, 6)
+        let bottom = page.rows[swept - 1].y
         let x = page.rows[0].x
         var moves = 0
         let sweepStart = cpuMilliseconds(app.processIdentifier) ?? 0
@@ -402,6 +412,7 @@ enum LiveCheck {
         outcome.note("cpu_idle_ms_per_s", String(format: "%.1f", idleMs / 3))
         outcome.note("cpu_sweep_ms_per_s", String(format: "%.1f", sweepMs / sweepSeconds))
         outcome.note("moves", "\(moves)")
+        outcome.note("rows_swept", "\(swept) over \(Int(bottom - top)) pt")
         outcome.note("cpu_ms_per_move", String(format: "%.2f", sweepMs / Double(max(moves, 1))))
 
         // Positive control 1 and case a: the resize edge, then back onto the rows.
