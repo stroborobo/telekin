@@ -542,10 +542,12 @@ enum PointerProbe {
         scratch.needsLayout = true
         scratch.layoutSubtreeIfNeeded()
         scratch.removeFromSuperview()
+        // Setting the current cursor again changes nothing on screen, but runs the cursor hook and its log.
+        NSCursor.current.set()
         let positive = AppKitCounts.addClasses.values.reduce(0, +) > 0 && AppKitCounts.removeClasses.values.reduce(0, +) > 0
             && AppKitCounts.trackingUpdates > 0 && AppKitCounts.layout > 0
-            && class_getInstanceMethod(NSCursor.self, Selector("set")) != nil
-        print("PROBE pointer: counters positive control: \(positive ? "ok" : "FAILED") (layout \(AppKitCounts.layout), updates \(AppKitCounts.trackingUpdates), adds \(AppKitCounts.addClasses.values.reduce(0, +)), removes \(AppKitCounts.removeClasses.values.reduce(0, +)))")
+            && AppKitCounts.cursorSets > 0 && !AppKitCounts.cursorLog.isEmpty && !AppKitCounts.layoutLog.isEmpty
+        print("PROBE pointer: counters positive control: \(positive ? "ok" : "FAILED") (layout \(AppKitCounts.layout), updates \(AppKitCounts.trackingUpdates), adds \(AppKitCounts.addClasses.values.reduce(0, +)), removes \(AppKitCounts.removeClasses.values.reduce(0, +)), cursor sets \(AppKitCounts.cursorSets); cursor log \(AppKitCounts.cursorLog.last ?? "none"); layout log \(AppKitCounts.layoutLog.last ?? "none"))")
         guard positive else { return false }
 
         let size = window.contentLayoutRect.size
