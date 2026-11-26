@@ -248,12 +248,12 @@ enum LiveCheck {
         return false
     }
 
-    /// The probe itself in front with its text window key, through Accessibility on its own process (off the main
-    /// thread, which has to answer the request).
+    /// The probe itself in front with its text window key, through Accessibility on its own process (on the main
+    /// thread: such a call is answered on the calling thread).
     static func frontSelf(_ window: NSWindow) async -> Bool {
         let pid = getpid()
         for _ in 0..<20 {
-            await Task.detached { _ = AXNode.app(pid).set(kAXFrontmostAttribute, kCFBooleanTrue) }.value
+            AXNode.app(pid).set(kAXFrontmostAttribute, kCFBooleanTrue)
             window.makeKeyAndOrderFront(nil)
             await pause(0.1)
             if NSApp.isActive && window.isKeyWindow { return true }
@@ -371,7 +371,7 @@ enum LiveCheck {
             page = await settled(read(window) ?? page)
         }
         log("window \(page.frame), \(page.rows.count) rows, \(page.menuButtons.count) row menus")
-        guard page.rows.count >= 4 else { return await finish("fewer than 4 rows found") }
+        guard page.rows.count >= 2 else { return await finish("fewer than 2 rows found") }
         outcome.expect("title_set", page.title.isEmpty ? "no" : "yes", "yes")
         outcome.note("title", page.title)
         outcome.expect("add_button", page.hasAddButton ? "yes" : "no", "yes")
@@ -392,9 +392,9 @@ enum LiveCheck {
         if let why = await interrupted() { return await finish(why) }
         await glide(to: page.rows[0])
         let top = page.rows.first!.y
-        // The same sweep for every build: over the first (at most) 6 rows.
-        let swept = min(page.rows.count, 6)
-        let bottom = page.rows[swept - 1].y
+        // The same sweep for every build: 180 pt down from the first row (6 rows of these settings). Rows can't be
+        // counted alike: 1.5.0 exposes only 2 of its "Enabled" switches to Accessibility.
+        let bottom = min(top + 180, page.frame.maxY - 20)
         let x = page.rows[0].x
         var moves = 0
         let sweepStart = cpuMilliseconds(app.processIdentifier) ?? 0
@@ -412,7 +412,7 @@ enum LiveCheck {
         outcome.note("cpu_idle_ms_per_s", String(format: "%.1f", idleMs / 3))
         outcome.note("cpu_sweep_ms_per_s", String(format: "%.1f", sweepMs / sweepSeconds))
         outcome.note("moves", "\(moves)")
-        outcome.note("rows_swept", "\(swept) over \(Int(bottom - top)) pt")
+        outcome.note("sweep", "\(Int(bottom - top)) pt from y \(Int(top)) at x \(Int(x))")
         outcome.note("cpu_ms_per_move", String(format: "%.2f", sweepMs / Double(max(moves, 1))))
 
         // Positive control 1 and case a: the resize edge, then back onto the rows.
@@ -576,24 +576,27 @@ enum LiveCheck {
         window.orderFrontRegardless()
         await pause(1)
         let pid = getpid()
-        let summary = await Task.detached { () -> String in
-            let started = Date()
-            let windows = AXNode.app(pid).windows
-            log(String(format: "own windows %d after %.2f s", windows.count, Date().timeIntervalSince(started)))
-            guard let own = windows.first(where: { $0.subrole == kAXStandardWindowSubrole }) else { return "no window found" }
-            var page = read(own)
-            for _ in 0..<3 where (page?.rows.count ?? 0) < 2 {
-                try? await Task.sleep(for: .milliseconds(500))
-                page = read(own)
-            }
-            log(String(format: "own window read after %.2f s", Date().timeIntervalSince(started)))
-            guard let page else { return "no frame" }
-            return "title \"\(page.title)\", add button \(page.hasAddButton), \(page.rows.count) rows, \(page.menuButtons.count) row menus, sidebar \(page.sidebar.map(rowText))"
-        }.value
+        // On the main thread: an Accessibility call into the own process is answered on the calling thread, and from
+        // a background thread SwiftUI then updated its views off the main thread and hung.
+        let summary = await ownWindowSummary(pid)
         window.orderOut(nil)
         log("own window: \(summary)")
         ok = ok && summary.contains("add button true") && !summary.contains(" 0 rows") && !summary.contains(" 1 rows")
         return ok
+    }
+    static func ownWindowSummary(_ pid: pid_t) async -> String {
+        let started = Date()
+        let windows = AXNode.app(pid).windows
+        log(String(format: "own windows %d after %.2f s", windows.count, Date().timeIntervalSince(started)))
+        guard let own = windows.first(where: { $0.subrole == kAXStandardWindowSubrole }) else { return "no window found" }
+        var page = read(own)
+        for _ in 0..<3 where (page?.rows.count ?? 0) < 2 {
+            await pause(0.5)
+            page = read(own)
+        }
+        log(String(format: "own window read after %.2f s", Date().timeIntervalSince(started)))
+        guard let page else { return "no frame" }
+        return "title \"\(page.title)\", add button \(page.hasAddButton), \(page.rows.count) rows, \(page.menuButtons.count) row menus, sidebar \(page.sidebar.map(rowText))"
     }
 }
 #endif
