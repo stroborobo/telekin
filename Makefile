@@ -45,7 +45,11 @@ probe-app: $(SOURCES) Info.plist
 	# for TelekinProbe (needed by --driver=hid to post events) survives rebuilds; an ad-hoc signature would not.
 	codesign --force --sign "Apple Development" --entitlements tools/probe.entitlements $(PROBE_APP)
 
-probe-ui: probe-app
+# NOBUILD=1: starts the bundle as it is (built before with `make probe-app`, same FOCUS), so a run Bo waits for
+# starts at once and keeps the CDHash whose Accessibility grant was checked.
+probe-ui: $(if $(NOBUILD),,probe-app)
+	@test -d $(PROBE_APP) || { echo "probe-ui: no $(PROBE_APP); run make probe-app first"; exit 1; }
+	@test "$$(plutil -extract LSUIElement raw $(PROBE_APP)/Contents/Info.plist)" = "$(if $(filter YES,$(PROBE_UIELEMENT)),true,false)" || { echo "probe-ui: $(PROBE_APP) was built with another FOCUS setting; run make probe-app with the same FOCUS"; exit 1; }
 	rm -f $(PROBE_LOG)
 ifdef PROFILE
 	tools/probe-profile.sh $(PROBE_APP) $(PROBE_LOG) $(CURDIR)/build/probe-ui.trace --sweeps=5 $(if $(findstring --driver=,$(PROBE_ARGS)),,--driver=send) $(PROBE_ARGS)
