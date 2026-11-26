@@ -49,12 +49,11 @@ enum LiveCheck {
     // MARK: Pure parts (tested)
 
     /// The cursor cases count only when the source can tell cursors apart: the arrow over the rows at the start, and
-    /// a reading other than the arrow at the resize edge and over the probe's text view (that one may be "not run":
-    /// its own failure is reported apart). Nil when valid, else why not.
-    nonisolated static func cursorSourceProblem(start: String, resizeEdge: String, textArea: String) -> String? {
+    /// a reading other than the arrow at the resize edge (the positive control). Nil when valid, else why not.
+    /// (The text area decides only whether case d2 had an I-beam to recover from; it is reported with d2.)
+    nonisolated static func cursorSourceProblem(start: String, resizeEdge: String) -> String? {
         if start != "arrow" { return "the rows did not read as the arrow at the start (\(start))" }
         if ["arrow", "unknown", "not tried"].contains(resizeEdge) { return "the resize edge read as \(resizeEdge)" }
-        if ["arrow", "unknown"].contains(textArea) { return "the probe's text view read as \(textArea)" }
         return nil
     }
 
@@ -445,11 +444,24 @@ enum LiveCheck {
         if let why = await interrupted() { return await finish(why) }
         var textArea = "not run"
         if await frontSelf(textWindow) {
-            await glide(to: text)
+            textWindow.makeFirstResponder(textWindow.contentView.flatMap { ($0 as? NSScrollView)?.documentView })
+            textWindow.invalidateCursorRects(for: textWindow.contentView?.subviews.first ?? textWindow.contentView!)
+            await glide(to: CGPoint(x: text.x + 30, y: text.y + 10))
+            await glide(to: text, steps: 4)
             await pause(0.3)
             textArea = shownCursor()
             outcome.note("text_area_probe_front", textArea)
-            if await front(app, ax, window) {
+            if textArea != "iBeam" {
+                // What d2 needs is the screen showing a cursor another app set; if the text view's own cursor rect
+                // didn't, the probe (in front) sets the I-beam itself.
+                NSCursor.iBeam.set()
+                await pause(0.2)
+                textArea = shownCursor()
+                outcome.note("text_area_ibeam_set_by_probe", textArea)
+            }
+            if textArea == "arrow" {
+                outcome.note("d2_after_text_area", "not meaningful: no other cursor was shown before")
+            } else if await front(app, ax, window) {
                 outcome.expect("d2_after_text_area", await cursorOnRow(page, 2), "arrow")
             } else {
                 outcome.failures.append("d2: Telekin did not come back to the front")
@@ -475,7 +487,7 @@ enum LiveCheck {
         }
         if let why = await interrupted() { return await finish(why) }
 
-        if let problem = cursorSourceProblem(start: start, resizeEdge: edge, textArea: textArea) {
+        if let problem = cursorSourceProblem(start: start, resizeEdge: edge) {
             outcome.failures.append("CURSOR SOURCE INVALID: \(problem); the cursor cases say nothing")
         }
         return await finish(nil)

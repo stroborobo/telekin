@@ -35,7 +35,8 @@ rm -rf "$dir/Telekin-before-install.app"
 ditto /Applications/Telekin.app "$dir/Telekin-before-install.app" || { echo "live-check: could not keep a copy of the installed app; not installed"; exit 1; }
 make install || { echo "live-check: make install failed"; exit 1; }
 for _ in $(seq 1 50); do pgrep -f /Applications/Telekin.app/Contents/MacOS/Telekin >/dev/null && break; sleep 0.1; done
-sleep 3   # the status item exists only once launching is done
+# The status item exists only once launching is done, and the check's own posts count as input to the idle gate.
+sleep 8
 check after "$@"
 after=$?
 echo "live-check: before $([ $before = 0 ] && echo PASS || echo FAIL), after $([ $after = 0 ] && echo PASS || echo FAIL)"

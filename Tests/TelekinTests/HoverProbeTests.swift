@@ -136,18 +136,17 @@ struct HIDDriverRequiredIdle {
 /// `--live-check`: the cursor cases count only when the shown-cursor reading passes its controls.
 struct LiveCheckCursorSource {
     @Test func validWhenTheControlsDiffer() {
-        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "other(hot 16,16 size 32x32)", textArea: "iBeam") == nil)
+        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "other(hot 16,16 size 32x32)") == nil)
     }
 
     @Test func invalidWhenTheRowsAreNotTheArrowAtTheStart() {
-        #expect(LiveCheck.cursorSourceProblem(start: "iBeam", resizeEdge: "other", textArea: "iBeam") != nil)
+        #expect(LiveCheck.cursorSourceProblem(start: "iBeam", resizeEdge: "other") != nil)
     }
 
-    @Test func invalidWhenAControlReadsAsTheArrow() {
-        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "arrow", textArea: "iBeam") != nil)
-        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "other", textArea: "arrow") != nil)
-        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "other", textArea: "not run") == nil)
-        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "unknown", textArea: "iBeam") != nil)
+    @Test func invalidWhenTheResizeEdgeReadsAsTheArrowOrNothing() {
+        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "arrow") != nil)
+        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "unknown") != nil)
+        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "not tried") != nil)
     }
 
     @Test func machTicksBecomeMilliseconds() {

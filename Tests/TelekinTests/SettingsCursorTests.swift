@@ -9,6 +9,9 @@ import TelekinCore
 /// window or app left behind is still put right by the next update.
 @MainActor
 struct SettingsCursorSkip {
+    // Without the shared application, NSCursor.arrow and .iBeam are both a null pointer, and so "identical".
+    init() { _ = NSApplication.shared }
+
     @Test func skipsTheArrowWhileKey() {
         #expect(SettingsCursor.skipsUpdate(current: .arrow, windowIsKey: true))
     }
