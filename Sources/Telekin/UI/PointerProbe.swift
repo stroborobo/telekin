@@ -13,6 +13,28 @@ enum AppKitCounts {
     /// Which views rebuild their tracking areas: calls of `updateTrackingAreas` (when a subclass calls super) and the
     /// areas added to and removed from views, by view class.
     nonisolated(unsafe) static var updateClasses: [String: Int] = [:], addClasses: [String: Int] = [:], removeClasses: [String: Int] = [:]
+    /// Per event, for the per-move log: each cursor set (which cursor, whether it already was the current one, and
+    /// the chain of `cursorUpdate:` calls it came from) and each layout pass (view class, duration, SwiftUI host).
+    nonisolated(unsafe) static var cursorLog: [String] = [], layoutLog: [String] = []
+    nonisolated(unsafe) private static var cursorUpdates: [String] = []
+
+    /// A standard cursor's name, or its description.
+    static func name(of cursor: NSCursor) -> String {
+        let known: [(String, NSCursor)] = [("arrow", .arrow), ("pointingHand", .pointingHand), ("iBeam", .iBeam),
+                                           ("resizeLeftRight", .resizeLeftRight), ("openHand", .openHand), ("closedHand", .closedHand)]
+        return known.first { $0.1 === cursor }?.0 ?? "custom \(Unmanaged.passUnretained(cursor).toOpaque())"
+    }
+
+    /// The class of a view's nearest SwiftUI hosting view, shortened to its outer type and first generic argument.
+    static func host(of view: NSView) -> String {
+        var current: NSView? = view.superview
+        while let v = current {
+            let name = String(describing: type(of: v))
+            if name.contains("HostingView") { return String(name.prefix(70)) }
+            current = v.superview
+        }
+        return "no host"
+    }
 
     static func install() {
         guard !installed else { return }
@@ -33,10 +55,38 @@ enum AppKitCounts {
             let block: @convention(block) (AnyObject, NSTrackingArea) -> Void = { object, area in count(object); original(object, sel, area) }
             method_setImplementation(method, imp_implementationWithBlock(block))
         }
-        hook(NSView.self, "layout") { view in
-            layout += 1
-            classes[String(describing: type(of: view)), default: 0] += 1
-            if String(describing: type(of: view)).contains("NSHostingView") { hostingLayout += 1 }
+        // Layout, timed: count, then the original, then the pass's duration for the per-move log.
+        if let method = class_getInstanceMethod(NSView.self, Selector("layout")) {
+            let sel = Selector("layout")
+            typealias Fn = @convention(c) (AnyObject, Selector) -> Void
+            let original = unsafeBitCast(method_getImplementation(method), to: Fn.self)
+            let block: @convention(block) (AnyObject) -> Void = { object in
+                let name = String(describing: type(of: object))
+                layout += 1
+                classes[name, default: 0] += 1
+                if name.contains("NSHostingView") { hostingLayout += 1 }
+                let started = DispatchTime.now().uptimeNanoseconds
+                original(object, sel)
+                let ms = Double(DispatchTime.now().uptimeNanoseconds - started) / 1e6
+                if let view = object as? NSView {
+                    layoutLog.append("\(name) \(String(format: "%.2f", ms)) ms \(Int(view.frame.width))x\(Int(view.frame.height)) in \(host(of: view))")
+                }
+            }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+        // cursorUpdate: as it reaches NSView's implementation (subclasses call super), so a cursor set can name the
+        // chain it came from.
+        for cls in [NSView.self, NSSplitView.self] as [AnyClass] {
+            let sel = Selector("cursorUpdate:")
+            guard let method = class_getInstanceMethod(cls, sel), cls == NSView.self || method != class_getInstanceMethod(NSView.self, sel) else { continue }
+            typealias Fn = @convention(c) (AnyObject, Selector, NSEvent) -> Void
+            let original = unsafeBitCast(method_getImplementation(method), to: Fn.self)
+            let block: @convention(block) (AnyObject, NSEvent) -> Void = { object, event in
+                cursorUpdates.append(String(String(describing: type(of: object)).prefix(40)))
+                original(object, sel, event)
+                cursorUpdates.removeLast()
+            }
+            method_setImplementation(method, imp_implementationWithBlock(block))
         }
         hook(NSView.self, "updateTrackingAreas") { view in
             trackingUpdates += 1
@@ -44,9 +94,14 @@ enum AppKitCounts {
         }
         hookArea(NSView.self, "addTrackingArea:") { view in addClasses[String(describing: type(of: view)), default: 0] += 1 }
         hookArea(NSView.self, "removeTrackingArea:") { view in removeClasses[String(describing: type(of: view)), default: 0] += 1 }
-        hook(NSCursor.self, "set") { _ in cursorSets += 1 }
+        hook(NSCursor.self, "set") { object in
+            cursorSets += 1
+            guard let cursor = object as? NSCursor else { return }
+            let same = cursor === NSCursor.current
+            cursorLog.append("\(name(of: cursor))\(same ? " (already current)" : " (changes)") via \(cursorUpdates.isEmpty ? "no cursorUpdate" : cursorUpdates.joined(separator: ">"))")
+        }
     }
-    static func reset() { classes = [:]; updateClasses = [:]; addClasses = [:]; removeClasses = [:]; layout = 0; hostingLayout = 0; trackingUpdates = 0; cursorSets = 0 }
+    static func reset() { classes = [:]; updateClasses = [:]; addClasses = [:]; removeClasses = [:]; layout = 0; hostingLayout = 0; trackingUpdates = 0; cursorSets = 0; cursorLog = []; layoutLog = [] }
 }
 /// `--driver=hid`: moves the real cursor through the window server, the path Telekin's own output takes
 /// (`ActionOutput` posts at the HID tap), so the background probe window gets its moves the way a Joy-Con's reach it.
@@ -178,7 +233,7 @@ enum PointerProbe {
 
     static func start(_ arguments: [String]) -> Bool {
         guard arguments.contains("--pointer-probe") else { return false }
-        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants=", "--pointer-inside", "--wait-idle", "--request-access", "--min-idle="]
+        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants=", "--pointer-inside", "--wait-idle", "--request-access", "--min-idle=", "--no-hit-log"]
         let unknown = arguments.dropFirst().filter { argument in !known.contains { argument == $0 || ($0.hasSuffix("=") && argument.hasPrefix($0)) } }
         if !unknown.isEmpty {
             print("PROBE pointer: unknown argument(s) \(unknown.joined(separator: " ")); RESULT FAIL")
@@ -319,10 +374,12 @@ enum PointerProbe {
         view.trackingAreas.map { (String(describing: type(of: view)), $0) } + view.subviews.flatMap { trackingAreas(in: $0) }
     }
 
-    /// Sweeps repeated `--sweeps=n` times (default 1): more moves for a profile.
     /// The run lives 15 s at most, plus up to 30 s waiting for the profiler's go file (`waitForProfiler`), which
     /// posts nothing; the profile script gives the go after 4 s.
-    private static let cap = CommandLine.arguments.contains { $0.hasPrefix("--profile-go=") } ? 45 : 15
+    nonisolated private static let cap = CommandLine.arguments.contains { $0.hasPrefix("--profile-go=") } ? 45 : 15
+    /// `--no-hit-log`: skips the per-move hit test of the log, which costs ~1.5 ms per move of its own.
+    private static let hitLog = !CommandLine.arguments.contains("--no-hit-log")
+    /// Sweeps repeated `--sweeps=n` times (default 1): more moves for a profile.
     private static let sweeps = CommandLine.arguments.first { $0.hasPrefix("--sweeps=") }.flatMap { Int($0.dropFirst(9)) } ?? 1
 
     private static func measure(_ driver: String, window: NSWindow, sweeps times: Int? = nil, points custom: [NSPoint]? = nil, send: (NSPoint, Int) -> Void) async -> Result {
@@ -337,14 +394,18 @@ enum PointerProbe {
         for (number, point) in points.enumerated() {
             let t = threadCPU()
             let logged = RowProbe.hoverLog.count
+            let cursorsLogged = AppKitCounts.cursorLog.count, layoutsLogged = AppKitCounts.layoutLog.count
             send(point, number)
             inSend += threadCPU() - t
             await pause()
             // Per move: what the hit test finds at the point after the display cycle, and each row's enters (+) and
             // exits (-). Flicker shows as a row entering and leaving on consecutive moves without leaving its frame.
             let changes = RowProbe.hoverLog[logged...].map { "\($0.on ? "+" : "-")\($0.row.uuidString.prefix(4))" }
-            let hit = window.contentView.flatMap { host in host.superview.map { host.hitTest($0.convert(point, from: nil)) } } ?? nil
-            print("PROBE pointer: \(driver): move \(number) at \(point): hit \(hit.map { String(describing: type(of: $0)) } ?? "none"); hover \(changes.isEmpty ? "-" : changes.joined(separator: " "))")
+            let hit = hitLog ? window.contentView.flatMap { host in host.superview.map { host.hitTest($0.convert(point, from: nil)) } } ?? nil : nil
+            let cursors = AppKitCounts.cursorLog[cursorsLogged...], layouts = AppKitCounts.layoutLog[layoutsLogged...]
+            print("PROBE pointer: \(driver): move \(number) at \(point): hit \(hitLog ? hit.map { String(describing: type(of: $0)) } ?? "none" : "not logged"); hover \(changes.isEmpty ? "-" : changes.joined(separator: " "))"
+                  + (cursors.isEmpty ? "" : "; cursor " + cursors.joined(separator: ", "))
+                  + (layouts.isEmpty ? "" : "; layout " + layouts.joined(separator: ", ")))
         }
         let log = RowProbe.hoverLog[logStart...]
         let perRow = Dictionary(grouping: log, by: \.row).mapValues { $0.count }
