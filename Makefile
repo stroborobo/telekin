@@ -52,7 +52,7 @@ probe-ui: $(if $(NOBUILD),,probe-app)
 	@test "$$(plutil -extract LSUIElement raw $(PROBE_APP)/Contents/Info.plist)" = "$(if $(filter YES,$(PROBE_UIELEMENT)),true,false)" || { echo "probe-ui: $(PROBE_APP) was built with another FOCUS setting; run make probe-app with the same FOCUS"; exit 1; }
 	rm -f $(PROBE_LOG)
 ifdef PROFILE
-	tools/probe-profile.sh $(PROBE_APP) $(PROBE_LOG) $(CURDIR)/build/probe-ui.trace --sweeps=5 $(if $(findstring --driver=,$(PROBE_ARGS)),,--driver=send) $(PROBE_ARGS)
+	PROBE_OPEN="$(PROBE_OPEN)" tools/probe-profile.sh $(PROBE_APP) $(PROBE_LOG) $(CURDIR)/build/probe-ui.trace --sweeps=5 $(if $(findstring --driver=,$(PROBE_ARGS)),,--driver=send) $(PROBE_ARGS)
 else
 	$(PROBE_OPEN) -W -n --env CFFIXED_USER_HOME=$(CURDIR)/build/probe-home --stdout $(PROBE_LOG) --stderr $(PROBE_LOG) $(PROBE_APP) --args --pointer-probe $(PROBE_ARGS)
 	cat $(PROBE_LOG)

@@ -12,7 +12,8 @@ id="probe-id=$$"
 quit() { pkill -f -- "--$id" 2>/dev/null || true; }
 trap quit EXIT
 
-open -g -n --env CFFIXED_USER_HOME="$PWD/build/probe-home" --stdout "$log" --stderr "$log" "$app" \
+# PROBE_OPEN from the Makefile: plain `open` for FOCUS=1 (started with -g, the probe stayed inactive and its window never became key).
+${PROBE_OPEN:-open -g} -n --env CFFIXED_USER_HOME="$PWD/build/probe-home" --stdout "$log" --stderr "$log" "$app" \
   --args --pointer-probe "--$id" --profile-go="$go" "$@"
 
 # Time budget, worst case: 40 s until the probe waits (up to 30 s of it a --min-idle wait) + 4 s head start + 30 s for
