@@ -45,15 +45,10 @@ struct MappingRowView: View {
     }
 
     @ViewBuilder private var enabledSwitch: some View {
-        if HoverVariants.switchControl {
-            Toggle("Enabled", isOn: Binding(get: { row.enabled }, set: { store.send(.setMappingEnabled(row.id, $0)) }))
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .labelsHidden()
-        } else {
-            // Measuring variant: a plain shape of the mini switch's size.
-            Capsule().fill(row.enabled ? Color.accentColor : Color.secondary.opacity(0.4)).frame(width: 26, height: 15)
-        }
+        Toggle("Enabled", isOn: Binding(get: { row.enabled }, set: { store.send(.setMappingEnabled(row.id, $0)) }))
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .labelsHidden()
     }
 
     var body: some View {
@@ -134,7 +129,7 @@ struct MappingRowView: View {
                 Text("tap")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .rowHelp(tapHelp(input))
+                    .help(tapHelp(input))
             }
             controls
         }
@@ -152,7 +147,7 @@ struct MappingRowView: View {
                 Chip(text: "", dashed: true, symbol: "plus")
             }
             .chipMenu()
-            .rowHelp("Add a modifier: an input held before the input")
+            .help("Add a modifier: an input held before the input")
             Button {
                 store.send(.startInputRecording(row.id))
             } label: {
@@ -160,7 +155,7 @@ struct MappingRowView: View {
             }
             .buttonStyle(.borderless)
             .disabled(!runtime.connected)
-            .rowHelp(runtime.connected ? "Record the chain: press it on the controller" : "Connect the controller to record a chain")
+            .help(runtime.connected ? "Record the chain: press it on the controller" : "Connect the controller to record a chain")
             .accessibilityLabel("Record on controller")
             }
         }
@@ -286,7 +281,7 @@ struct MappingRowView: View {
                             }, remove: nil)
                         } label: { Keycap(text: "+", dashed: true) }
                         .chipMenu()
-                        .rowHelp("Add a modifier")
+                        .help("Add a modifier")
                         if combo != nil {
                             Button {
                                 keyRecordingRow = row.id
@@ -294,7 +289,7 @@ struct MappingRowView: View {
                                 Image(systemName: "record.circle")
                             }
                             .buttonStyle(.borderless)
-                            .rowHelp("Record keys: press the combination")
+                            .help("Record keys: press the combination")
                             .accessibilityLabel("Record keys")
                         }
                     }
@@ -331,13 +326,13 @@ struct MappingRowView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.tertiary)
                 .fixedSize()
-                .rowHelp("Replaced in \(general.appName) by \(replacedBy).")
+                .help("Replaced in \(general.appName) by \(replacedBy).")
         } else {
             HoverReveal(editable: true, selected: false, content: Button("Override", action: general.override)
                 .buttonStyle(.link)
                 .font(.system(size: 12))
                 .fixedSize())
-                .rowHelp("Copy to \(general.appName) and change it there. Other apps keep this mapping.")
+                .help("Copy to \(general.appName) and change it there. Other apps keep this mapping.")
         }
     }
 
@@ -350,17 +345,17 @@ struct MappingRowView: View {
                     Image(systemName: "trash")
                 }
                 .buttonStyle(.borderless)
-                .rowHelp("Delete this mapping")
+                .help("Delete this mapping")
                 .accessibilityLabel("Delete mapping")
             }
             switch settings.status(of: row) {
             case .invalid:
                 Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
-                    .rowHelp("\(row.input.map { runtime.label(of: $0).name } ?? "Input") and \(row.action.map { effectLabel($0.effect) } ?? "action") don't fit together.")
+                    .help("\(row.input.map { runtime.label(of: $0).name } ?? "Input") and \(row.action.map { effectLabel($0.effect) } ?? "action") don't fit together.")
                     .accessibilityLabel("Invalid")
             case .duplicate:
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-                    .rowHelp("Fires together with \(settings.chainMeaning(of: row, scope: row.forApp).duplicates.map(runtime.chainDescription).joined(separator: ", ")). "
+                    .help("Fires together with \(settings.chainMeaning(of: row, scope: row.forApp).duplicates.map(runtime.chainDescription).joined(separator: ", ")). "
                           + "All matching rows fire.")
                     .accessibilityLabel("Duplicate")
             case .incomplete, .ok:

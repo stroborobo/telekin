@@ -107,14 +107,9 @@ struct LayerList<Footer: View>: View {
         }
     }
 
-    /// Measures the width for the columns; the `geometry` measuring variant uses a fixed one instead.
-    @ViewBuilder
+    /// Measures the width for the columns.
     private func sized<Content: View>(@ViewBuilder _ content: @escaping (RowColumns) -> Content) -> some View {
-        if HoverVariants.geometry {
-            GeometryReader { content(columns(for: $0.size.width)) }
-        } else {
-            content(columns(for: 1000))
-        }
+        GeometryReader { content(columns(for: $0.size.width)) }
     }
 
     /// The layers of the shown scope's own rows.
@@ -152,7 +147,7 @@ struct LayerList<Footer: View>: View {
                                    keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store, follow: nil,
                                    general: generalInApp(row, app), previewHover: previewHover == row.id)
                         .contentShape(Rectangle())
-                        .rowDrag { drag(row) }
+                        .onDrag { drag(row) }
                 } else {
                     MappingRowView(row: row, settings: settings, runtime: runtime, isSelected: selection == row.id, columns: columns,
                                    keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store, follow: store.follow,
@@ -163,8 +158,8 @@ struct LayerList<Footer: View>: View {
                             selection = row.id
                             focused = true
                         }
-                        .rowContextMenu { contextMenu(row) }
-                        .rowDrag { drag(row) }
+                        .contextMenu { contextMenu(row) }
+                        .onDrag { drag(row) }
                 }
             }
         }

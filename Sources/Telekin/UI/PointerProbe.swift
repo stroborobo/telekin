@@ -268,7 +268,7 @@ enum PointerProbe {
 
     static func start(_ arguments: [String]) -> Bool {
         guard arguments.contains("--pointer-probe") else { return false }
-        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants=", "--pointer-inside", "--wait-idle", "--request-access", "--min-idle=", "--no-hit-log"]
+        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--pointer-inside", "--wait-idle", "--request-access", "--min-idle=", "--no-hit-log"]
         let unknown = arguments.dropFirst().filter { argument in !known.contains { argument == $0 || ($0.hasSuffix("=") && argument.hasPrefix($0)) } }
         if !unknown.isEmpty {
             print("PROBE pointer: unknown argument(s) \(unknown.joined(separator: " ")); RESULT FAIL")

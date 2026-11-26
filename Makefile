@@ -15,7 +15,7 @@ test:
 # real run loop and can become the active app, started with --pointer-probe. It opens a visible, key window and
 # drives the pointer in-process. A throwaway home folder keeps it off Bo's real files. Passes when its output
 # says RESULT PASS. PROFILE=1 also records a Time Profiler trace of the sweep (tools/probe-profile.sh, hard time
-# limits, the probe always quits) into build/probe-ui.trace; PROBE_ARGS="--hover-variants=all" adds launch arguments.
+# limits, the probe always quits) into build/probe-ui.trace; PROBE_ARGS="--driver=hid" adds launch arguments.
 PROBE_APP := build/TelekinProbe.app
 PROBE_LOG := $(CURDIR)/build/probe-ui.log
 # FOCUS=1: the opt-in setup that takes focus (regular app, started in the foreground, window made key).
