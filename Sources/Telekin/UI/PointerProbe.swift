@@ -189,13 +189,33 @@ enum HIDDriver {
     /// One mouse move to a window point, posted at the HID tap.
     static func post(_ point: NSPoint, in window: NSWindow) {
         let screen = window.convertPoint(toScreen: point)
-        let global = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.height ?? 0) - screen.y)
+        move(toGlobal: CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.height ?? 0) - screen.y))
+    }
+
+    /// One mouse move to a global point (origin top left, as Accessibility frames are), posted at the HID tap.
+    static func move(toGlobal global: CGPoint) {
         guard let event = CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: .mouseMoved,
                                   mouseCursorPosition: global, mouseButton: .left) else { return }
         event.setIntegerValueField(.eventSourceUserData, value: marker)
         beforePost = lastPosted ?? saved
         event.post(tap: .cghidEventTap)
         lastPosted = global
+    }
+
+    /// Key events (`--live-check`: Escape; ⌘⇥ as ⌘ down, ⇥ down, ⇥ up, ⌘ up), posted at the HID tap 20 ms apart.
+    /// Keys count as real input in `check()`, so the watch restarts 0.3 s after the last one: only a key, click or
+    /// scroll after that is Bo's.
+    static func keys(_ steps: [(code: CGKeyCode, down: Bool, flags: CGEventFlags)]) async {
+        let source = CGEventSource(stateID: .hidSystemState)
+        for step in steps {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: step.code, keyDown: step.down) else { continue }
+            event.flags = step.flags
+            event.setIntegerValueField(.eventSourceUserData, value: marker)
+            event.post(tap: .cghidEventTap)
+            since = Date().addingTimeInterval(0.3)
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        since = Date().addingTimeInterval(0.3)
     }
 
     /// Moves the cursor out of the window before the idle control, so Bo need not park it: to the main screen's

@@ -185,6 +185,7 @@ enum DebugProbes {
             return true
         }
         if PointerProbe.start(arguments) { return true }
+        if LiveCheck.start(arguments) { return true }
         return OverlayProbe.demo(arguments)
     }
 }

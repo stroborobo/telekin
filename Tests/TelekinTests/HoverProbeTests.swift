@@ -132,3 +132,26 @@ struct HIDDriverRequiredIdle {
         }
     }
 }
+
+/// `--live-check`: the cursor cases count only when the shown-cursor reading passes its controls.
+struct LiveCheckCursorSource {
+    @Test func validWhenTheControlsDiffer() {
+        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "other(hot 16,16 size 32x32)", textArea: "iBeam") == nil)
+    }
+
+    @Test func invalidWhenTheRowsAreNotTheArrowAtTheStart() {
+        #expect(LiveCheck.cursorSourceProblem(start: "iBeam", resizeEdge: "other", textArea: "iBeam") != nil)
+    }
+
+    @Test func invalidWhenAControlReadsAsTheArrow() {
+        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "arrow", textArea: "iBeam") != nil)
+        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "other", textArea: "arrow") != nil)
+        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "other", textArea: "not run") == nil)
+        #expect(LiveCheck.cursorSourceProblem(start: "arrow", resizeEdge: "unknown", textArea: "iBeam") != nil)
+    }
+
+    @Test func machTicksBecomeMilliseconds() {
+        #expect(LiveCheck.milliseconds(ticks: 24_000_000, numer: 125, denom: 3) == 1000)
+        #expect(LiveCheck.milliseconds(ticks: 1_000_000, numer: 1, denom: 1) == 1)
+    }
+}

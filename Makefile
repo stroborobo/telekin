@@ -6,7 +6,7 @@ SOURCES := Package.swift $(shell find Sources -name '*.swift')
 LOG := $(CURDIR)/build/app.log
 LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
-.PHONY: test check app run install stop clean probe battery-probe probe-ui probe-app
+.PHONY: test check app run install stop clean probe battery-probe probe-ui probe-app live-check
 
 test:
 	swift test
@@ -65,6 +65,14 @@ check:
 
 $(BIN): $(SOURCES)
 	swift build -c release --product Telekin
+
+# live-check: Bo's manual check of report 1313, automated, against the INSTALLED Telekin (LiveCheck.swift, run from
+# the probe bundle without FOCUS; takes focus, opens Settings and moves the real cursor for ~40 s: only on Bo's go).
+# INSTALL=1: check, make install, check again. DRY=1: only what needs no focus, window or cursor move.
+live-check: $(if $(NOBUILD),,probe-app)
+	@test -d $(PROBE_APP) || { echo "live-check: no $(PROBE_APP); run make probe-app first"; exit 1; }
+	@test "$$(plutil -extract LSUIElement raw $(PROBE_APP)/Contents/Info.plist)" = true || { echo "live-check: $(PROBE_APP) was built with FOCUS=1; run make probe-app without it"; exit 1; }
+	$(if $(INSTALL),INSTALL=1) tools/live-check.sh $(PROBE_APP) $(CURDIR)/build $(if $(DRY),--dry) $(LIVE_ARGS)
 
 $(APP)/Contents/MacOS/Telekin: $(BIN)
 	mkdir -p $(@D)
