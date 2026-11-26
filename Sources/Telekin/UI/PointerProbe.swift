@@ -198,10 +198,37 @@ enum HIDDriver {
         lastPosted = global
     }
 
+    /// Moves the cursor out of the window before the idle control, so Bo need not park it: to the main screen's
+    /// corner diagonally opposite the window's centre, 20 pt in. Counts as the probe's own position from then on, so
+    /// a real mouse move during the idle control aborts the run as usual.
+    static func park(awayFrom window: NSWindow) {
+        guard let screen = NSScreen.screens.first else { return }
+        let area = screen.frame.insetBy(dx: 20, dy: 20)
+        let x = window.frame.midX < area.midX ? area.maxX : area.minX
+        let y = window.frame.midY < area.midY ? area.maxY : area.minY
+        let global = CGPoint(x: x, y: screen.frame.height - y)
+        CGWarpMouseCursorPosition(global)
+        lastPosted = global
+        beforePost = global
+        print("PROBE pointer: --driver=hid: cursor parked at \(global) (global, top-left), outside the window")
+    }
+
     /// Puts the cursor back where it was before the run; stops watching. Safe from any thread (the deadline's).
     nonisolated static func restore() {
         if let saved { CGWarpMouseCursorPosition(saved) }
         saved = nil
+    }
+}
+
+/// The root hosting view of `--skip-same-arrow`: a `cursorUpdate:` that reaches it while the arrow is already the
+/// current cursor would only set the arrow again, which with a customized pointer re-renders its image (~5 ms).
+final class SkipSameArrowHostingView<Content: View>: NSHostingView<Content> {
+    override func cursorUpdate(with event: NSEvent) {
+        if NSCursor.current === NSCursor.arrow {
+            AppKitCounts.cursorLog.append("skipped: arrow already current")
+            return
+        }
+        super.cursorUpdate(with: event)
     }
 }
 
@@ -233,7 +260,7 @@ enum PointerProbe {
 
     static func start(_ arguments: [String]) -> Bool {
         guard arguments.contains("--pointer-probe") else { return false }
-        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants=", "--pointer-inside", "--wait-idle", "--request-access", "--min-idle=", "--no-hit-log"]
+        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants=", "--pointer-inside", "--wait-idle", "--request-access", "--min-idle=", "--no-hit-log", "--skip-same-arrow"]
         let unknown = arguments.dropFirst().filter { argument in !known.contains { argument == $0 || ($0.hasSuffix("=") && argument.hasPrefix($0)) } }
         if !unknown.isEmpty {
             print("PROBE pointer: unknown argument(s) \(unknown.joined(separator: " ")); RESULT FAIL")
@@ -440,11 +467,17 @@ enum PointerProbe {
         return seen
     }
 
+    /// `--skip-same-arrow`: the window's root hosting view drops a `cursorUpdate:` while the arrow is already the
+    /// current cursor (fix option A of the 1228 report, tried in the probe only).
+    private static func makeHost<V: View>(_ view: V) -> NSHostingView<V> {
+        CommandLine.arguments.contains("--skip-same-arrow") ? SkipSameArrowHostingView(rootView: view) : NSHostingView(rootView: view)
+    }
+
     /// True when the setup is valid and at least one driver reached the rows' hover tracking.
     private static func run() async -> Bool {
         AppKitCounts.install()
         let store = Store(previewing: Sample.state(Sample.populated, apps: []), runningApps: Sample.running, directory: Sample.directory)
-        let host = NSHostingView(rootView: SettingsView(store: store).frame(width: 1000, height: 560))
+        let host = makeHost(SettingsView(store: store).frame(width: 1000, height: 560))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 560), styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = host
         window.acceptsMouseMovedEvents = true
@@ -579,6 +612,11 @@ enum PointerProbe {
         print("PROBE pointer: plan: rows \(RowProbe.frames.count), drivers \(drivers.map(\.0).joined(separator: "+")), sweeps \(sweeps), moves per driver \(moves), expected \(String(format: "%.1f", expected)) s of \(cap) s")
         if expected > Double(cap - 3) { print("PROBE pointer: plan does not fit the \(cap) s cap; RESULT FAIL"); return false }
 
+        if hid {
+            HIDDriver.park(awayFrom: window)
+            // A warp briefly suppresses mouse events; let it pass and the hover state settle.
+            await pause(0.3)
+        }
         // Control: one sweep with no events at all; nothing may hover.
         let idle = await measure("idle (control)", window: window, sweeps: 1) { _, _ in }
         report(idle, idle: idle)
