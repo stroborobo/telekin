@@ -21,8 +21,9 @@ if [ "${INSTALL:-}" != 1 ]; then
   exit
 fi
 
-# The install must only copy: a release build here would take minutes while Bo waits with hands off.
-make -q .build/release/Telekin || { echo "live-check: the release build is out of date; run make app first"; exit 1; }
+# Built before the first check, so the install only copies. (`make -q` can't tell: swift build doesn't relink when
+# only debug-build code changed, so the binary stays older than the sources.)
+make app >/dev/null || { echo "live-check: make app failed; nothing checked or installed"; exit 1; }
 check before "$@"
 before=$?
 # Stop before installing when the first check could not run as meant (Bo's input, no grant, Telekin not running).
