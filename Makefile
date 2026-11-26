@@ -6,7 +6,7 @@ SOURCES := Package.swift $(shell find Sources -name '*.swift')
 LOG := $(CURDIR)/build/app.log
 LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
-.PHONY: test check app run install stop clean probe battery-probe probe-ui
+.PHONY: test check app run install stop clean probe battery-probe probe-ui probe-app
 
 test:
 	swift test
@@ -20,7 +20,7 @@ PROBE_APP := build/TelekinProbe.app
 PROBE_LOG := $(CURDIR)/build/probe-ui.log
 # FOCUS=1: the opt-in setup that takes focus (regular app, started in the foreground, window made key).
 ifdef FOCUS
-PROBE_ARGS += --focus
+override PROBE_ARGS += --focus
 PROBE_OPEN := open
 PROBE_UIELEMENT := NO
 else
@@ -28,7 +28,8 @@ PROBE_OPEN := open -g
 PROBE_UIELEMENT := YES
 endif
 
-probe-ui: $(SOURCES) Info.plist
+# probe-app: builds and signs the probe bundle without starting it (e.g. to check the Accessibility grant first).
+probe-app: $(SOURCES) Info.plist
 	swift build --product Telekin
 	rm -rf $(PROBE_APP) build/probe-home
 	mkdir -p $(PROBE_APP)/Contents/MacOS build/probe-home
@@ -43,9 +44,11 @@ probe-ui: $(SOURCES) Info.plist
 	# Apple Development like the app: a designated requirement of bundle ID + certificate, so an Accessibility grant
 	# for TelekinProbe (needed by --driver=hid to post events) survives rebuilds; an ad-hoc signature would not.
 	codesign --force --sign "Apple Development" --entitlements tools/probe.entitlements $(PROBE_APP)
+
+probe-ui: probe-app
 	rm -f $(PROBE_LOG)
 ifdef PROFILE
-	tools/probe-profile.sh $(PROBE_APP) $(PROBE_LOG) $(CURDIR)/build/probe-ui.trace --sweeps=5 --driver=send $(PROBE_ARGS)
+	tools/probe-profile.sh $(PROBE_APP) $(PROBE_LOG) $(CURDIR)/build/probe-ui.trace --sweeps=5 $(if $(findstring --driver=,$(PROBE_ARGS)),,--driver=send) $(PROBE_ARGS)
 else
 	$(PROBE_OPEN) -W -n --env CFFIXED_USER_HOME=$(CURDIR)/build/probe-home --stdout $(PROBE_LOG) --stderr $(PROBE_LOG) $(PROBE_APP) --args --pointer-probe $(PROBE_ARGS)
 	cat $(PROBE_LOG)

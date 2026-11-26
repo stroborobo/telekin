@@ -216,10 +216,12 @@ enum PointerProbe {
                     return
                 }
             }
-            // Hard cap, from a thread of its own so a stuck main thread cannot hold it up: the run lives 15 s at most.
-            DispatchQueue.global().asyncAfter(deadline: .now() + 15) {
+            // Hard cap, from a thread of its own so a stuck main thread cannot hold it up: the run lives 15 s at most,
+            // plus up to 30 s waiting for the profiler's go file (`waitForProfiler`), which posts nothing.
+            let cap = arguments.contains { $0.hasPrefix("--profile-go=") } ? 45 : 15
+            DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(cap)) {
                 HIDDriver.restore()
-                print("PROBE pointer: DEADLINE of 15 s reached; RESULT FAIL")
+                print("PROBE pointer: DEADLINE of \(cap) s reached; RESULT FAIL")
                 fflush(stdout)
                 exit(1)
             }
