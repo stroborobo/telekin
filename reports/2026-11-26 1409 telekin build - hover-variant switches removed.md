@@ -34,4 +34,4 @@ None.
 
 # Worth checking
 
-- Older reports and `probe/README.md` still mention `--hover-variants=`. They record what was run then and stay as they are.
+- Older reports still mention `--hover-variants=`. They record what was run then and stay as they are.
