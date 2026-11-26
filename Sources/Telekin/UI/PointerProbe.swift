@@ -216,9 +216,7 @@ enum PointerProbe {
                     return
                 }
             }
-            // Hard cap, from a thread of its own so a stuck main thread cannot hold it up: the run lives 15 s at most,
-            // plus up to 30 s waiting for the profiler's go file (`waitForProfiler`), which posts nothing.
-            let cap = arguments.contains { $0.hasPrefix("--profile-go=") } ? 45 : 15
+            // Hard cap, from a thread of its own so a stuck main thread cannot hold it up.
             DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(cap)) {
                 HIDDriver.restore()
                 print("PROBE pointer: DEADLINE of \(cap) s reached; RESULT FAIL")
@@ -322,6 +320,9 @@ enum PointerProbe {
     }
 
     /// Sweeps repeated `--sweeps=n` times (default 1): more moves for a profile.
+    /// The run lives 15 s at most, plus up to 30 s waiting for the profiler's go file (`waitForProfiler`), which
+    /// posts nothing; the profile script gives the go after 4 s.
+    private static let cap = CommandLine.arguments.contains { $0.hasPrefix("--profile-go=") } ? 45 : 15
     private static let sweeps = CommandLine.arguments.first { $0.hasPrefix("--sweeps=") }.flatMap { Int($0.dropFirst(9)) } ?? 1
 
     private static func measure(_ driver: String, window: NSWindow, sweeps times: Int? = nil, points custom: [NSPoint]? = nil, send: (NSPoint, Int) -> Void) async -> Result {
@@ -512,8 +513,8 @@ enum PointerProbe {
         let sweepMoves = Double(sweep(in: window.contentLayoutRect.size).count + moves * drivers.count + fixedMoves)
         let wait: Double = pointerInside ? 5.5 : 0
         let expected = sweepMoves * 0.04 + wait
-        print("PROBE pointer: plan: rows \(RowProbe.frames.count), drivers \(drivers.map(\.0).joined(separator: "+")), sweeps \(sweeps), moves per driver \(moves), expected \(String(format: "%.1f", expected)) s of 15 s")
-        if expected > 12 { print("PROBE pointer: plan does not fit the 15 s cap; RESULT FAIL"); return false }
+        print("PROBE pointer: plan: rows \(RowProbe.frames.count), drivers \(drivers.map(\.0).joined(separator: "+")), sweeps \(sweeps), moves per driver \(moves), expected \(String(format: "%.1f", expected)) s of \(cap) s")
+        if expected > Double(cap - 3) { print("PROBE pointer: plan does not fit the \(cap) s cap; RESULT FAIL"); return false }
 
         // Control: one sweep with no events at all; nothing may hover.
         let idle = await measure("idle (control)", window: window, sweeps: 1) { _, _ in }
