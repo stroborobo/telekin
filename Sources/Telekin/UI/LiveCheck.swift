@@ -390,12 +390,13 @@ enum LiveCheck {
         await pause(3)
         let idleMs = (cpuMilliseconds(app.processIdentifier) ?? 0) - idleStart
         if let why = await interrupted() { return await finish(why) }
-        await glide(to: page.rows[0])
-        let top = page.rows.first!.y
-        // The same sweep for every build: 180 pt down from the first row (6 rows of these settings). Rows can't be
-        // counted alike: 1.5.0 exposes only 2 of its "Enabled" switches to Accessibility.
+        // The same sweep for every build, in window coordinates: where the first 6 rows of these settings lie in a
+        // 1000 × 520 window (measured on the fixed build). Rows can't anchor it: 1.5.0 exposes only 2 of its
+        // "Enabled" switches to Accessibility, the last two.
+        let top = page.frame.minY + 135
         let bottom = min(top + 180, page.frame.maxY - 20)
-        let x = page.rows[0].x
+        let x = page.frame.minX + 375
+        await glide(to: CGPoint(x: x, y: top))
         var moves = 0
         let sweepStart = cpuMilliseconds(app.processIdentifier) ?? 0
         let began = Date()
