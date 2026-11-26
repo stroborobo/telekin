@@ -229,3 +229,29 @@ struct Sidebar: View {
         }
     }
 }
+
+/// The Settings window's cursor: at every row hover change AppKit re-evaluates the cursor, the `cursorUpdate:` climbs
+/// to the window's root hosting view, and that sets the arrow again although it is already showing. With a customized
+/// pointer (Accessibility > Display > Pointer) each such set re-renders the pointer image, ~5 ms (reports 1228, 1300).
+enum SettingsCursor {
+    /// Skip only while the window is key: then this window set the current cursor itself. A cursor another window or
+    /// app left behind (AppKit's `current` and the screen can disagree) is still put right by the next update.
+    static func skipsUpdate(current: NSCursor, windowIsKey: Bool) -> Bool {
+        windowIsKey && current === NSCursor.arrow
+    }
+
+    /// The window's content view. It replaces an NSHostingController, which bridged the pages' title and the toolbar to
+    /// the window by itself; a bare hosting view does that only when asked.
+    static func hostingView<Content: View>(_ content: Content) -> SettingsHostingView<Content> {
+        let view = SettingsHostingView(rootView: content)
+        view.sceneBridgingOptions = .all
+        return view
+    }
+}
+
+final class SettingsHostingView<Content: View>: NSHostingView<Content> {
+    override func cursorUpdate(with event: NSEvent) {
+        if SettingsCursor.skipsUpdate(current: NSCursor.current, windowIsKey: window?.isKeyWindow ?? false) { return }
+        super.cursorUpdate(with: event)
+    }
+}

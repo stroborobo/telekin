@@ -220,18 +220,6 @@ enum HIDDriver {
     }
 }
 
-/// The root hosting view of `--skip-same-arrow`: a `cursorUpdate:` that reaches it while the arrow is already the
-/// current cursor would only set the arrow again, which with a customized pointer re-renders its image (~5 ms).
-final class SkipSameArrowHostingView<Content: View>: NSHostingView<Content> {
-    override func cursorUpdate(with event: NSEvent) {
-        if NSCursor.current === NSCursor.arrow {
-            AppKitCounts.cursorLog.append("skipped: arrow already current")
-            return
-        }
-        super.cursorUpdate(with: event)
-    }
-}
-
 /// `--pointer-probe` (started by `make probe-ui` in a small bundle of the debug build, so a real run loop and a real
 /// activation): hosts the Settings rows in a key window, sends the same mouse-move sweep through three drivers
 /// and prints what AppKit and SwiftUI do per move (`PROBE pointer:` lines, the last one `RESULT PASS` or
@@ -260,7 +248,7 @@ enum PointerProbe {
 
     static func start(_ arguments: [String]) -> Bool {
         guard arguments.contains("--pointer-probe") else { return false }
-        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants=", "--pointer-inside", "--wait-idle", "--request-access", "--min-idle=", "--no-hit-log", "--skip-same-arrow"]
+        let known = ["--pointer-probe", "--visible", "--focus", "--sweeps=", "--driver=", "--profile-go=", "--probe-id=", "--hover-variants=", "--pointer-inside", "--wait-idle", "--request-access", "--min-idle=", "--no-hit-log"]
         let unknown = arguments.dropFirst().filter { argument in !known.contains { argument == $0 || ($0.hasSuffix("=") && argument.hasPrefix($0)) } }
         if !unknown.isEmpty {
             print("PROBE pointer: unknown argument(s) \(unknown.joined(separator: " ")); RESULT FAIL")
@@ -467,17 +455,12 @@ enum PointerProbe {
         return seen
     }
 
-    /// `--skip-same-arrow`: the window's root hosting view drops a `cursorUpdate:` while the arrow is already the
-    /// current cursor (fix option A of the 1228 report, tried in the probe only).
-    private static func makeHost<V: View>(_ view: V) -> NSHostingView<V> {
-        CommandLine.arguments.contains("--skip-same-arrow") ? SkipSameArrowHostingView(rootView: view) : NSHostingView(rootView: view)
-    }
-
     /// True when the setup is valid and at least one driver reached the rows' hover tracking.
     private static func run() async -> Bool {
         AppKitCounts.install()
         let store = Store(previewing: Sample.state(Sample.populated, apps: []), runningApps: Sample.running, directory: Sample.directory)
-        let host = makeHost(SettingsView(store: store).frame(width: 1000, height: 560))
+        // The Settings window's own root view, so the probe measures its cursor handling.
+        let host = SettingsCursor.hostingView(SettingsView(store: store).frame(width: 1000, height: 560))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 560), styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = host
         window.acceptsMouseMovedEvents = true

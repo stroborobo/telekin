@@ -1,0 +1,59 @@
+import AppKit
+import SwiftUI
+import Testing
+import TelekinCore
+@testable import Telekin
+
+/// The Settings window skips a cursor update that would only set the arrow again: with a customized pointer each
+/// such set re-renders the pointer image (~5 ms, report 1300). Only while the window is key, so a cursor another
+/// window or app left behind is still put right by the next update.
+@MainActor
+struct SettingsCursorSkip {
+    @Test func skipsTheArrowWhileKey() {
+        #expect(SettingsCursor.skipsUpdate(current: .arrow, windowIsKey: true))
+    }
+
+    @Test func passesOnWhenNotKey() {
+        #expect(!SettingsCursor.skipsUpdate(current: .arrow, windowIsKey: false))
+    }
+
+    @Test func passesOnAnyOtherCursor() {
+        #expect(!SettingsCursor.skipsUpdate(current: .iBeam, windowIsKey: true))
+        #expect(!SettingsCursor.skipsUpdate(current: .pointingHand, windowIsKey: false))
+    }
+}
+
+/// The window's own hosting view must still hand the pages' title and the toolbar to the window, as the
+/// NSHostingController before it did (positive control: same window, same view, with the controller).
+@MainActor
+@Suite(.serialized)
+struct SettingsWindowBridging {
+    private func window(_ attach: (NSWindow, Store) -> Void) async -> NSWindow {
+        _ = NSApplication.shared
+        let store = Store(previewing: Sample.state(Sample.populated, apps: []), runningApps: Sample.running, directory: Sample.directory)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 520),
+                              styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        attach(window, store)
+        window.contentView?.layoutSubtreeIfNeeded()
+        // Never ordered front: nothing appears on screen.
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        return window
+    }
+
+    @Test func controllerBridgesTitleAndToolbar() async {
+        let window = await window { window, store in window.contentViewController = NSHostingController(rootView: SettingsView(store: store)) }
+        defer { window.close() }
+        #expect(!window.title.isEmpty)
+        #expect(window.toolbar != nil)
+    }
+
+    @Test func settingsHostingViewBridgesTitleAndToolbar() async {
+        let window = await window { window, store in window.contentView = SettingsCursor.hostingView(SettingsView(store: store)) }
+        defer { window.close() }
+        #expect(!window.title.isEmpty)
+        #expect(window.toolbar != nil)
+        #expect(window.contentView is SettingsHostingView<SettingsView>)
+    }
+}
