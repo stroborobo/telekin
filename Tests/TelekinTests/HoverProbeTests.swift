@@ -117,3 +117,18 @@ struct HIDDriverInterruption {
         #expect(HIDDriver.interruption(cursor: .zero, expected: nil, before: nil, secondsSinceOtherInput: 200, runSeconds: 5) == nil)
     }
 }
+
+/// `--min-idle=N` lowers the hid driver's idle gate for a run started by hand; anything else is refused.
+struct HIDDriverRequiredIdle {
+    @Test func withoutTheArgumentItIsAnHour() {
+        #expect(HIDDriver.requiredIdle(["--pointer-probe", "--driver=hid"]) == 3600)
+    }
+    @Test func wholeSecondsSetIt() {
+        #expect(HIDDriver.requiredIdle(["--min-idle=5"]) == 5)
+    }
+    @Test func zeroNegativeTooLongOrNoNumberIsRefused() {
+        for bad in ["--min-idle=0", "--min-idle=-3", "--min-idle=3601", "--min-idle=abc", "--min-idle=2.5", "--min-idle="] {
+            #expect(HIDDriver.requiredIdle([bad]) == nil, "\(bad)")
+        }
+    }
+}
