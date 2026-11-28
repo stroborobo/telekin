@@ -4,6 +4,14 @@ APP := build/Telekin.app
 BIN := .build/release/Telekin
 SOURCES := Package.swift $(shell find Sources -name '*.swift')
 LOG := $(CURDIR)/build/app.log
+# The signing identity: a certificate name as `security find-identity -v -p codesigning` lists it (a part of the
+# name is enough). Without it the bundle is signed ad hoc, which still runs; macOS then ties the Accessibility grant
+# to the build itself, so it has to be granted again after every rebuild.
+SIGN_IDENTITY ?= Apple Development
+SIGN_ID = $(shell security find-identity -v -p codesigning 2>/dev/null | grep -qF '$(SIGN_IDENTITY)' && echo '$(SIGN_IDENTITY)' || echo -)
+define SIGN_NOTE
+@if [ "$(SIGN_ID)" = "-" ]; then echo "make: no '$(SIGN_IDENTITY)' certificate found, signed ad hoc: the Accessibility grant has to be renewed after each rebuild"; fi
+endef
 LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 .PHONY: test check app run install stop clean probe battery-probe probe-ui probe-app live-check
@@ -41,9 +49,10 @@ probe-app: $(SOURCES) Info.plist
 	# prompt that keeps the app from becoming active.
 	plutil -replace LSUIElement -bool $(PROBE_UIELEMENT) $(PROBE_APP)/Contents/Info.plist
 	plutil -remove NSBluetoothAlwaysUsageDescription $(PROBE_APP)/Contents/Info.plist
-	# Apple Development like the app: a designated requirement of bundle ID + certificate, so an Accessibility grant
-	# for TelekinProbe (needed by --driver=hid to post events) survives rebuilds; an ad-hoc signature would not.
-	codesign --force --sign "Apple Development" --entitlements tools/probe.entitlements $(PROBE_APP)
+	# Signed like the app: with a certificate the designated requirement is bundle ID + certificate, so an
+	# Accessibility grant for TelekinProbe (needed by --driver=hid to post events) survives rebuilds; ad hoc it does not.
+	codesign --force --sign "$(SIGN_ID)" --entitlements tools/probe.entitlements $(PROBE_APP)
+	$(SIGN_NOTE)
 
 # NOBUILD=1: starts the bundle as it is (built before with `make probe-app`, same FOCUS), so a run the user waits for
 # starts at once and keeps the CDHash whose Accessibility grant was checked.
@@ -119,14 +128,15 @@ $(APP)/Contents/Resources/Gamepad.svg: spec/files/Telekin\ -\ Gamepad.svg
 	mkdir -p $(@D)
 	cp "spec/files/Telekin - Gamepad.svg" $@
 
-# Signed with the user's Apple Development certificate (free Personal Team, renewed
-# yearly in Xcode): the designated requirement is bundle ID + certificate
-# instead of a code hash, so the Accessibility grant survives rebuilds.
+# Signed with SIGN_IDENTITY (an Apple Development certificate, free with a Personal Team in Xcode, renewed yearly):
+# the designated requirement is bundle ID + certificate instead of a code hash, so the Accessibility grant survives
+# rebuilds.
 $(APP)/Contents/_CodeSignature/CodeResources: $(APP)/Contents/MacOS/Telekin $(APP)/Contents/Info.plist \
 		$(APP)/Contents/Resources/AppIcon.icns $(APP)/Contents/Resources/MenuBarIcon.svg \
 		$(APP)/Contents/Resources/JoyConLeft.svg $(APP)/Contents/Resources/JoyConRight.svg \
 		$(APP)/Contents/Resources/Gamepad.svg
-	codesign --force --sign "Apple Development" $(APP)
+	codesign --force --sign "$(SIGN_ID)" $(APP)
+	$(SIGN_NOTE)
 	touch $@
 
 app: $(APP)/Contents/_CodeSignature/CodeResources
