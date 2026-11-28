@@ -65,6 +65,9 @@ struct SettingsWindowBridging {
 /// otherwise.
 @MainActor
 struct SettingsHostingViewCursorUpdate {
+    // Before any cursor is read: without the shared application NSCursor.arrow is a null pointer.
+    init() { _ = NSApplication.shared }
+
     private final class Probe: SettingsHostingView<Text> {
         var key = false
         var cursor = NSCursor.arrow
@@ -75,7 +78,6 @@ struct SettingsHostingViewCursorUpdate {
     }
 
     private func run(key: Bool, cursor: NSCursor) -> Int {
-        _ = NSApplication.shared
         let view = Probe(rootView: Text(""))
         view.key = key
         view.cursor = cursor

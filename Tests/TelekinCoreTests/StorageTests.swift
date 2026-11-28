@@ -350,6 +350,22 @@ private func writeRaw(_ json: String) throws -> URL {
     }
 }
 
+@Test func everySetIsWrittenInOneFixedOrder() throws {
+    // Sets of up to five modifiers, built in many insertion orders: a set's iteration order is not fixed, the bytes are.
+    let all: [KeyModifier] = [.command, .shift, .option, .control, .function]
+    let menuOrder = "fn control option shift command".split(separator: " ").map(String.init)
+    for rotation in 0..<5 {
+        for size in 2...5 {
+            let chosen = Array((all[rotation...] + all[..<rotation]).prefix(size))
+            var set = Set<KeyModifier>()
+            for modifier in chosen.reversed() { set.insert(modifier) }
+            let json = String(decoding: try JSONEncoder().encode(KeyCombo(modifiers: set, key: "K")), as: UTF8.self)
+            let written = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])["modifiers"] as? [String]
+            #expect(written == menuOrder.filter(Set(chosen.map(\.rawValue)).contains), "\(json)")
+        }
+    }
+}
+
 @Test func theSameSettingsAreAlwaysWrittenAsTheSameBytes() throws {
     let row = mapping([.stick(.up), .button("A"), .button("ZL")], .button("B"), key("F5", 96))
     let settings = [DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: [row])]
@@ -363,18 +379,49 @@ private func writeRaw(_ json: String) throws -> URL {
     }
 }
 
-@Test func aRealUnknownFieldInsideAModifierListIsStillFound() throws {
+@Test func aGamepadMappingsModifiersLoadInEitherOrder() throws {
+    let pad = DeviceType(name: "Xbox One", family: .gamepad)
+    let stickUp = try #require(GamepadLayout.stickInput(.left, .up).asModifier)
+    // The buttons sort before and after the stick direction in the written file: both orders of the file are
+    // tried against both orders of the written one.
+    for name in ["Button A", "Left Shoulder", "Direction Pad Up", "Right Trigger", "Button Menu"] {
+    let button = try #require(Input.button(name).asModifier)
+    let row = mapping([stickUp, button], .button("Button B"), key("F5", 96))
+    let url = try temporaryDirectory().appendingPathComponent("settings.json")
+    let file = SettingsFile(url: url)
+    try file.save([DeviceSettings(deviceType: pad, deadZonePercent: 15, mappings: [row])])
+    var root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    var devices = try #require(root["devices"] as? [[String: Any]])
+    var mappings = try #require(devices[0]["mappings"] as? [[String: Any]])
+    let modifiers = try #require(mappings[0]["modifiers"] as? [Any])
+    #expect(modifiers.count == 2)
+    for order in [modifiers, modifiers.reversed()] {
+        mappings[0]["modifiers"] = order
+        devices[0]["mappings"] = mappings
+        root["devices"] = devices
+        try JSONSerialization.data(withJSONObject: root).write(to: url)
+        let loaded = file.load()
+        #expect(loaded.error == nil, "\(loaded.error ?? "")")
+        #expect(loaded.devices.first?.mappings == [row])
+    }
+    }
+}
+
+@Test func aRealUnknownFieldInsideAModifierElementIsStillFound() throws {
     let url = try temporaryDirectory().appendingPathComponent("settings.json")
     let row = mapping([.button("A"), .button("ZL")], .button("B"), key("F5", 96))
     try SettingsFile(url: url).save([DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: [row])])
     var root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
     var devices = try #require(root["devices"] as? [[String: Any]])
     var mappings = try #require(devices[0]["mappings"] as? [[String: Any]])
-    mappings[0]["surprise"] = true
+    var modifiers = try #require(mappings[0]["modifiers"] as? [[String: Any]])
+    modifiers[1]["surprise"] = true
+    mappings[0]["modifiers"] = modifiers
     devices[0]["mappings"] = mappings
     root["devices"] = devices
     try JSONSerialization.data(withJSONObject: root).write(to: url)
-    #expect(SettingsFile(url: url).load().error?.contains("surprise") == true)
+    let loaded = SettingsFile(url: url).load()
+    #expect(loaded.error?.contains("surprise") == true, "\(loaded.error ?? "no error")")
 }
 
 @Test func aDeviceTypeListedTwiceOrADuplicateMappingIdIsMovedAside() throws {
@@ -394,6 +441,8 @@ private func writeRaw(_ json: String) throws -> URL {
 @Test func aDeadZoneIsClampedAtBothEnds() throws {
     let negative = try writeRaw(#"{"version": 4, "apps": [], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": -5, "mappings": []}]}"#)
     #expect(SettingsFile(url: negative).load().devices[0].deadZonePercent == 0)
+    let high = try writeRaw(#"{"version": 4, "apps": [], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 500, "mappings": []}]}"#)
+    #expect(SettingsFile(url: high).load().devices[0].deadZonePercent == Config.standard.maxDeadZonePercent)
 }
 
 @Test func aFileThatSpellsOutDefaultsLoads() throws {

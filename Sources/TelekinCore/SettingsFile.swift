@@ -100,7 +100,7 @@ public struct SettingsFile: Sendable {
         let reason = (error as? Problem)?.message ?? "\(error)"
         return Loaded(devices: [], error: moved
             ? "Settings could not be read (\(reason)); the file was moved to \(aside.path)."
-            : "Settings could not be read (\(reason)) and could not be moved aside: \(url.path).",
+            : "Settings could not be read (\(reason)) and could not be moved aside: \(url.path). Changes are not saved until that file is removed or can be read.",
             canSave: moved)
     }
 
@@ -173,6 +173,22 @@ public struct SettingsFile: Sendable {
         func isDefault(_ key: String, _ value: Any) -> Bool {
             (key == "extraModifiers" && (value as? [Any])?.isEmpty == true) || (key == "family" && value as? String == "joyCon")
         }
+        /// Whether the values of every key both sides have are equal (arrays as sets): picks the right partner when
+        /// several elements have the same keys, such as a button and a stick direction among the modifiers.
+        func agrees(_ a: Any, _ b: Any) -> Bool {
+            if let a = a as? [String: Any], let b = b as? [String: Any] {
+                return a.allSatisfy { key, value in b[key].map { agrees(value, $0) } ?? true }
+            }
+            if let a = a as? [Any], let b = b as? [Any] {
+                var pool = b
+                for element in a {
+                    guard let fit = pool.firstIndex(where: { agrees(element, $0) }) else { return false }
+                    pool.remove(at: fit)
+                }
+                return true
+            }
+            return (a as AnyObject).isEqual(b)
+        }
         func walk(_ original: Any, _ reencoded: Any?, _ path: String) -> String? {
             if let dict = original as? [String: Any] {
                 let other = reencoded as? [String: Any] ?? [:]
@@ -187,7 +203,7 @@ public struct SettingsFile: Sendable {
                 var pool = reencoded as? [Any] ?? []
                 for (index, element) in array.enumerated() {
                     let childPath = "\(path)[\(index)]"
-                    if let fit = pool.firstIndex(where: { walk(element, $0, childPath) == nil }) {
+                    if let fit = pool.firstIndex(where: { agrees(element, $0) && walk(element, $0, childPath) == nil }) {
                         pool.remove(at: fit)
                     } else {
                         let same = (reencoded as? [Any]).flatMap { index < $0.count ? $0[index] : nil }

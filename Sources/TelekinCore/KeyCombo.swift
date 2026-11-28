@@ -12,6 +12,15 @@ public struct KeyCombo: Hashable, Codable, Sendable {
         self.key = key
     }
 
+    private enum CodingKeys: String, CodingKey { case modifiers, key }
+
+    /// The modifier set is written in the menu order, so the same combination is always the same bytes.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(KeyModifier.allCases.filter(modifiers.contains), forKey: .modifiers)
+        try c.encode(key, forKey: .key)
+    }
+
     /// A key chosen from the key menu: a character or a named key's name.
     public func choosing(_ key: String) -> KeyCombo { KeyCombo(modifiers: modifiers, key: key) }
 

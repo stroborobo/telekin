@@ -29,7 +29,7 @@ final class ActionOutput {
         switch event {
         case let .key(step): key(step)
         case let .keyNotTypable(combo):
-            log("no key types \(combo.key) on the current keyboard layout; \(combo.label) not sent")
+            log("no key of the mapped combination types on the current keyboard layout; not sent", private: "\(combo.key) \(combo.label)")
         case let .mouseButton(button, down, clickCount, location): mouse(button, down: down, clickCount: clickCount, at: location)
         case let .pointerMove(step, mode): move(by: step, mode: mode)
         case let .scroll(vertical, horizontal): scroll(vertical: vertical, horizontal: horizontal)
