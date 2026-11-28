@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.5.0
+-- version: 1.5.1
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -47,7 +47,9 @@
 --   the layout needs code.
 -- Delivery: built locally and installed into /Applications with one
 --   install command; signed with my Apple Development (Personal Team)
---   certificate so the permission survives rebuilds.
+--   certificate so the permission survives rebuilds. Without that
+--   certificate the build signs ad hoc, so anyone can build it; the
+--   permission then has to be granted again after each rebuild.
 -- Forms: behaviour in this file (checked by allium check); the settings
 --   UI in "Telekin - UI.yaml" (YAML; its spec names must exist here);
 --   "Telekin - Mockup.html" shows the UI states, a visual reference only;
@@ -217,6 +219,13 @@ entity KnownDeviceType {
         configured or connected_count > 0
     }
 }
+
+-- The settings file is never lost to a read problem: a file that exists
+-- but can't be read (no permission, an I/O error, content Telekin can't
+-- take) is not the same as a missing file. Telekin moves it aside and
+-- says so; if it can neither read nor move it, Telekin starts empty,
+-- says so, and writes no settings until the file is gone or readable,
+-- so the next change never overwrites it.
 
 -- An app the user set up for mappings of its own, e.g. Claude or World
 -- of Warcraft. One list for all device types.
