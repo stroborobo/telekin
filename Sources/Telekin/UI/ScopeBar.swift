@@ -30,7 +30,7 @@ struct Placement: Identifiable {
     let row: Mapping
     let target: String?
     let copy: Bool
-    /// "“Claude” already has a mapping for ZR + A."
+    /// "“Notes” already has a mapping for ZR + A."
     let question: String
 }
 

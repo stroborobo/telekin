@@ -9,7 +9,7 @@
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>de.kbct.autoforge.telekin</string>
+	<string>de.kbct.telekin</string>
 	<key>CFBundleName</key>
 	<string>Telekin</string>
 	<key>CFBundlePackageType</key>
@@ -28,7 +28,7 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>de.kbct.autoforge.telekin.mapping-row</string>
+			<string>de.kbct.telekin.mapping-row</string>
 			<key>UTTypeDescription</key>
 			<string>Telekin Mapping</string>
 			<key>UTTypeConformsTo</key>

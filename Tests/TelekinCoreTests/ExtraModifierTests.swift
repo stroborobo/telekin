@@ -4,13 +4,13 @@ import Testing
 
 // Buttons that count as modifiers without a mapping (spec 1.4.0).
 
-private let wow = "com.blizzard.worldofwarcraft"
-private let claude = "com.anthropic.claudefordesktop"
+private let mail = "com.apple.mail"
+private let notes = "com.apple.Notes"
 
 /// The right Joy-Con, connected, with both apps known, `front` in front and `extras` declared.
 private func world(_ rows: [Mapping], extras: [ExtraModifier] = [], front: String? = nil) -> AppState {
     var state = connected(rows)
-    state.apps = [KnownApp(bundleID: wow, name: "World of Warcraft"), KnownApp(bundleID: claude, name: "Claude")]
+    state.apps = [KnownApp(bundleID: mail, name: "Mail"), KnownApp(bundleID: notes, name: "Notes")]
     state.devices[0].settings?.extraModifiers = extras
     state.frontAppID = front
     return state
@@ -44,15 +44,15 @@ private let zr = Modifier.button("ZR")
 }
 
 @Test func anAppsExtraModifierCountsOnlyWhileThatAppIsInFront() {
-    // The spec's example: World of Warcraft reads "LT + Menu" itself; Telekin maps "Menu -> Esc" for it.
-    let menu = forApp(wow, mapping([], .button("Plus"), key("Esc")))
-    let extras = [ExtraModifier(forApp: wow, zr)]
-    let (_, inWoW) = run(world([menu], extras: extras, front: wow), [(press("ZR"), t0), (press("Plus"), t0 + 0.5)])
+    // The spec's example: Mail reads "LT + Menu" itself; Telekin maps "Menu -> Esc" for it.
+    let menu = forApp(mail, mapping([], .button("Plus"), key("Esc")))
+    let extras = [ExtraModifier(forApp: mail, zr)]
+    let (_, inWoW) = run(world([menu], extras: extras, front: mail), [(press("ZR"), t0), (press("Plus"), t0 + 0.5)])
     #expect(inWoW.isEmpty, "LT + Menu sends nothing")
-    let (_, alone) = run(world([menu], extras: extras, front: wow), [(press("Plus"), t0)])
+    let (_, alone) = run(world([menu], extras: extras, front: mail), [(press("Plus"), t0)])
     #expect(alone == [.actionStarted(menu)], "Menu alone sends Esc")
     let general = mapping([], .button("Plus"), key("F1"))
-    let (_, elsewhere) = run(world([general], extras: extras, front: claude), [(press("ZR"), t0), (press("Plus"), t0 + 0.5)])
+    let (_, elsewhere) = run(world([general], extras: extras, front: notes), [(press("ZR"), t0), (press("Plus"), t0 + 0.5)])
     #expect(elsewhere == [.actionStarted(general)], "in another app ZR is no modifier")
 }
 
@@ -75,9 +75,9 @@ private let zr = Modifier.button("ZR")
     start.devices[0].settings = nil
     let (state, _) = run(start, [(.addExtraModifier(joyConR, forApp: nil, zr), t0),
                                  (.addExtraModifier(joyConR, forApp: nil, zr), t0),
-                                 (.addExtraModifier(joyConR, forApp: wow, zr), t0)])
+                                 (.addExtraModifier(joyConR, forApp: mail, zr), t0)])
     #expect(state.known(joyConR)!.configured)
-    #expect(state.known(joyConR)!.settings!.extraModifiers == [ExtraModifier(zr), ExtraModifier(forApp: wow, zr)])
+    #expect(state.known(joyConR)!.settings!.extraModifiers == [ExtraModifier(zr), ExtraModifier(forApp: mail, zr)])
 }
 
 @Test func anExtraModifierIsRefusedForAnUnknownAppAndWhileARecordingRuns() {
@@ -92,14 +92,14 @@ private let zr = Modifier.button("ZR")
 }
 
 @Test func removingAnExtraModifierRemovesOnlyThatScopesEntry() {
-    let start = world([], extras: [ExtraModifier(zr), ExtraModifier(forApp: wow, zr)])
-    let (state, _) = reduce(start, .removeExtraModifier(joyConR, forApp: wow, zr), now: t0)
+    let start = world([], extras: [ExtraModifier(zr), ExtraModifier(forApp: mail, zr)])
+    let (state, _) = reduce(start, .removeExtraModifier(joyConR, forApp: mail, zr), now: t0)
     #expect(state.known(joyConR)!.settings!.extraModifiers == [ExtraModifier(zr)])
 }
 
 @Test func removingAnAppOrTheDeviceTypeRemovesItsExtraModifiers() {
-    let start = world([], extras: [ExtraModifier(zr), ExtraModifier(forApp: wow, .button("R"))])
-    let (noApp, _) = reduce(start, .removeKnownApp(wow), now: t0)
+    let start = world([], extras: [ExtraModifier(zr), ExtraModifier(forApp: mail, .button("R"))])
+    let (noApp, _) = reduce(start, .removeKnownApp(mail), now: t0)
     #expect(noApp.known(joyConR)!.settings!.extraModifiers == [ExtraModifier(zr)])
     let (noType, _) = reduce(start, .removeDeviceType(joyConR), now: t0)
     #expect(noType.known(joyConR)?.settings == nil)
@@ -109,20 +109,20 @@ private let zr = Modifier.button("ZR")
 
 @Test func tapOnlyCountsTheExtraModifiersTheRowSees() {
     let generalZR = mapping([], .button("ZR"), key("Tab"))
-    let ownZR = forApp(wow, mapping([], .button("ZR"), key("F2")))
-    let settings = world([generalZR, ownZR], extras: [ExtraModifier(forApp: wow, zr)]).known(joyConR)!.settings!
+    let ownZR = forApp(mail, mapping([], .button("ZR"), key("F2")))
+    let settings = world([generalZR, ownZR], extras: [ExtraModifier(forApp: mail, zr)]).known(joyConR)!.settings!
     #expect(settings.tapOnly(ownZR))
     #expect(!settings.tapOnly(generalZR), "under All Apps the app's extra modifier isn't seen")
-    #expect(settings.tapOnly(generalZR, shownFor: wow), "in the app's view it is")
-    #expect(!settings.tapOnly(generalZR, shownFor: claude))
+    #expect(settings.tapOnly(generalZR, shownFor: mail), "in the app's view it is")
+    #expect(!settings.tapOnly(generalZR, shownFor: notes))
 }
 
 @Test func anExtraModifierWithoutALayerOfItsOwnGetsAnEmptyOne() {
-    let a = forApp(wow, mapping([], .button("A"), key("Return")))
-    let zrB = forApp(wow, mapping([.button("R")], .button("B"), key("F3")))
-    let extras = [ExtraModifier(forApp: wow, zr), ExtraModifier(forApp: wow, .button("R")), ExtraModifier(.button("Y"))]
+    let a = forApp(mail, mapping([], .button("A"), key("Return")))
+    let zrB = forApp(mail, mapping([.button("R")], .button("B"), key("F3")))
+    let extras = [ExtraModifier(forApp: mail, zr), ExtraModifier(forApp: mail, .button("R")), ExtraModifier(.button("Y"))]
     let settings = world([a, zrB], extras: extras).known(joyConR)!.settings!
-    let layers = settings.layers(forApp: wow)
+    let layers = settings.layers(forApp: mail)
     #expect(Set(layers.map(\.modifiers)) == [[], [.button("R")], [zr]])
     #expect(layers.first?.modifiers == [], "fewest modifiers first")
     #expect(layers.first { $0.modifiers == [zr] }?.rows == [])
@@ -131,12 +131,12 @@ private let zr = Modifier.button("ZR")
 }
 
 @Test func theModifiersBlockShowsTheGeneralOnesFirstInAnAppsViewEachInCanonicalOrder() {
-    let extras = [ExtraModifier(forApp: wow, .button("R")), ExtraModifier(zr), ExtraModifier(.button("A")),
-                  ExtraModifier(forApp: claude, .button("B"))]
+    let extras = [ExtraModifier(forApp: mail, .button("R")), ExtraModifier(zr), ExtraModifier(.button("A")),
+                  ExtraModifier(forApp: notes, .button("B"))]
     let settings = world([], extras: extras).known(joyConR)!.settings!
     let order = settings.extraModifierChips(forApp: nil).map(\.modifier)
     #expect(Set(order) == [zr, .button("A")])
-    let inWoW = settings.extraModifierChips(forApp: wow)
-    #expect(inWoW.map(\.forApp) == [nil, nil, wow])
+    let inWoW = settings.extraModifierChips(forApp: mail)
+    #expect(inWoW.map(\.forApp) == [nil, nil, mail])
     #expect(Array(inWoW.prefix(2)) == settings.extraModifierChips(forApp: nil), "the same order in both views")
 }

@@ -4,9 +4,9 @@ import Testing
 
 // Mappings for one app that lie over the general ones (spec 1.3.0).
 
-private let wow = "com.blizzard.worldofwarcraft"
-private let claude = "com.anthropic.claudefordesktop"
-private let apps = [KnownApp(bundleID: wow, name: "World of Warcraft"), KnownApp(bundleID: claude, name: "Claude")]
+private let mail = "com.apple.mail"
+private let notes = "com.apple.Notes"
+private let apps = [KnownApp(bundleID: mail, name: "Mail"), KnownApp(bundleID: notes, name: "Notes")]
 
 private func forApp(_ app: String?, _ row: Mapping) -> Mapping {
     var row = row
@@ -27,52 +27,52 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 // MARK: which mappings apply
 
 @Test func anAppsMappingWinsWithTheSameChainOnlyWhileItsAppIsInFront() {
-    // The spec's example: "A -> Return" is general, "A -> Space" is World of Warcraft's.
+    // The spec's example: "A -> Return" is general, "A -> Space" is Mail's.
     let general = mapping([], .button("A"), key("Return"))
-    let own = forApp(wow, mapping([], .button("A"), key("Space")))
-    #expect(applying(world([general, own], front: wow)) == [own.id])
-    #expect(applying(world([general, own], front: claude)) == [general.id])
+    let own = forApp(mail, mapping([], .button("A"), key("Space")))
+    #expect(applying(world([general, own], front: mail)) == [own.id])
+    #expect(applying(world([general, own], front: notes)) == [general.id])
     #expect(applying(world([general, own], front: nil)) == [general.id])
     #expect(applying(world([general, own], front: "com.apple.finder")) == [general.id])
 }
 
 @Test func anAppsStickDirectionAndTheGeneralFreeStickAreDifferentChains() {
     let mouse = mapping([], .freeStick, Action(effect: .mouseMove, keys: nil))
-    let up = forApp(wow, mapping([], .stick(.up), key("W")))
-    let state = world([mouse, up], front: wow)
+    let up = forApp(mail, mapping([], .stick(.up), key("W")))
+    let state = world([mouse, up], front: mail)
     #expect(Set(applying(state)) == [mouse.id, up.id], "both apply, as the spec says since 1.5.0")
-    #expect(!state.known(joyConR)!.settings!.chainMeaning(of: mouse, scope: wow).isReplaced)
+    #expect(!state.known(joyConR)!.settings!.chainMeaning(of: mouse, scope: mail).isReplaced)
 }
 
 @Test func theGeneralMappingsApplyInAnAppWithMappingsOfItsOwnUnlessReplaced() {
     let general = mapping([], .button("B"), key("F1"))
-    let own = forApp(wow, mapping([], .button("A"), key("Space")))
-    #expect(applying(world([general, own], front: wow)) == [general.id, own.id])
+    let own = forApp(mail, mapping([], .button("A"), key("Space")))
+    #expect(applying(world([general, own], front: mail)) == [general.id, own.id])
 }
 
 @Test func anAppsMappingThatIsOffIncompleteOrInvalidReplacesNothing() {
     let general = mapping([], .button("A"), key("Return"))
-    let off = forApp(wow, mapping([], .button("A"), key("Space"), enabled: false))
-    let incomplete = forApp(wow, mapping([], .button("A"), nil))
-    let invalid = forApp(wow, mapping([], .button("A"), Action(effect: .mouseMove, keys: nil)))
+    let off = forApp(mail, mapping([], .button("A"), key("Space"), enabled: false))
+    let incomplete = forApp(mail, mapping([], .button("A"), nil))
+    let invalid = forApp(mail, mapping([], .button("A"), Action(effect: .mouseMove, keys: nil)))
     for row in [off, incomplete, invalid] {
-        #expect(applying(world([general, row], front: wow)) == [general.id])
+        #expect(applying(world([general, row], front: mail)) == [general.id])
     }
 }
 
 @Test func aDifferentModifierSetIsAnotherChain() {
     let general = mapping([], .button("A"), key("Return"))
-    let own = forApp(wow, mapping([.button("ZR")], .button("A"), key("Space")))
-    #expect(applying(world([general, own], front: wow)) == [general.id, own.id])
+    let own = forApp(mail, mapping([.button("ZR")], .button("A"), key("Space")))
+    #expect(applying(world([general, own], front: mail)) == [general.id, own.id])
 }
 
 // MARK: what a row shows
 
 @Test func duplicatesAreTwoActiveMappingsWithOneChainInTheSameScope() {
     let general = mapping([], .button("A"), key("Return"))
-    let own = forApp(wow, mapping([], .button("A"), key("Space")))
-    let ownToo = forApp(wow, mapping([], .button("A"), key("Tab")))
-    let other = forApp(claude, mapping([], .button("A"), key("F12")))
+    let own = forApp(mail, mapping([], .button("A"), key("Space")))
+    let ownToo = forApp(mail, mapping([], .button("A"), key("Tab")))
+    let other = forApp(notes, mapping([], .button("A"), key("F12")))
     let settings = world([general, own, ownToo, other]).known(joyConR)!.settings!
     #expect(settings.chainMeaning(of: own, scope: own.forApp).duplicates.map(\.id) == [ownToo.id])
     #expect(settings.chainMeaning(of: general, scope: general.forApp).duplicates.isEmpty, "a general and an app's mapping with one chain are no duplicates")
@@ -80,40 +80,40 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
     #expect(settings.status(of: general) == .ok)
     #expect(settings.status(of: own) == .duplicate)
 
-    #expect(settings.chainMeaning(of: general, scope: wow).conflicts.map(\.id) == [own.id, ownToo.id])
+    #expect(settings.chainMeaning(of: general, scope: mail).conflicts.map(\.id) == [own.id, ownToo.id])
     #expect(settings.chainMeaning(of: own, scope: nil).conflicts.map(\.id) == [general.id])
 }
 
 @Test func tapOnlyLooksAtTheGeneralMappingsAndTheRowsOwnAppNotAtTheAppInFront() {
-    let zrChainForWow = forApp(wow, mapping([.button("ZR")], .button("A"), key("F5")))
+    let zrChainForMail = forApp(mail, mapping([.button("ZR")], .button("A"), key("F5")))
     let generalZR = mapping([], .button("ZR"), key("F12"))
-    let wowZR = forApp(wow, mapping([], .button("ZR"), key("F11")))
-    let claudeZR = forApp(claude, mapping([], .button("ZR"), key("F10")))
-    let settings = world([zrChainForWow, generalZR, wowZR, claudeZR], front: claude).known(joyConR)!.settings!
+    let mailZR = forApp(mail, mapping([], .button("ZR"), key("F11")))
+    let notesZR = forApp(notes, mapping([], .button("ZR"), key("F10")))
+    let settings = world([zrChainForMail, generalZR, mailZR, notesZR], front: notes).known(joyConR)!.settings!
     #expect(!settings.tapOnly(generalZR), "a general row doesn't see an app's modifier")
-    #expect(settings.tapOnly(wowZR))
-    #expect(!settings.tapOnly(claudeZR))
-    #expect(settings.chainsUsingAsModifier(.button("ZR"), seenBy: wowZR).map(\.id) == [zrChainForWow.id])
-    #expect(settings.tapOnly(generalZR, shownFor: wow), "a general row in World of Warcraft's view sees its modifier")
-    #expect(!settings.tapOnly(generalZR, shownFor: claude))
+    #expect(settings.tapOnly(mailZR))
+    #expect(!settings.tapOnly(notesZR))
+    #expect(settings.chainsUsingAsModifier(.button("ZR"), seenBy: mailZR).map(\.id) == [zrChainForMail.id])
+    #expect(settings.tapOnly(generalZR, shownFor: mail), "a general row in Mail's view sees its modifier")
+    #expect(!settings.tapOnly(generalZR, shownFor: notes))
 }
 
 @Test func theLayersOfAScopeHoldOnlyItsMappings() {
     let general = mapping([], .button("A"), key("Return"))
-    let own = forApp(wow, mapping([.button("ZR")], .button("A"), key("Space")))
+    let own = forApp(mail, mapping([.button("ZR")], .button("A"), key("Space")))
     let settings = world([general, own]).known(joyConR)!.settings!
     #expect(settings.layers.flatMap(\.rows).map(\.id) == [general.id])
-    #expect(settings.layers(forApp: wow).flatMap(\.rows).map(\.id) == [own.id])
-    #expect(settings.layers(forApp: claude).isEmpty)
+    #expect(settings.layers(forApp: mail).flatMap(\.rows).map(\.id) == [own.id])
+    #expect(settings.layers(forApp: notes).isEmpty)
 }
 
 // MARK: the app in front
 
 @Test func anotherAppInFrontEndsWhatStopsApplyingAndStartsNothing() {
     let general = mapping([], .button("A"), key("Return"))
-    let own = forApp(wow, mapping([], .button("A"), key("Space")))
-    // A held in World of Warcraft holds Space; Claude comes to the front: Space is released, Return isn't pressed.
-    let (state, outputs) = run(world([general, own], front: wow), [(press("A"), t0), (.frontAppChanged(claude), t0 + 1)])
+    let own = forApp(mail, mapping([], .button("A"), key("Space")))
+    // A held in Mail holds Space; Notes comes to the front: Space is released, Return isn't pressed.
+    let (state, outputs) = run(world([general, own], front: mail), [(press("A"), t0), (.frontAppChanged(notes), t0 + 1)])
     #expect(outputs == [.actionStarted(own), .actionEnded(own)])
     #expect(state.running.isEmpty)
     // Pressed again, the general one fires.
@@ -123,17 +123,17 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 
 @Test func aGeneralActionEndsWhenTheAppInFrontReplacesIt() {
     let general = mapping([], .button("A"), key("Return"))
-    let own = forApp(wow, mapping([], .button("A"), key("Space")))
-    let (_, outputs) = run(world([general, own], front: claude), [(press("A"), t0), (.frontAppChanged(wow), t0 + 1)])
+    let own = forApp(mail, mapping([], .button("A"), key("Space")))
+    let (_, outputs) = run(world([general, own], front: notes), [(press("A"), t0), (.frontAppChanged(mail), t0 + 1)])
     #expect(outputs == [.actionStarted(general), .actionEnded(general)])
 }
 
 @Test func aTapThatBeganBeforeTheChangeDoesntCountAndAHeldModifierStaysHeld() {
-    let (state, outputs) = run(world([zrA, zrAlone]), [(press("ZR"), t0), (.frontAppChanged(wow), t0 + 0.05),
+    let (state, outputs) = run(world([zrA, zrAlone]), [(press("ZR"), t0), (.frontAppChanged(mail), t0 + 0.05),
                                                        (release("ZR"), t0 + 0.1)])
     #expect(outputs.isEmpty, "the tap was interrupted by the change")
     #expect(state.running.isEmpty)
-    let (held, _) = run(world([zrA, zrAlone]), [(press("ZR"), t0), (.frontAppChanged(wow), t0 + 0.05)])
+    let (held, _) = run(world([zrA, zrAlone]), [(press("ZR"), t0), (.frontAppChanged(mail), t0 + 0.05)])
     #expect(held.heldModifiers(of: joyConR) == [.button("ZR")])
     let (_, chained) = run(held, [(press("A"), t0 + 0.1)])
     #expect(chained == [.actionStarted(zrA)])
@@ -142,21 +142,21 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 // MARK: apps
 
 @Test func anAppIsAddedOnceAndKeptWithoutMappings() {
-    let (state, _) = run(AppState(), [(.addKnownApp(bundleID: wow, name: "World of Warcraft"), t0),
-                                      (.addKnownApp(bundleID: wow, name: "Other Name"), t0)])
-    #expect(state.apps == [KnownApp(bundleID: wow, name: "World of Warcraft")])
+    let (state, _) = run(AppState(), [(.addKnownApp(bundleID: mail, name: "Mail"), t0),
+                                      (.addKnownApp(bundleID: mail, name: "Other Name"), t0)])
+    #expect(state.apps == [KnownApp(bundleID: mail, name: "Mail")])
 }
 
 @Test func removingAnAppRemovesItsMappingsOnEveryDeviceTypeAndKeepsTheGeneralOnes() {
     let left = DeviceType(name: "Joy-Con (L)")
     let general = mapping([], .button("A"), key("Return"))
-    let own = forApp(wow, mapping([], .button("A"), key("Space")))
-    let ownLeft = forApp(wow, mapping([], .button("Up"), key("F1")))
-    let other = forApp(claude, mapping([], .button("B"), key("F2")))
-    var start = world([general, own, other], front: wow)
+    let own = forApp(mail, mapping([], .button("A"), key("Space")))
+    let ownLeft = forApp(mail, mapping([], .button("Up"), key("F1")))
+    let other = forApp(notes, mapping([], .button("B"), key("F2")))
+    var start = world([general, own, other], front: mail)
     start.devices.append(KnownDeviceType(settings: DeviceSettings(deviceType: left, deadZonePercent: 15, mappings: [ownLeft])))
-    let (state, outputs) = run(start, [(press("A"), t0), (.removeKnownApp(wow), t0 + 1)])
-    #expect(state.apps == [KnownApp(bundleID: claude, name: "Claude")])
+    let (state, outputs) = run(start, [(press("A"), t0), (.removeKnownApp(mail), t0 + 1)])
+    #expect(state.apps == [KnownApp(bundleID: notes, name: "Notes")])
     #expect(state.known(joyConR)!.mappings.map(\.id) == [general.id, other.id])
     #expect(state.known(left)!.mappings.isEmpty)
     #expect(state.known(left)!.configured, "the device type stays set up")
@@ -164,29 +164,29 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 }
 
 @Test func anAppIsNotRemovedWhileARecordingRuns() {
-    let own = forApp(wow, mapping([], .button("A"), key("Space")))
+    let own = forApp(mail, mapping([], .button("A"), key("Space")))
     let (recording, _) = reduce(world([own]), .startInputRecording(own.id), now: t0)
-    let (state, _) = reduce(recording, .removeKnownApp(wow), now: t0)
+    let (state, _) = reduce(recording, .removeKnownApp(mail), now: t0)
     #expect(state.apps == apps)
 }
 
 @Test func plusAndAddMappingCreateARowForTheShownApp() {
-    let (state, _) = run(world([]), [(.addMapping(joyConR, id: UUID(), forApp: wow), t0)])
-    #expect(state.known(joyConR)!.mappings.map(\.forApp) == [wow])
+    let (state, _) = run(world([]), [(.addMapping(joyConR, id: UUID(), forApp: mail), t0)])
+    #expect(state.known(joyConR)!.mappings.map(\.forApp) == [mail])
     let id = UUID()
-    let (plussed, _) = reduce(world([]), .plusPressed(joyConR, id: id, forApp: claude), now: t0)
-    #expect(plussed.mapping(id)?.forApp == claude)
+    let (plussed, _) = reduce(world([]), .plusPressed(joyConR, id: id, forApp: notes), now: t0)
+    #expect(plussed.mapping(id)?.forApp == notes)
     let (unknown, _) = reduce(world([]), .addMapping(joyConR, id: UUID(), forApp: "com.example.unknown"), now: t0)
     #expect(unknown.known(joyConR)!.mappings.isEmpty, "no mapping for an app that isn't known")
 }
 
 @Test func theAddableAppsAreTheRunningOnesByNameWithoutTelekinAndTheKnownOnes() {
-    let running = [RunningApp(bundleID: "com.apple.Safari", name: "Safari"), RunningApp(bundleID: wow, name: "World of Warcraft"),
-                   RunningApp(bundleID: "de.kbct.telekin", name: "Telekin"), RunningApp(bundleID: "md.obsidian", name: "Obsidian"),
-                   RunningApp(bundleID: "com.apple.finder", name: "Finder"), RunningApp(bundleID: "md.obsidian", name: "Obsidian")]
+    let running = [RunningApp(bundleID: "com.apple.Safari", name: "Safari"), RunningApp(bundleID: mail, name: "Mail"),
+                   RunningApp(bundleID: "de.kbct.telekin", name: "Telekin"), RunningApp(bundleID: "com.apple.TextEdit", name: "TextEdit"),
+                   RunningApp(bundleID: "com.apple.finder", name: "Finder"), RunningApp(bundleID: "com.apple.TextEdit", name: "TextEdit")]
     var state = world([])
     state.ownBundleID = "de.kbct.telekin"
-    #expect(state.addableApps(from: running).map(\.name) == ["Finder", "Obsidian", "Safari"])
+    #expect(state.addableApps(from: running).map(\.name) == ["Finder", "Safari", "TextEdit"])
 }
 
 @Test func telekinItselfIsNeverAddedAsAnApp() {
@@ -198,29 +198,29 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 // MARK: moving and copying
 
 @Test func aGeneralMappingMovedToAnAppFiresOnlyThereKeepingEverythingElse() {
-    // The spec's example: "A -> F12" moved to Claude fires only in Claude from then on.
+    // The spec's example: "A -> F12" moved to Notes fires only in Notes from then on.
     let row = mapping([.button("ZR")], .button("A"), key("F12"), enabled: false)
-    let (state, outputs) = run(world([row]), [(.moveMapping(row.id, to: claude, replace: false), t0)])
-    #expect(state.mapping(row.id) == forApp(claude, row))
+    let (state, outputs) = run(world([row]), [(.moveMapping(row.id, to: notes, replace: false), t0)])
+    #expect(state.mapping(row.id) == forApp(notes, row))
     #expect(outputs.isEmpty)
     let (back, _) = run(state, [(.moveMapping(row.id, to: nil, replace: false), t0)])
     #expect(back.mapping(row.id) == row)
-    let (other, _) = run(state, [(.moveMapping(row.id, to: wow, replace: false), t0)])
-    #expect(other.mapping(row.id)?.forApp == wow)
+    let (other, _) = run(state, [(.moveMapping(row.id, to: mail, replace: false), t0)])
+    #expect(other.mapping(row.id)?.forApp == mail)
 }
 
 @Test func aRunningActionEndsWhenItsMappingIsMovedAway() {
     let row = mapping([], .button("A"), key("F12"))
-    let (state, outputs) = run(world([row], front: wow), [(press("A"), t0), (.moveMapping(row.id, to: claude, replace: false), t0)])
+    let (state, outputs) = run(world([row], front: mail), [(press("A"), t0), (.moveMapping(row.id, to: notes, replace: false), t0)])
     #expect(outputs == [.actionStarted(row), .actionEnded(row)])
     #expect(state.running.isEmpty)
 }
 
 @Test func aMoveOrCopyIsRefusedToWhereItIsToAnUnknownAppAndWhileRecording() {
-    let row = forApp(wow, mapping([], .button("A"), key("F12")))
+    let row = forApp(mail, mapping([], .button("A"), key("F12")))
     let start = world([row])
-    #expect(reduce(start, .moveMapping(row.id, to: wow, replace: false), now: t0).0 == start)
-    #expect(reduce(start, .copyMapping(row.id, to: wow, replace: false, newID: UUID()), now: t0).0 == start)
+    #expect(reduce(start, .moveMapping(row.id, to: mail, replace: false), now: t0).0 == start)
+    #expect(reduce(start, .copyMapping(row.id, to: mail, replace: false, newID: UUID()), now: t0).0 == start)
     #expect(reduce(start, .moveMapping(row.id, to: "com.example.unknown", replace: false), now: t0).0 == start)
     let (recording, _) = reduce(start, .startInputRecording(row.id), now: t0)
     #expect(reduce(recording, .moveMapping(row.id, to: nil, replace: false), now: t0).0 == recording)
@@ -230,36 +230,36 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 @Test func aCopyIsANewMappingOfTheSameTypeTheOriginalStaysAndIsReplacedInTheApp() {
     let general = mapping([.button("ZR")], .button("A"), key("Return"))
     let id = UUID()
-    let (state, outputs) = run(world([general], front: wow), [(.copyMapping(general.id, to: wow, replace: false, newID: id), t0)])
+    let (state, outputs) = run(world([general], front: mail), [(.copyMapping(general.id, to: mail, replace: false, newID: id), t0)])
     #expect(state.known(joyConR)!.mappings == [general, Mapping(id: id, enabled: true, modifiers: [.button("ZR")],
-                                                                     input: .button("A"), action: key("Return"), forApp: wow)])
+                                                                     input: .button("A"), action: key("Return"), forApp: mail)])
     #expect(outputs == [.followRow(id, focusAction: false)])
     #expect(applying(state) == [id], "the general one is replaced in the app")
-    #expect(state.known(joyConR)!.settings!.chainMeaning(of: general, scope: wow).isReplaced)
+    #expect(state.known(joyConR)!.settings!.chainMeaning(of: general, scope: mail).isReplaced)
 }
 
 @Test func aModifierOnlyTheLeftAppUsesStaysHeldThroughAChangeAwayAndBack() {
-    // ZL is a modifier only in World of Warcraft ("ZL+A"); Claude has no mapping that uses it.
-    let zlA = forApp(wow, mapping([.button("ZL")], .button("A"), key("F5")))
-    let (state, outputs) = run(world([zlA], front: wow), [(press("ZL"), t0), (.frontAppChanged(claude), t0 + 1),
-                                                          (.frontAppChanged(wow), t0 + 2), (press("A"), t0 + 3)])
+    // ZL is a modifier only in Mail ("ZL+A"); Notes has no mapping that uses it.
+    let zlA = forApp(mail, mapping([.button("ZL")], .button("A"), key("F5")))
+    let (state, outputs) = run(world([zlA], front: mail), [(press("ZL"), t0), (.frontAppChanged(notes), t0 + 1),
+                                                          (.frontAppChanged(mail), t0 + 2), (press("A"), t0 + 3)])
     #expect(outputs == [.actionStarted(zlA)])
     #expect(state.running == [zlA.id])
 }
 
 @Test func aRunningFreeStickActionEndsWhenTheAppComingToTheFrontReplacesIt() {
     let mouse = mapping([], .freeStick, Action(effect: .mouseMove, keys: nil))
-    let ownScroll = forApp(wow, mapping([], .freeStick, Action(effect: .scroll, keys: nil)))
-    let (state, outputs) = run(world([mouse, ownScroll], front: claude), [(.inputPressed(joyConR, .freeStick), t0),
-                                                                    (.frontAppChanged(wow), t0 + 1)])
+    let ownScroll = forApp(mail, mapping([], .freeStick, Action(effect: .scroll, keys: nil)))
+    let (state, outputs) = run(world([mouse, ownScroll], front: notes), [(.inputPressed(joyConR, .freeStick), t0),
+                                                                    (.frontAppChanged(mail), t0 + 1)])
     #expect(outputs == [.actionStarted(mouse), .actionEnded(mouse)])
     #expect(state.running.isEmpty)
 }
 
 @Test func keepBothLeavesTwoActiveMappingsThatBothShowTheDuplicateStatus() {
     let general = mapping([], .button("A"), key("Return"))
-    let own = forApp(wow, mapping([], .button("A"), key("Space")))
-    let (kept, _) = run(world([general, own]), [(.moveMapping(general.id, to: wow, replace: false), t0)])
+    let own = forApp(mail, mapping([], .button("A"), key("Space")))
+    let (kept, _) = run(world([general, own]), [(.moveMapping(general.id, to: mail, replace: false), t0)])
     let settings = kept.known(joyConR)!.settings!
     #expect(settings.status(of: kept.mapping(general.id)!) == .duplicate)
     #expect(settings.status(of: kept.mapping(own.id)!) == .duplicate)
@@ -267,14 +267,14 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 
 @Test func replaceRemovesTheTargetsMappingsWithTheSameChainKeepBothLeavesDuplicates() {
     let general = mapping([], .button("A"), key("Return"))
-    let own = forApp(wow, mapping([], .button("A"), key("Space"), enabled: false))
-    let elsewhere = forApp(claude, mapping([], .button("A"), key("Tab")))
+    let own = forApp(mail, mapping([], .button("A"), key("Space"), enabled: false))
+    let elsewhere = forApp(notes, mapping([], .button("A"), key("Tab")))
     let start = world([general, own, elsewhere])
 
-    let (replaced, _) = run(start, [(.moveMapping(general.id, to: wow, replace: true), t0)])
+    let (replaced, _) = run(start, [(.moveMapping(general.id, to: mail, replace: true), t0)])
     #expect(replaced.known(joyConR)!.mappings.map(\.id) == [general.id, elsewhere.id])
 
-    let (kept, _) = run(start, [(.moveMapping(general.id, to: wow, replace: false), t0)])
+    let (kept, _) = run(start, [(.moveMapping(general.id, to: mail, replace: false), t0)])
     #expect(kept.known(joyConR)!.mappings.count == 3)
     #expect(kept.known(joyConR)!.settings!.status(of: kept.mapping(general.id)!) == .ok, "the other one is off")
 
@@ -284,8 +284,8 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 }
 
 @Test func aDropCopiesOntoAnAppAndMovesOntoAllAppsUnlessOptionOrCommandSaysOtherwise() {
-    #expect(dropCopies(to: wow, option: false, command: false))
+    #expect(dropCopies(to: mail, option: false, command: false))
     #expect(!dropCopies(to: nil, option: false, command: false))
-    #expect(!dropCopies(to: wow, option: false, command: true))
+    #expect(!dropCopies(to: mail, option: false, command: true))
     #expect(dropCopies(to: nil, option: true, command: false))
 }

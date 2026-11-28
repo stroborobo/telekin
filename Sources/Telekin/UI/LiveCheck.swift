@@ -14,7 +14,7 @@ import TelekinCore
 /// `LIVE RESULT PASS` or `LIVE RESULT FAIL`. `--dry` does the checks that need no focus, window or cursor move.
 @MainActor
 enum LiveCheck {
-    static let bundleID = "de.kbct.autoforge.telekin"
+    static let bundleID = "de.kbct.telekin"
     nonisolated(unsafe) private static var label = "check"
 
     static func start(_ arguments: [String]) -> Bool {

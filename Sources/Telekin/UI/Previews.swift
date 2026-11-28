@@ -80,51 +80,51 @@ enum Sample {
         AppState(settings: [DeviceSettings(deviceType: xbox, deadZonePercent: 15, mappings: gamepadRows)]),
         .genericLabelsDescribed(genericLabels), now: Date()).0)
 
-    // Mappings per app (UI.yaml previews scope_*): three known apps, Teams without mappings here.
-    static let claude = KnownApp(bundleID: "com.anthropic.claudefordesktop", name: "Claude")
-    static let wow = KnownApp(bundleID: "com.blizzard.worldofwarcraft", name: "World of Warcraft")
-    static let teams = KnownApp(bundleID: "com.microsoft.teams2", name: "Microsoft Teams")
+    // Mappings per app (UI.yaml previews scope_*): three known apps, Calendar without mappings here.
+    static let notes = KnownApp(bundleID: "com.apple.Notes", name: "Notes")
+    static let mail = KnownApp(bundleID: "com.apple.mail", name: "Mail")
+    static let calendar = KnownApp(bundleID: "com.apple.iCal", name: "Calendar")
     private static func own(_ app: KnownApp, _ row: Mapping) -> Mapping {
         var row = row
         row.forApp = app.bundleID
         return row
     }
-    /// The populated rows plus Claude's three and World of Warcraft's two; Claude's ZR + A replaces the general one.
+    /// The populated rows plus Notes's three and Mail's two; Notes's ZR + A replaces the general one.
     static let withApps = device(populated.mappings + [
-        own(claude, row([], .button("+"), key("N", [.command]))),
-        own(claude, row([], .button("SL"), key("Tab", [.control]))),
-        own(claude, row([.button("ZR")], .button("A"), key("Return", [.command]))),
-        own(wow, row([], .stick(.up), key("W"))),
-        own(wow, row([], .button("A"), key("Space"))),
+        own(notes, row([], .button("+"), key("N", [.command]))),
+        own(notes, row([], .button("SL"), key("Tab", [.control]))),
+        own(notes, row([.button("ZR")], .button("A"), key("Return", [.command]))),
+        own(mail, row([], .stick(.up), key("W"))),
+        own(mail, row([], .button("A"), key("Space"))),
     ])
 
-    /// World of Warcraft reads R as a modifier itself (UI.yaml previews scope_modifiers): R is its extra modifier, its
+    /// Mail reads R as a modifier itself (UI.yaml previews scope_modifiers): R is its extra modifier, its
     /// layer "R held" is empty, and its own R row fires on a tap only.
     static let withExtraModifier: KnownDeviceType = {
         var known = device(withApps.mappings + [
-            own(wow, row([], .button("+"), key("Esc"))),
-            own(wow, row([], .button("R"), key("Tab"))),
+            own(mail, row([], .button("+"), key("Esc"))),
+            own(mail, row([], .button("R"), key("Tab"))),
         ])
-        known.settings?.extraModifiers = [ExtraModifier(forApp: wow.bundleID, .button("R"))]
+        known.settings?.extraModifiers = [ExtraModifier(forApp: mail.bundleID, .button("R"))]
         return known
     }()
 
-    /// World of Warcraft with ZR and R as extra modifiers and no ZR mapping of its own; All Apps has its ZR layer.
+    /// Mail with ZR and R as extra modifiers and no ZR mapping of its own; All Apps has its ZR layer.
     static let twoExtraModifiers: KnownDeviceType = {
         var known = withExtraModifier
-        known.settings?.extraModifiers = [ExtraModifier(forApp: wow.bundleID, .button("ZR")),
-                                          ExtraModifier(forApp: wow.bundleID, .button("R"))]
+        known.settings?.extraModifiers = [ExtraModifier(forApp: mail.bundleID, .button("ZR")),
+                                          ExtraModifier(forApp: mail.bundleID, .button("R"))]
         return known
     }()
 
     /// Coloured squares stand in for the apps' icons, as in the mockup.
-    static let running = [RunningApp(bundleID: "com.apple.finder", name: "Finder"), RunningApp(bundleID: "md.obsidian", name: "Obsidian"),
+    static let running = [RunningApp(bundleID: "com.apple.finder", name: "Finder"), RunningApp(bundleID: "com.apple.TextEdit", name: "TextEdit"),
                           RunningApp(bundleID: "com.apple.Safari", name: "Safari"), RunningApp(bundleID: "com.apple.Terminal", name: "Terminal")]
 
     static let directory: AppDirectory = {
-        let colours: [String: NSColor] = [claude.bundleID: NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1),
-                                             wow.bundleID: NSColor(red: 0.17, green: 0.29, blue: 0.48, alpha: 1),
-                                             teams.bundleID: NSColor(red: 0.36, green: 0.37, blue: 0.78, alpha: 1)]
+        let colours: [String: NSColor] = [notes.bundleID: NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1),
+                                             mail.bundleID: NSColor(red: 0.17, green: 0.29, blue: 0.48, alpha: 1),
+                                             calendar.bundleID: NSColor(red: 0.36, green: 0.37, blue: 0.78, alpha: 1)]
         func square(_ id: String) -> NSImage {
             NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
                 (colours[id] ?? .systemGray).setFill()
@@ -132,7 +132,7 @@ enum Sample {
                 return true
             }
         }
-        let ids = running.map(\.bundleID) + [claude.bundleID, wow.bundleID, teams.bundleID]
+        let ids = running.map(\.bundleID) + [notes.bundleID, mail.bundleID, calendar.bundleID]
         return AppDirectory(icons: Dictionary(ids.map { ($0, square($0)) }, uniquingKeysWith: { a, _ in a }), fallback: square(""))
     }()
 
@@ -169,13 +169,13 @@ func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil
     }
 }
 
-let allApps = [Sample.claude, Sample.wow, Sample.teams]
+let allApps = [Sample.notes, Sample.mail, Sample.calendar]
 
-/// The page after a scope change (`layers.extra_modifier_layer.only_its_own_scope`): World of Warcraft has ZR and R as
-/// extra modifiers, All Apps has ZR layers of its own; it opens in World of Warcraft and switches to All Apps.
+/// The page after a scope change (`layers.extra_modifier_layer.only_its_own_scope`): Mail has ZR and R as
+/// extra modifiers, All Apps has ZR layers of its own; it opens in Mail and switches to All Apps.
 struct ScopeSwitch: View {
     let known: KnownDeviceType
-    @State private var scope: String? = Sample.wow.bundleID
+    @State private var scope: String? = Sample.mail.bundleID
     @StateObject private var store: Store
 
     init(_ known: KnownDeviceType) {
@@ -193,9 +193,9 @@ struct ScopeSwitch: View {
         }
     }
 }
-/// The general B row, hovered in Claude's view (Override shows).
+/// The general B row, hovered in Notes's view (Override shows).
 let hoveredGeneral = Sample.populated.mappings[4].id
-/// The general ZR + A row: dragged onto Claude in the drag preview.
+/// The general ZR + A row: dragged onto Notes in the drag preview.
 let draggedGeneral = Sample.populated.mappings[1].id
 
 #Preview("device: populated") { both { page(Sample.populated) } }
@@ -223,14 +223,14 @@ let draggedGeneral = Sample.populated.mappings[1].id
 #Preview("device: empty") { both { page(Sample.device([])) } }
 #Preview("device: scope, no apps") { both { page(Sample.populated) } }
 #Preview("device: scope, app") {
-    both { page(Sample.withApps, apps: allApps, scope: Sample.claude, hover: hoveredGeneral) }
+    both { page(Sample.withApps, apps: allApps, scope: Sample.notes, hover: hoveredGeneral) }
 }
 #Preview("device: scope, drag") {
-    both { page(Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.claude.bundleID)) }
+    both { page(Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.notes.bundleID)) }
 }
-#Preview("device: scope, app empty") { both { page(Sample.withApps, apps: allApps, scope: Sample.teams) } }
+#Preview("device: scope, app empty") { both { page(Sample.withApps, apps: allApps, scope: Sample.calendar) } }
 #Preview("device: scope, modifiers") {
-    both { page(Sample.withExtraModifier, apps: allApps, scope: Sample.wow) }
+    both { page(Sample.withExtraModifier, apps: allApps, scope: Sample.mail) }
 }
 
 func sheet(_ chain: [Input], dropsStick: Bool = false, fromAdd: Bool = false) -> some View {

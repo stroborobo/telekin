@@ -65,14 +65,14 @@ enum Snapshots {
             // Mappings per app (UI.yaml previews scope_*).
             Case(name: "device-scope-no-apps", size: page, view: AnyView(Telekin.page(populated))),
             Case(name: "device-scope-app", size: CGSize(width: 900, height: 1100), view: AnyView(Telekin.page(
-                Sample.withApps, apps: allApps, scope: Sample.claude, hover: hoveredGeneral))),
+                Sample.withApps, apps: allApps, scope: Sample.notes, hover: hoveredGeneral))),
             Case(name: "device-scope-drag", size: page, view: AnyView(Telekin.page(
-                Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.claude.bundleID)))),
+                Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.notes.bundleID)))),
             Case(name: "device-scope-app-empty", size: page, view: AnyView(Telekin.page(
-                Sample.withApps, apps: allApps, scope: Sample.teams))),
+                Sample.withApps, apps: allApps, scope: Sample.calendar))),
             // Extra modifiers (UI.yaml previews scope_modifiers): tall enough to show the Compatibility block.
             Case(name: "device-scope-modifiers", size: CGSize(width: 900, height: 1100), view: AnyView(Telekin.page(
-                Sample.withExtraModifier, apps: allApps, scope: Sample.wow))),
+                Sample.withExtraModifier, apps: allApps, scope: Sample.mail))),
             // Back to All Apps from an app with extra modifiers: only the general layers (only_its_own_scope).
             Case(name: "device-scope-back", size: CGSize(width: 900, height: 1100), view: AnyView(ScopeSwitch(Sample.twoExtraModifiers))),
             overlayCase("overlay-connected-100", Sample.r.name, 100, low: false),

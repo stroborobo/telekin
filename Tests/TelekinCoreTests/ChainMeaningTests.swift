@@ -1,7 +1,7 @@
 import Testing
 @testable import TelekinCore
 
-private let wow = "com.blizzard.wow"
+private let mail = "com.apple.mail"
 
 private func settings(_ rows: [Mapping], extras: [ExtraModifier] = []) -> DeviceSettings {
     DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: rows, extraModifiers: extras)
@@ -11,36 +11,36 @@ private func forApp(_ app: String, _ row: Mapping) -> Mapping {
     Mapping(id: row.id, enabled: row.enabled, modifiers: row.modifiers, input: row.input, action: row.action, forApp: app)
 }
 
-/// Spec 1.5.0 example: "A -> Return" is general, "A -> Space" is World of Warcraft's.
+/// Spec 1.5.0 example: "A -> Return" is general, "A -> Space" is Mail's.
 @Test func theAppsMappingReplacesTheGeneralOneWithTheSameChainOnly() {
     let general = mapping([], .button("A"), key("Return"))
-    let own = forApp(wow, mapping([], .button("A"), key("Space")))
+    let own = forApp(mail, mapping([], .button("A"), key("Space")))
     let s = settings([general, own])
-    #expect(s.chainMeaning(of: general, scope: wow).replacedBy.map(\.id) == [own.id])
-    #expect(!s.chainMeaning(of: general, scope: wow).applies)
+    #expect(s.chainMeaning(of: general, scope: mail).replacedBy.map(\.id) == [own.id])
+    #expect(!s.chainMeaning(of: general, scope: mail).applies)
     #expect(s.chainMeaning(of: general, scope: nil).applies)
-    #expect(s.chainMeaning(of: own, scope: wow).applies)
+    #expect(s.chainMeaning(of: own, scope: mail).applies)
     #expect(!s.chainMeaning(of: own, scope: nil).applies)
 }
 
 @Test func anAppsMappingThatIsOffReplacesNothing() {
     let general = mapping([], .button("A"), key("Return"))
-    let off = forApp(wow, mapping([], .button("A"), key("Space"), enabled: false))
-    #expect(settings([general, off]).chainMeaning(of: general, scope: wow).applies)
+    let off = forApp(mail, mapping([], .button("A"), key("Space"), enabled: false))
+    #expect(settings([general, off]).chainMeaning(of: general, scope: mail).applies)
 }
 
 @Test func theFreeStickAndADirectionNeitherReplaceNorDuplicateEachOther() {
     let free = mapping([], .freeStick, Action(effect: .mouseMove, keys: nil))
-    let up = forApp(wow, mapping([], .stick(.up), key("W")))
+    let up = forApp(mail, mapping([], .stick(.up), key("W")))
     let s = settings([free, up])
-    #expect(s.chainMeaning(of: free, scope: wow).applies && s.chainMeaning(of: up, scope: wow).applies)
-    #expect(s.chainMeaning(of: free, scope: wow).conflicts.isEmpty)
+    #expect(s.chainMeaning(of: free, scope: mail).applies && s.chainMeaning(of: up, scope: mail).applies)
+    #expect(s.chainMeaning(of: free, scope: mail).conflicts.isEmpty)
 }
 
 @Test func aMoveMeetsTheTargetsMappingsWithTheSameChainActiveOrNot() {
     let general = mapping([], .button("A"), key("Return"))
-    let off = forApp(wow, mapping([], .button("A"), key("Space"), enabled: false))
-    #expect(settings([general, off]).chainMeaning(of: general, scope: wow).conflicts.map(\.id) == [off.id])
+    let off = forApp(mail, mapping([], .button("A"), key("Space"), enabled: false))
+    #expect(settings([general, off]).chainMeaning(of: general, scope: mail).conflicts.map(\.id) == [off.id])
 }
 
 @Test func aMappingWithAStickAmongItsModifiersNeverApplies() {

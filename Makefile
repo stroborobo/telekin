@@ -35,7 +35,7 @@ probe-app: $(SOURCES) Info.plist
 	mkdir -p $(PROBE_APP)/Contents/MacOS build/probe-home
 	cp .build/debug/Telekin $(PROBE_APP)/Contents/MacOS/Telekin
 	cp Info.plist $(PROBE_APP)/Contents/Info.plist
-	plutil -replace CFBundleIdentifier -string de.kbct.autoforge.telekin.probe $(PROBE_APP)/Contents/Info.plist
+	plutil -replace CFBundleIdentifier -string de.kbct.telekin.probe $(PROBE_APP)/Contents/Info.plist
 	# No Bluetooth purpose string: the probe must never use Bluetooth. A missed access then ends the process with a
 	# crash report naming the caller (~/Library/Logs/DiagnosticReports/Telekin-*.ips) instead of a permission
 	# prompt that keeps the app from becoming active.

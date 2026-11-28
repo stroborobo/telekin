@@ -180,10 +180,10 @@ private let versionTwoFile = """
     let url = try temporaryDirectory().appendingPathComponent("settings.json")
     let file = SettingsFile(url: url)
     var own = mapping([], .button("A"), key("Space"))
-    own.forApp = "com.blizzard.worldofwarcraft"
+    own.forApp = "com.apple.mail"
     let general = mapping([], .button("B"), key("Return"))
-    let apps = [KnownApp(bundleID: "com.blizzard.worldofwarcraft", name: "World of Warcraft"),
-                KnownApp(bundleID: "com.microsoft.teams2", name: "Microsoft Teams")]
+    let apps = [KnownApp(bundleID: "com.apple.mail", name: "Mail"),
+                KnownApp(bundleID: "com.apple.iCal", name: "Calendar")]
     try file.save(connected([own, general]).settings, apps: apps)
     let loaded = file.load()
     #expect(loaded.error == nil)
