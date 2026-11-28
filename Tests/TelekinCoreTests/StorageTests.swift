@@ -281,3 +281,124 @@ private let versionThreeFile = #"{"version": 3, "apps": [{"bundleID": "x.y", "na
         #expect(!FileManager.default.fileExists(atPath: url.path), "moved aside")
     }
 }
+
+// MARK: 1.5.1: what a file may contain
+
+private func writeRaw(_ json: String) throws -> URL {
+    let url = try temporaryDirectory().appendingPathComponent("settings.json")
+    try Data(json.utf8).write(to: url)
+    return url
+}
+
+@Test func anUnreadableFileIsMovedAsideNotTakenForMissing() throws {
+    let directory = try temporaryDirectory()
+    let url = directory.appendingPathComponent("settings.json")
+    try Data(#"{"version": 4, "apps": [], "devices": []}"#.utf8).write(to: url)
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+
+    let loaded = SettingsFile(url: url).load()
+
+    #expect(loaded.error != nil)
+    #expect(!FileManager.default.fileExists(atPath: url.path))
+    let moved = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasPrefix("settings.broken-") }
+    #expect(moved.count == 1)
+}
+
+@Test func anUnreadableFileThatCantBeMovedStaysAndBlocksSaving() throws {
+    let directory = try temporaryDirectory()
+    let url = directory.appendingPathComponent("settings.json")
+    try Data(#"{"version": 4, "apps": [], "devices": []}"#.utf8).write(to: url)
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+    try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+    defer {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+    }
+
+    let loaded = SettingsFile(url: url).load()
+
+    #expect(loaded.devices.isEmpty)
+    #expect(loaded.error?.contains("could not be moved aside") == true)
+    #expect(loaded.canSave == false)
+    #expect(FileManager.default.fileExists(atPath: url.path))
+}
+
+@Test func aMissingFileCanBeSaved() throws {
+    #expect(SettingsFile(url: try temporaryDirectory().appendingPathComponent("settings.json")).load().canSave)
+}
+
+@Test func theOrderOfAMappingsModifiersDoesNotMatterToTheUnknownFieldCheck() throws {
+    let url = try temporaryDirectory().appendingPathComponent("settings.json")
+    let row = mapping([.stick(.up), .button("A"), .button("ZL")], .button("B"), key("F5", 96))
+    let file = SettingsFile(url: url)
+    try file.save([DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: [row])])
+    let original = try Data(contentsOf: url)
+
+    // Every permutation of the modifiers, as an older Telekin may have written them.
+    var root = try #require(JSONSerialization.jsonObject(with: original) as? [String: Any])
+    var devices = try #require(root["devices"] as? [[String: Any]])
+    var mappings = try #require(devices[0]["mappings"] as? [[String: Any]])
+    let modifiers = try #require(mappings[0]["modifiers"] as? [Any])
+    for shift in 0..<modifiers.count {
+        mappings[0]["modifiers"] = Array(modifiers[shift...] + modifiers[..<shift])
+        devices[0]["mappings"] = mappings
+        root["devices"] = devices
+        try JSONSerialization.data(withJSONObject: root).write(to: url)
+        let loaded = file.load()
+        #expect(loaded.error == nil, "shift \(shift)")
+        #expect(loaded.devices[0].mappings == [row])
+    }
+}
+
+@Test func theSameSettingsAreAlwaysWrittenAsTheSameBytes() throws {
+    let row = mapping([.stick(.up), .button("A"), .button("ZL")], .button("B"), key("F5", 96))
+    let settings = [DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: [row])]
+    let first = try temporaryDirectory().appendingPathComponent("a.json")
+    try SettingsFile(url: first).save(settings)
+    let expected = try Data(contentsOf: first)
+    for _ in 0..<20 {
+        let again = try temporaryDirectory().appendingPathComponent("b.json")
+        try SettingsFile(url: again).save(settings)
+        #expect(try Data(contentsOf: again) == expected)
+    }
+}
+
+@Test func aRealUnknownFieldInsideAModifierListIsStillFound() throws {
+    let url = try temporaryDirectory().appendingPathComponent("settings.json")
+    let row = mapping([.button("A"), .button("ZL")], .button("B"), key("F5", 96))
+    try SettingsFile(url: url).save([DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: [row])])
+    var root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    var devices = try #require(root["devices"] as? [[String: Any]])
+    var mappings = try #require(devices[0]["mappings"] as? [[String: Any]])
+    mappings[0]["surprise"] = true
+    devices[0]["mappings"] = mappings
+    root["devices"] = devices
+    try JSONSerialization.data(withJSONObject: root).write(to: url)
+    #expect(SettingsFile(url: url).load().error?.contains("surprise") == true)
+}
+
+@Test func aDeviceTypeListedTwiceOrADuplicateMappingIdIsMovedAside() throws {
+    let device = #"{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": []}"#
+    let mapping = #"{"id": "6B29FC40-CA47-1067-B31D-00DD010662DA", "enabled": true, "modifiers": []}"#
+    let cases = [
+        #"{"version": 4, "apps": [], "devices": [\#(device), \#(device)]}"#,
+        #"{"version": 4, "apps": [], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": [\#(mapping), \#(mapping)]}]}"#,
+    ]
+    for json in cases {
+        let url = try writeRaw(json)
+        #expect(SettingsFile(url: url).load().error != nil, "\(json)")
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+}
+
+@Test func aDeadZoneIsClampedAtBothEnds() throws {
+    let negative = try writeRaw(#"{"version": 4, "apps": [], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": -5, "mappings": []}]}"#)
+    #expect(SettingsFile(url: negative).load().devices[0].deadZonePercent == 0)
+}
+
+@Test func aFileThatSpellsOutDefaultsLoads() throws {
+    let json = #"{"version": 4, "apps": [], "devices": [{"deviceType": {"name": "Joy-Con (R)", "family": "joyCon"}, "deadZonePercent": 15, "mappings": [], "extraModifiers": []}]}"#
+    let loaded = SettingsFile(url: try writeRaw(json)).load()
+    #expect(loaded.error == nil)
+    #expect(loaded.devices.count == 1)
+}

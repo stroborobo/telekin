@@ -36,6 +36,8 @@ final class Store: ObservableObject {
     let settingsReopened = PassthroughSubject<Void, Never>()
 
     private let file: SettingsFile
+    /// False while an unreadable settings file is still in place: saving would overwrite it.
+    private let canSave: Bool
     /// What a gamepad's device described last: a cache, lost without a message when it can't be read or written.
     private let labelCache: LabelCacheFile
     var perform: (Output) -> Void = { _ in }
@@ -44,6 +46,7 @@ final class Store: ObservableObject {
         self.file = file
         self.labelCache = labelCache
         let loaded = file.load()
+        canSave = loaded.canSave
         state = AppState(settings: loaded.devices, apps: loaded.apps, rememberedLabels: labelCache.load(),
                          ownBundleID: ownBundleID)
         storageError = loaded.error
@@ -58,6 +61,7 @@ final class Store: ObservableObject {
         self.runningApps = runningApps
         self.directory = directory
         settingsShown = true
+        canSave = true
         file = SettingsFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("telekin-preview.json"))
         labelCache = LabelCacheFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("telekin-preview-labels.json"))
         self.state = state
@@ -104,9 +108,10 @@ final class Store: ObservableObject {
                 perform(output)
             }
         }
-        guard changed else { return }
+        guard changed, canSave else { return }
         do {
             try file.save(state.settings, apps: state.apps)
+            if storageError?.hasPrefix("Settings could not be saved") == true { storageError = nil }
         } catch {
             storageError = "Settings could not be saved to \(file.url.path): \(error.localizedDescription)"
             log(storageError!)

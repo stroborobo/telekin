@@ -113,13 +113,13 @@ func everyInputIsWrittenAsVersion124WroteIt(family: String) throws {
 /// A settings file in the format 1.2.4 writes (pretty printed, keys sorted), one mapping per input, written from
 /// `golden` and not by the code under test.
 private func fileWithEveryInput() -> String {
-    func device(_ name: String, family: String?, inputs: [Written]) -> String {
+    func device(_ name: String, family: String?, inputs: [Written], idBlock: Int) -> String {
         let mappings = inputs.enumerated().map { index, line in
             let stickID = line.stickID.map { ",\n            \"stickID\" : \"\($0)\"" } ?? ""
             return """
                     {
                       "enabled" : true,
-                      "id" : "00000000-0000-0000-0000-\(String(format: "%012d", index))",
+                      "id" : "00000000-0000-0000-\(String(format: "%04d", idBlock))-\(String(format: "%012d", index))",
                       "input" : {
                         "name" : "\(line.name)",
                         "stick" : "\(line.stick)"\(stickID)
@@ -145,9 +145,9 @@ private func fileWithEveryInput() -> String {
         """
     }
     let devices = [
-        device("Joy-Con (R)", family: nil, inputs: written.filter { $0.family == "jr" }),
-        device("Joy-Con (L)", family: nil, inputs: written.filter { $0.family == "jl" }),
-        device("Xbox One", family: "gamepad", inputs: written.filter { $0.family == "pad" }),
+        device("Joy-Con (R)", family: nil, inputs: written.filter { $0.family == "jr" }, idBlock: 0),
+        device("Joy-Con (L)", family: nil, inputs: written.filter { $0.family == "jl" }, idBlock: 1),
+        device("Xbox One", family: "gamepad", inputs: written.filter { $0.family == "pad" }, idBlock: 2),
     ].joined(separator: ",\n")
     return "{\n  \"devices\" : [\n\(devices)\n  ],\n  \"version\" : 2\n}"
 }

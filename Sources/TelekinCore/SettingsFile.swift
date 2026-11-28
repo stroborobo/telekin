@@ -12,6 +12,8 @@ public struct SettingsFile: Sendable {
         public var apps: [KnownApp] = []
         /// Why the file could not be read, and where it was moved.
         public var error: String?
+        /// False while an unreadable file is still in place: saving would overwrite it.
+        public var canSave: Bool = true
     }
 
     /// Version 3 added the apps and each mapping's app, version 4 the extra modifiers; an older Telekin moves a newer
@@ -37,7 +39,14 @@ public struct SettingsFile: Sendable {
     /// A missing file is an empty start. A file that can't be read is moved
     /// aside (never overwritten) and reported.
     public func load() -> Loaded {
-        guard var data = try? Data(contentsOf: url) else { return Loaded(devices: [], error: nil) }
+        var data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return Loaded(devices: [], error: nil)
+        } catch {
+            return moveAside(because: error)
+        }
         do {
             let version = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["version"] as? Int
             if version == 1 { data = try migrateVersionOne(data) }
@@ -48,6 +57,12 @@ public struct SettingsFile: Sendable {
             if let unknown = try unknownKey(in: data, known: JSONEncoder().encode(stored)) {
                 throw Problem("unknown field \(unknown)")
             }
+            let types = stored.devices.map(\.deviceType)
+            if let twice = types.first(where: { type in types.filter { $0 == type }.count > 1 }) {
+                throw Problem("device type \(twice.name) listed twice")
+            }
+            let mappingIDs = stored.devices.flatMap(\.mappings).map(\.id)
+            if Set(mappingIDs).count != mappingIDs.count { throw Problem("a mapping id listed twice") }
             let appIDs = stored.apps.map(\.bundleID)
             if let twice = appIDs.first(where: { id in appIDs.filter { $0 == id }.count > 1 }) {
                 throw Problem("app \(twice) listed twice")
@@ -66,20 +81,27 @@ public struct SettingsFile: Sendable {
             if version != 4 { try? write(stored) }
             return Loaded(devices: stored.devices.map { device in
                 var device = device
-                device.deadZonePercent = min(device.deadZonePercent, Config.standard.maxDeadZonePercent)
+                device.deadZonePercent = max(0, min(device.deadZonePercent, Config.standard.maxDeadZonePercent))
                 return device
             }, apps: stored.apps, error: nil)
         } catch {
-            let formatter = DateFormatter()
-            formatter.dateFormat = "yyyyMMdd-HHmmss"
-            let aside = url.deletingLastPathComponent()
-                .appendingPathComponent("settings.broken-\(formatter.string(from: Date())).json")
-            let moved = (try? FileManager.default.moveItem(at: url, to: aside)) != nil
-            let reason = (error as? Problem)?.message ?? "\(error)"
-            return Loaded(devices: [], error: moved
-                ? "Settings could not be read (\(reason)); the file was moved to \(aside.path)."
-                : "Settings could not be read (\(reason)) and could not be moved aside: \(url.path).")
+            return moveAside(because: error)
         }
+    }
+
+    /// The file can't be used: it is moved aside, never overwritten. When even that fails the file stays in place
+    /// and nothing may be saved over it.
+    private func moveAside(because error: Error) -> Loaded {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let aside = url.deletingLastPathComponent()
+            .appendingPathComponent("settings.broken-\(formatter.string(from: Date())).json")
+        let moved = (try? FileManager.default.moveItem(at: url, to: aside)) != nil
+        let reason = (error as? Problem)?.message ?? "\(error)"
+        return Loaded(devices: [], error: moved
+            ? "Settings could not be read (\(reason)); the file was moved to \(aside.path)."
+            : "Settings could not be read (\(reason)) and could not be moved aside: \(url.path).",
+            canSave: moved)
     }
 
     /// Version 1 stored key combinations as a key code, modifiers and a label.
@@ -147,19 +169,29 @@ public struct SettingsFile: Sendable {
     /// The first key in `data` that re-encoding the decoded value dropped, as
     /// a path like `devices[0].extra`: Codable ignores unknown keys silently.
     private func unknownKey(in data: Data, known: Data) throws -> String? {
+        /// Spelling out a default is not an unknown field: the encoder leaves these out.
+        func isDefault(_ key: String, _ value: Any) -> Bool {
+            (key == "extraModifiers" && (value as? [Any])?.isEmpty == true) || (key == "family" && value as? String == "joyCon")
+        }
         func walk(_ original: Any, _ reencoded: Any?, _ path: String) -> String? {
             if let dict = original as? [String: Any] {
                 let other = reencoded as? [String: Any] ?? [:]
                 for key in dict.keys.sorted() where !(dict[key] is NSNull) {
                     let child = path.isEmpty ? key : "\(path).\(key)"
-                    guard other[key] != nil else { return child }
+                    guard other[key] != nil else { return isDefault(key, dict[key]!) ? nil : child }
                     if let found = walk(dict[key]!, other[key], child) { return found }
                 }
             } else if let array = original as? [Any] {
-                let other = reencoded as? [Any] ?? []
+                // Sets (modifiers) are written in no fixed order, so each element is matched with any
+                // re-encoded element it fits, not with the one at its position.
+                var pool = reencoded as? [Any] ?? []
                 for (index, element) in array.enumerated() {
-                    if let found = walk(element, index < other.count ? other[index] : nil, "\(path)[\(index)]") {
-                        return found
+                    let childPath = "\(path)[\(index)]"
+                    if let fit = pool.firstIndex(where: { walk(element, $0, childPath) == nil }) {
+                        pool.remove(at: fit)
+                    } else {
+                        let same = (reencoded as? [Any]).flatMap { index < $0.count ? $0[index] : nil }
+                        return walk(element, same, childPath) ?? childPath
                     }
                 }
             }

@@ -101,6 +101,34 @@ public struct Mapping: Identifiable, Hashable, Codable, Sendable {
         self.forApp = forApp
     }
 
+    private enum CodingKeys: String, CodingKey { case id, enabled, modifiers, input, action, forApp }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        enabled = try c.decode(Bool.self, forKey: .enabled)
+        modifiers = try c.decode(Set<Modifier>.self, forKey: .modifiers)
+        input = try c.decodeIfPresent(Input.self, forKey: .input)
+        action = try c.decodeIfPresent(Action.self, forKey: .action)
+        forApp = try c.decodeIfPresent(String.self, forKey: .forApp)
+    }
+
+    /// The modifier set is written in a stable order, so the same settings always give the same file.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(enabled, forKey: .enabled)
+        let sorted = try modifiers.map { modifier -> (String, Modifier) in
+            let json = JSONEncoder()
+            json.outputFormatting = .sortedKeys
+            return (String(decoding: try json.encode(modifier), as: UTF8.self), modifier)
+        }.sorted { $0.0 < $1.0 }.map(\.1)
+        try c.encode(sorted, forKey: .modifiers)
+        try c.encodeIfPresent(input, forKey: .input)
+        try c.encodeIfPresent(action, forKey: .action)
+        try c.encodeIfPresent(forApp, forKey: .forApp)
+    }
+
     public var isComplete: Bool {
         guard input != nil, let action else { return false }
         return action.effect != .keyCombo || action.keys != nil
