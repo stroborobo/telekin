@@ -60,3 +60,32 @@ struct SettingsWindowBridging {
         #expect(window.contentView is SettingsHostingView<SettingsView>)
     }
 }
+
+/// `SettingsHostingView.cursorUpdate` itself: skipped for the arrow while the window is key, handed to `super`
+/// otherwise.
+@MainActor
+struct SettingsHostingViewCursorUpdate {
+    private final class Probe: SettingsHostingView<Text> {
+        var key = false
+        var cursor = NSCursor.arrow
+        var passedOn = 0
+        override var windowIsKey: Bool { key }
+        override var currentCursor: NSCursor { cursor }
+        override func passCursorUpdateOn(_ event: NSEvent) { passedOn += 1 }
+    }
+
+    private func run(key: Bool, cursor: NSCursor) -> Int {
+        _ = NSApplication.shared
+        let view = Probe(rootView: Text(""))
+        view.key = key
+        view.cursor = cursor
+        let event = NSEvent.enterExitEvent(with: .cursorUpdate, location: .zero, modifierFlags: [], timestamp: 0,
+                                           windowNumber: 0, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!
+        view.cursorUpdate(with: event)
+        return view.passedOn
+    }
+
+    @Test func skipsTheArrowWhileTheWindowIsKey() { #expect(run(key: true, cursor: .arrow) == 0) }
+    @Test func passesTheArrowOnWhenTheWindowIsNotKey() { #expect(run(key: false, cursor: .arrow) == 1) }
+    @Test func passesAnotherCursorOnWhileKey() { #expect(run(key: true, cursor: .iBeam) == 1) }
+}

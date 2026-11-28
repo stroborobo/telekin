@@ -249,9 +249,14 @@ enum SettingsCursor {
     }
 }
 
-final class SettingsHostingView<Content: View>: NSHostingView<Content> {
+class SettingsHostingView<Content: View>: NSHostingView<Content> {
+    // The three seams below let a test drive `cursorUpdate` without a key window or a real cursor.
+    var windowIsKey: Bool { window?.isKeyWindow ?? false }
+    var currentCursor: NSCursor { .current }
+    func passCursorUpdateOn(_ event: NSEvent) { super.cursorUpdate(with: event) }
+
     override func cursorUpdate(with event: NSEvent) {
-        if SettingsCursor.skipsUpdate(current: NSCursor.current, windowIsKey: window?.isKeyWindow ?? false) { return }
-        super.cursorUpdate(with: event)
+        if SettingsCursor.skipsUpdate(current: currentCursor, windowIsKey: windowIsKey) { return }
+        passCursorUpdateOn(event)
     }
 }

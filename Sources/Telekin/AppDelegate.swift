@@ -37,7 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return sticks.read(by: id, in: store.state)
         })
         store.perform = { [weak self] action in
-            log("output: \(action)")
+            // The case name tells what happened; its payload holds the key combination and the app's identifier.
+            let kind = String(describing: action).prefix { $0 != "(" }
+            log("output: \(kind)", private: String(String(describing: action).dropFirst(kind.count)))
             // The permission explanation is the banner in Settings, shown while the grant is missing.
             if case .openSettings = action { self?.showSettings() }
             if case let .showConnectionOverlay(name, level, low, delay) = action {

@@ -22,7 +22,11 @@ final class JoyConHID {
             state = JoyConDeviceState(stickMode: stickMode, now: Date())
         }
 
-        deinit { buffer.deallocate() }
+        deinit {
+            // The callback writes into `buffer`: it is removed before the memory goes.
+            IOHIDDeviceRegisterInputReportCallback(handle, buffer, 64, nil, nil)
+            buffer.deallocate()
+        }
     }
 
     private var idleTimer: Timer?
@@ -143,6 +147,8 @@ final class JoyConHID {
         guard let device = devices.removeValue(forKey: handle) else { return }
         log("disconnected: \(device.layout.deviceType.name)")
         onBattery(.disconnected, device.layout.deviceType)
+        // As the gamepad does: a stick held at the disconnect would otherwise keep moving the pointer.
+        onEvent(.stick(device.layout.deviceType, id: DeviceEvent.joyConStickID, .zero))
         onEvent(.disconnected(device.layout.deviceType))
     }
 

@@ -17,6 +17,9 @@ final class KeyRecording {
     private var source: CFRunLoopSource?
     private var onResult: ((Result) -> Void)?
 
+    // The tap's callback holds this object unretained: it must be gone before the object is.
+    deinit { stop() }
+
     /// False when the tap can't be created (no Accessibility grant); the
     /// caller then records from the window's own key events.
     func start(onResult: @escaping (Result) -> Void) -> Bool {

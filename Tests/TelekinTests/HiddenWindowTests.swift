@@ -88,3 +88,51 @@ private func shownStoreWithMappings() throws -> Store {
     #expect(store.state.recording == nil)
     #expect(store.viewNotifications > beforeEnd, "the end notifies")
 }
+
+private let rightJoyCon = DeviceType(name: "Joy-Con (R)")
+
+/// A "could not be saved" message goes away once a later save works.
+@Test func theSaveErrorIsClearedByALaterSuccessfulSave() throws {
+    let parent = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: parent.path) }
+    let folder = parent.appendingPathComponent("Telekin")
+    let store = Store(file: SettingsFile(url: folder.appendingPathComponent("settings.json")),
+                      labelCache: LabelCacheFile(url: parent.appendingPathComponent("labels.json")), ownBundleID: nil)
+    store.send(.deviceConnected(rightJoyCon))
+    try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: parent.path)
+
+    store.send(.addMapping(rightJoyCon, id: UUID()))
+    #expect(store.storageError?.hasPrefix("Settings could not be saved") == true)
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: parent.path)
+    store.send(.addMapping(rightJoyCon, id: UUID()))
+    #expect(store.storageError == nil)
+    #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("settings.json").path))
+}
+
+/// A settings file that exists but can't be read, and can't be moved aside either, is never saved over.
+@Test func anUnreadableSettingsFileIsNotSavedOver() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let url = directory.appendingPathComponent("settings.json")
+    let original = #"{"version": 4, "apps": [], "devices": []}"#
+    try Data(original.utf8).write(to: url)
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+    try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+    defer {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+    }
+    let store = Store(file: SettingsFile(url: url), labelCache: LabelCacheFile(url: directory.appendingPathComponent("labels.json")),
+                      ownBundleID: nil)
+    #expect(store.storageError != nil)
+
+    // Even with the folder writable again, nothing is written while the file is the unread original.
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+    store.send(.deviceConnected(rightJoyCon))
+    store.send(.addMapping(rightJoyCon, id: UUID()))
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+    #expect(try String(contentsOf: url, encoding: .utf8) == original)
+}
