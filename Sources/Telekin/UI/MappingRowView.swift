@@ -387,8 +387,8 @@ extension EnvironmentValues {
 }
 
 /// Holds the row's hover state apart from the row: a hover change evaluates this modifier, the background and the
-/// `HoverReveal`s, not `MappingRowView.body` (measured on 1.5.0: one row body per change, ~30-40 % CPU while the
-/// pointer moved over the rows, because each body rebuilds the row's menus). `tint` (highlight, selection) wins
+/// `HoverReveal`s, not `MappingRowView.body` (a row body per change cost ~30-40 % CPU while the pointer moved over
+/// the rows, because each body rebuilds the row's menus). `tint` (highlight, selection) wins
 /// over the hover tint.
 private struct HoverTracking: ViewModifier {
     let row: UUID

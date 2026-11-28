@@ -5,7 +5,7 @@ import TelekinCore
 @testable import Telekin
 
 /// A hover change evaluates no row body: the hover state lives in `HoverTracking`, not in `MappingRowView`
-/// (1.5.0 evaluated one row body per change, ~30-40 % CPU while the pointer moved over the rows). AppKit hover can't be
+/// (a row body per change cost ~30-40 % CPU while the pointer moved over the rows). AppKit hover can't be
 /// driven from a test, so `RowProbe.hover` stands in for the pointer. The window is invisible (alpha 0), never made
 /// key and never activates the app. `HOVER_LOOPS=n` repeats the sweep for timing (numbers printed as PROBE lines).
 /// One suite, run serially: the tests share the global counters of `RowProbe` and `AppKitCounts`.

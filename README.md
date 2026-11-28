@@ -25,6 +25,8 @@ This is a personal project. Its author uses it every day; there is no support an
     not be read, `settings.v1.json` to `settings.v3.json` when an older file was migrated)
   - `~/Library/Logs/Telekin/battery.log`, a battery diagnostics log that **grows without a limit**
   - `~/Library/Caches/Telekin/gamepad-labels.json`, what a gamepad described last
+  - `~/Library/Preferences/de.kbct.telekin.plist`, the system's preferences file of the app (one flag, whether it has
+    started before, and the window positions macOS saves)
 - After every connect and every report mode change it switches the right Joy-Con's Home LED off. That is not a setting.
 - The system log (subsystem `de.kbct.telekin`) records connections and modes. What you mapped and which app is in
   front is logged only as a private value, which the system log stores redacted.
@@ -38,7 +40,8 @@ This is a personal project. Its author uses it every day; there is no support an
 
 ## Requirements
 
-- To build: Xcode 26 or later (Swift 6 toolchain; the connection overlay uses the macOS 26 glass API, behind
+- To build: git (the build number is the commit count, from `git rev-list`), so build from a clone, not from a
+  source archive; the Xcode command line tools; and Xcode 26 or later (Swift 6 toolchain; the connection overlay uses the macOS 26 glass API, behind
   `#available`). Built and tested here with Xcode 27.2 on macOS 27.2; Xcode 26 itself is untested.
 - To run: macOS 14 or later (`Package.swift`). The glass overlay look needs macOS 26; older systems get a plain one.
 - Signing: an Apple Development certificate (a free Personal Team in Xcode is enough) keeps the Accessibility grant
@@ -57,6 +60,8 @@ make clean     # remove build/ and .build/
 ```
 
 `make app SIGN_IDENTITY="Some Certificate"` signs with another identity (a part of the certificate's name is enough).
+With more than one "Apple Development" certificate in the keychain `codesign` stops as ambiguous: pass the full name
+as `security find-identity -v -p codesigning` prints it, for example `SIGN_IDENTITY="Apple Development: Jane Doe (ABCDE12345)"`.
 On first start, grant Accessibility in System Settings > Privacy & Security > Accessibility.
 
 ## How this repo came about
@@ -70,7 +75,8 @@ AI coding agents built Telekin from the specification in `spec/`. The folders an
 - `.claude/` and `CLAUDE.md`: the agents' working rules
 - `docs/DECISIONS.md`: the decision log and the per-version notes
 
-This version was built from spec 1.5.1, source commit `26b67713a79e7cbc9bd29a74691bb5191315ec2d`.
+This version was built from spec 1.5.1, source commit `f2f076c0ca3e21370bcbe9c1880a41896992f40a`. That commit belongs
+to the separate repository the spec is written in, not to this one; `spec/SOURCE.md` names it too.
 
 ## Credits
 

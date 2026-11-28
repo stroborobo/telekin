@@ -391,7 +391,7 @@ enum LiveCheck {
         let idleMs = (cpuMilliseconds(app.processIdentifier) ?? 0) - idleStart
         if let why = await interrupted() { return await finish(why) }
         // The same sweep for every build, in window coordinates: where the first 6 rows of these settings lie in a
-        // 1000 × 520 window (measured on the fixed build). Rows can't anchor it: 1.5.0 exposes only 2 of its
+        // 1000 × 520 window. Rows can't anchor it: Accessibility exposes only 2 of its
         // "Enabled" switches to Accessibility, the last two.
         let top = page.frame.minY + 135
         let bottom = min(top + 180, page.frame.maxY - 20)

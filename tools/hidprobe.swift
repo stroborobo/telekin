@@ -1,4 +1,4 @@
-// Raw HID probe, copied from experiments/joycon-f12 (see README.md).
+// Raw HID probe: logs a Joy-Con's raw input reports (see `make probe`).
 // GameController drops R, ZR and the stick click of a single Joy-Con. This reads
 // the Joy-Con's input reports through IOKit instead, without opening it
 // exclusively, and logs every change of the button bytes.

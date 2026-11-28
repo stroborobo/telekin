@@ -1,25 +1,15 @@
-# Telekin 1.5.1 tasks
+# Telekin 1.5.1 review points
 
-Commands: `make test`, `make check`, `make app`.
-
-- [x] A1 Unreadable settings file never overwritten (tests: unreadable, failed move-aside, no save after)
-- [x] A2 Unknown-field check independent of array order; modifier sets written sorted (test with old file)
-- [x] A3 Reject duplicate device type and duplicate mapping ids; clamp dead zone both ends
-- [x] A4 Accept explicit defaults (`extraModifiers: []`, `family: joyCon`)
-- [x] B5 Button-up click count of its own button
-- [x] B6 Joy-Con battery clamp
-- [x] B7 Remove wasted mouse speed computation, redundant branch in Layers
-- [x] B8 Move doc line to `recordingDropsStick`
-- [x] B16 JoyConDecoder doc comment true, side verified
-- [x] C9 Private logging of mappings and front app in release
-- [x] C10 Zero Joy-Con stick on disconnect
-- [x] C11 KeyRecording deinit; JoyConHID callback unregistered before buffer freed
-- [x] C12 Clear storage error after a successful save
-- [x] C13 Test for SettingsHostingView.cursorUpdate
-- [x] D14 Bundle id `de.kbct.telekin`
-- [x] D15 Comments without name, report numbers, dates, design numbers
-- [x] D17 Neutral app names in previews and tests
-- [x] D18 Placeholders for Bluetooth addresses in one report
-- [x] E19 Signing identity variable, ad hoc fallback
-- [x] E20 README rewrite, `docs/DECISIONS.md`
+- [x] 21 Match modifier elements by value (gamepad test, both orders)
+- [x] 22 KeyCombo modifiers in fixed order; test that fails without the fix
+- [x] 23 `.keyNotTypable` logs privately
+- [x] 24 Message says changes are not saved until the file is gone or readable
+- [x] 25 Tests: unknown key inside a modifier element; dead zone high end
+- [x] 26 Item 15 leftovers
+- [x] 27 Info.plist 1.5.1
+- [x] 28 No `experiments/joycon-f12`
+- [x] 29 README names the preferences file
+- [x] 30 README: git, command line tools, spec commit not of this repo
+- [x] 31 DECISIONS.md fixes
+- [x] 32 README: SIGN_IDENTITY with the full name
 - [x] Report

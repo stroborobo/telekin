@@ -12,7 +12,7 @@ private func makeStore() throws -> Store {
 
 private let finder = RunningApp(bundleID: "com.apple.finder", name: "Finder")
 
-/// a closed Settings window hears of nothing, however many events arrive.
+/// A closed Settings window hears of nothing, however many events arrive.
 @Test func aHiddenWindowIsToldOfNoChange() throws {
     let store = try makeStore()
     for i in 0..<50 {
@@ -23,7 +23,7 @@ private let finder = RunningApp(bundleID: "com.apple.finder", name: "Finder")
     #expect(store.viewNotifications == 0)
 }
 
-/// opening tells the views once; they read the current state and the apps read just then.
+/// Opening tells the views once; they read the current state and the apps read just then.
 @Test func openingTellsTheViewsOnceAndCarriesTheCurrentValues() throws {
     let store = try makeStore()
     store.send(.frontAppChanged("one"))
@@ -61,7 +61,7 @@ private func shownStoreWithMappings() throws -> Store {
     return store
 }
 
-/// with Settings open, live input tells the views nothing.
+/// With Settings open, live input tells the views nothing.
 @Test func liveInputWhileSettingsIsOpenTellsTheViewsNothing() throws {
     let store = try shownStoreWithMappings()
     let before = store.viewNotifications
@@ -73,7 +73,7 @@ private func shownStoreWithMappings() throws -> Store {
     #expect(store.viewNotifications == before)
 }
 
-/// a running input recording shows live input, so a press notifies.
+/// A running input recording shows live input, so a press notifies.
 @Test func aPressDuringAnInputRecordingNotifiesTheViews() throws {
     let store = try shownStoreWithMappings()
     let startNotifications = store.viewNotifications

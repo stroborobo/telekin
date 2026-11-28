@@ -1,31 +1,11 @@
-# Implementation Plan: Telekin 1.5.1, fixes before the first public release
+# Implementation Plan: Telekin 1.5.1, review points 21 to 32
 
-Spec snapshot: source commit `26b6771` (`spec/files/Telekin - Publish fixes.md`, 20 fixes, no feature, no setting).
-The previous plan (spec update 048aec2 and its rounds) is built and lives in git history; this file replaces it.
+Spec snapshot: source commit `f2f076c` (`spec/files/Telekin - Publish fixes.md`, section "Review of the first run").
+The first run's plan (items 1 to 20) is in git history. This is a follow-up run.
 
-## Dependency graph
+- Phase A, code and tests (21 to 25): value-aware matching in the unknown-field check; `KeyCombo` written in menu
+  order; private log of `.keyNotTypable`; message when saving is blocked; sharper tests. Checkpoint: `make test`.
+- Phase B, text (26 to 32): comments, `Info.plist` version, `docs/DECISIONS.md`, `README.md`. Checkpoint: `make test`, `make check`, `make app`.
+- Report.
 
-Settings file (1-4) -> Store (12) -> tests. Core small (5-8, 16) are independent. Shell (9-11, 13) independent.
-Names (14, 15, 17, 18) touch many files; do them after code fixes so line references stay valid. Makefile (19) and
-README (20) last (README quotes the Makefile paths and the bundle id).
-
-## Phases and tasks (vertical: each fix with its test)
-
-- Phase A, settings file: tasks 1-4 (tests in `StorageTests`/`InputFileTests`). Checkpoint: `make test`.
-- Phase B, core small: 5-8, 16. Checkpoint: `make test`.
-- Phase C, shell: 9-13. Checkpoint: `make test`, `make check`.
-- Phase D, names and comments: 14, 15, 17, 18. Checkpoint: `make test`, grep for author name, report numbers, old bundle id.
-- Phase E, build and README: 19, 20, `docs/DECISIONS.md`. Checkpoint: `make app` (signing path), `make test`.
-- Report in `reports/`.
-
-## Risks / decisions
-
-- Fix 1: `load()` must distinguish "file missing" from "unreadable"; on unreadable the Store must not save until the
-  file is fixed. Decision: `Loaded.error` set, and a new `Loaded.writable` flag (false) makes the Store skip saving.
-- Fix 9: privacy in release builds only: mapping and bundle-id lines use `.private` unless DEBUG.
-- Fix 14: bundle id change loses Accessibility grant, login item, UserDefaults; documented in the report.
-- Not touched: `reports/` (except fix 18), `spec/`, `probe/`, `.claude/`, `CLAUDE.md`, git history.
-
-## Open questions
-
-None blocking. Simplifications from planning: none beyond the estimate.
+Open questions: none.

@@ -134,7 +134,7 @@ func everyLeftButtonInSimpleModeIsPressedThenReleased(name: String, byte1: Int, 
 // MARK: stick
 
 /// The direction at every 10° from 0° to 360°: it switches to up at 60°, to left at 150°, to down at 240° and
-/// back to right at 330°, the diagonals held by the hysteresis (measured on the code of 1.2.3).
+/// back to right at 330°, the diagonals held by the hysteresis.
 let circleDirections: [StickDirection] =
     Array(repeating: .right, count: 6) + Array(repeating: .up, count: 9) + Array(repeating: .left, count: 9)
     + Array(repeating: .down, count: 9) + Array(repeating: .right, count: 4)
