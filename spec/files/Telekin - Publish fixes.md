@@ -137,3 +137,63 @@ Name what you did not do and why. Two points only to look at, not to
 change: whether `Permission.swift` can check the grant without creating
 a tap, and whether a full diagonal on the Joy-Con really moves faster
 than the stated maximum (`StickReader.swift:20`).
+
+## Review of the first run
+
+Two readers read the run (commits `c2ba120` to `09b4eba`) against this
+list. All 20 items are done; these points are left. Line numbers are
+from commit `09b4eba`.
+
+21. Item 2 still fails for the file it was written for
+    (`SettingsFile.swift:184`): each original array element takes the
+    first re-encoded element that has all its keys, values are not
+    compared. With modifiers `[button, gamepad stick direction]` in the
+    file and `[direction, button]` re-encoded, the button takes the
+    direction's element and the direction finds none with a `stickID`:
+    the file is moved aside. Match so that this can't happen, and test
+    it with a gamepad file (a button plus a stick direction with
+    `stickID`, both orders).
+22. Stable bytes (item 2) for every set, not only a mapping's
+    modifiers: `KeyCombo.modifiers` (`KeyCombo.swift:7`) is still
+    written in set order. The test
+    `theSameSettingsAreAlwaysWrittenAsTheSameBytes` must fail without
+    the fix: use key combinations with several modifiers and compare
+    against fixed expected bytes or an order the process can't keep by
+    luck.
+23. Item 9: `ActionOutput.swift:32` (`.keyNotTypable`) still logs the
+    mapped key and label as public.
+24. Item 1: when the file can neither be read nor moved aside, the
+    message must say that changes are not saved until the file is gone
+    or readable (`SettingsFile.swift:103`, `Store.swift:111`).
+25. Tests that say more than they test:
+    `aRealUnknownFieldInsideAModifierListIsStillFound` puts the unknown
+    key at the mapping, not inside a modifier element;
+    `aDeadZoneIsClampedAtBothEnds` tests only the negative end.
+26. Item 15 leftovers: `MappingRowView.swift:390`, `LiveCheck.swift:394`,
+    `HoverProbeTests.swift:8`, `JoyConReportTests.swift:137` still carry
+    measuring history; comments in `HiddenWindowTests` that lost their
+    rule number now start in lowercase.
+27. The app's version: `Info.plist` still says 1.5.0; the spec is 1.5.1.
+28. `experiments/joycon-f12` is still named in `docs/DECISIONS.md:58`
+    and `tools/hidprobe.swift:1`; it is not in this repo.
+29. `README.md:23` says the app writes "nothing else": it also writes
+    its preferences (`~/Library/Preferences/de.kbct.telekin.plist`,
+    from `FirstStart.swift:7`). Name it.
+30. `README.md`: say that the build needs git (the build number comes
+    from `git rev-list`) and the Xcode command line tools; `README.md:73`
+    calls the spec's source commit a commit without saying it is not
+    one of this repo.
+31. `docs/DECISIONS.md`: line 11 is stale ("1.5.0", "490 unit tests",
+    "Not published yet"); line 47 says no Input Monitoring is needed
+    while the README says untested: make them agree on "untested";
+    line 7 names a folder outside this repo; typos at line 24
+    ("pill .") and line 80 (a stray "», +").
+32. `Makefile:10`: with more than one "Apple Development" certificate
+    `codesign` fails as ambiguous. One line in the README on passing
+    `SIGN_IDENTITY` with the full name is enough if it is not there
+    yet; no detection logic.
+
+Answer to the report's question: the left Joy-Con's full report layout
+was not measured separately (only its simple-mode table was); the
+comment stays as written.
+

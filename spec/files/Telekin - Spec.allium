@@ -225,7 +225,13 @@ entity KnownDeviceType {
 -- take) is not the same as a missing file. Telekin moves it aside and
 -- says so; if it can neither read nor move it, Telekin starts empty,
 -- says so, and writes no settings until the file is gone or readable,
--- so the next change never overwrites it.
+-- so the next change never overwrites it; the message says that changes
+-- are not saved until then.
+-- What a file may look like: the order of a mapping's modifiers means
+-- nothing, a default may be spelled out (family "joyCon", an empty list
+-- of extra modifiers), and a mapping's id is unique in the whole file,
+-- not only within its device type. Telekin writes the same settings as
+-- the same bytes, whatever order a set had in memory.
 
 -- An app the user set up for mappings of its own, e.g. Claude or World
 -- of Warcraft. One list for all device types.
