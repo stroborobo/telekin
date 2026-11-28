@@ -9,7 +9,7 @@ private func report(_ b1: UInt8 = 0, _ b2: UInt8 = 0, hat: UInt8 = 8) -> [UInt8]
 
 private let rightJoyCon = JoyConLayout.right
 
-// Measured 2026-10-14 on Bo's right Joy-Con (each button three times).
+// Measured on a right Joy-Con (each button three times).
 @Test(arguments: [
     ("Y", 0x08, 0), ("A", 0x01, 0), ("X", 0x02, 0), ("B", 0x04, 0), ("SL", 0x10, 0), ("SR", 0x20, 0),
     ("ZR", 0, 0x80), ("R", 0, 0x40), ("+", 0, 0x02), ("Home", 0, 0x10), ("Stick press", 0, 0x08),
@@ -49,7 +49,7 @@ func theHatGoesClockwiseFromLeftOnTheRightJoyCon(value: Int, expected: Hat) {
     #expect(rightJoyCon.decodeSimple([0x3F, 0, 0]) == nil)
 }
 
-// Measured 2026-10-18 on Bo's left Joy-Con (each button three times): the
+// Measured on a left Joy-Con (each button three times): the
 // arrows are the right Joy-Con's face buttons turned by half a circle.
 @Test(arguments: [
     ("Left", 0x01, 0), ("Down", 0x02, 0), ("Up", 0x04, 0), ("Right", 0x08, 0), ("SL", 0x10, 0), ("SR", 0x20, 0),

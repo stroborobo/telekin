@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import TelekinCore
 
-// Mappings for one app that lie over the general ones (spec 1.3.0, DD-25).
+// Mappings for one app that lie over the general ones (spec 1.3.0).
 
 private let wow = "com.blizzard.worldofwarcraft"
 private let claude = "com.anthropic.claudefordesktop"

@@ -26,7 +26,7 @@ fi
 make app >/dev/null || { echo "live-check: make app failed; nothing checked or installed"; exit 1; }
 check before "$@"
 before=$?
-# Stop before installing when the first check could not run as meant (Bo's input, no grant, Telekin not running).
+# Stop before installing when the first check could not run as meant (the user's input, no grant, Telekin not running).
 if grep -qE "SETUP INVALID|real input|deadline" "$dir/live-check-before.log"; then
   echo "live-check: the check before the install did not run through; not installed"
   exit 1

@@ -5,15 +5,15 @@ import TelekinCore
 /// Holds the app state, runs every event through the core reducer, hands the
 /// outputs to the shell and saves the settings when they change.
 final class Store: ObservableObject {
-    // No @Published: the views must hear of a change only while Settings is open (R8). The window is only hidden on
-    // close (AD-7), so its views stay subscribed; measured on 1.4.1 every controller input re-rendered them (~60 % CPU).
+    // No @Published: the views must hear of a change only while Settings is open. The window is only hidden on
+    // close, so its views stay subscribed; before this, every controller input re-rendered them (~60 % CPU).
     private(set) var state: AppState { willSet { if settingsShown, viewsHear(of: state, newValue) { notifyViews() } } }
     /// Shown on top of Settings: the settings file could not be read or saved.
     private(set) var storageError: String? { willSet { notifyViews() } }
     /// The running apps with a Dock icon, read when they can change (an app starts or quits, Settings opens) and
-    /// handed to the views as a value: a view body runs no system query (R8).
+    /// handed to the views as a value: a view body runs no system query.
     private(set) var runningApps: [RunningApp] { willSet { notifyViews() } }
-    /// The apps' icons, as values, read with the running apps (R8: no closure in a view reaches the system).
+    /// The apps' icons, as values, read with the running apps: no closure in a view reaches the system.
     private(set) var directory: AppDirectory { willSet { notifyViews() } }
 
     /// A row the list should show the user (layers.follow_row): select it,
@@ -74,7 +74,7 @@ final class Store: ObservableObject {
     }
 
     /// The window opens or closes. Opening tells the views once, so they show the current state at once; the view
-    /// itself is not rebuilt (AD-7).
+    /// itself is not rebuilt.
     func setSettingsShown(_ shown: Bool, runningApps apps: [RunningApp], directory icons: AppDirectory = .none) {
         guard shown != settingsShown else { return }
         if shown {

@@ -4,7 +4,7 @@ import TelekinCore
 /// The settings of the controller itself, not of its mappings: the stick mode
 /// and the dead zone. A self-contained block that only reads and writes the
 /// device type's own settings, so it can move to its own page later without
-/// anything else depending on where it sits (DD-17).
+/// anything else depending on where it sits.
 struct ControllerSettings: View {
     let settings: DeviceSettings
     /// Only a configured device type has settings to change.

@@ -5,7 +5,7 @@ import TelekinCore
 @testable import Telekin
 
 /// The Settings window skips a cursor update that would only set the arrow again: with a customized pointer each
-/// such set re-renders the pointer image (~5 ms, report 1300). Only while the window is key, so a cursor another
+/// such set re-renders the pointer image (~5 ms). Only while the window is key, so a cursor another
 /// window or app left behind is still put right by the next update.
 @MainActor
 struct SettingsCursorSkip {

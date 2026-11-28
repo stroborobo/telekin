@@ -112,8 +112,8 @@ enum AppKitCounts {
 enum HIDDriver {
     /// Tags the probe's own events (`eventSourceUserData`), as `ActionOutput` tags Telekin's.
     static let marker: Int64 = 0x7E1E_0B0B
-    /// An hour without input: Bo is away, not just reading.
-    /// `--min-idle=N` lowers it for a run Bo starts by hand and keeps their hands off for.
+    /// An hour without input: the user is away, not just reading.
+    /// `--min-idle=N` lowers it for a run the user starts by hand and keeps their hands off for.
     nonisolated(unsafe) static var idleNeeded = 3600.0
 
     /// The idle time the run needs: `--min-idle=N` (whole seconds, 1 to 3600) or an hour; nil when N is invalid.
@@ -137,7 +137,7 @@ enum HIDDriver {
 
     /// Seconds since the last input of any kind in the HID system state (`kCGAnyInputEventType`): the idle time
     /// that IOHIDSystem's `HIDIdleTime` also reports, read through CoreGraphics because the UI module may not import
-    /// IOKit (architecture rule R5). Events the probe posts count too, so it is read only before the first post.
+    /// IOKit. Events the probe posts count too, so it is read only before the first post.
     nonisolated static func idleSeconds() -> Double? {
         guard let any = CGEventType(rawValue: ~0) else { return nil }
         return CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: any)
@@ -145,7 +145,7 @@ enum HIDDriver {
 
     static var cursor: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
-    /// Why a run stops: Bo's own input, or the probe's posted move not (yet) under the cursor.
+    /// Why a run stops: the user's own input, or the probe's posted move not (yet) under the cursor.
     enum Stop: Equatable {
         case realInput(String)
         case notArrived(String)
@@ -204,7 +204,7 @@ enum HIDDriver {
 
     /// Key events (`--live-check`: Escape; ⌘⇥ as ⌘ down, ⇥ down, ⇥ up, ⌘ up), posted at the HID tap 20 ms apart.
     /// Keys count as real input in `check()`, so the watch restarts 0.3 s after the last one: only a key, click or
-    /// scroll after that is Bo's.
+    /// scroll after that is the user's.
     static func keys(_ steps: [(code: CGKeyCode, down: Bool, flags: CGEventFlags)]) async {
         let source = CGEventSource(stateID: .hidSystemState)
         for step in steps {
@@ -218,7 +218,7 @@ enum HIDDriver {
         since = Date().addingTimeInterval(0.3)
     }
 
-    /// Moves the cursor out of the window before the idle control, so Bo need not park it: to the main screen's
+    /// Moves the cursor out of the window before the idle control, so the user need not park it: to the main screen's
     /// corner diagonally opposite the window's centre, 20 pt in. Counts as the probe's own position from then on, so
     /// a real mouse move during the idle control aborts the run as usual.
     static func park(awayFrom window: NSWindow) {
@@ -284,7 +284,7 @@ enum PointerProbe {
         // Steps separated by `Task.sleep`, so the app's own run loop keeps running between them (no nested loops):
         // launch finishes, activation and events arrive the normal way.
         // `--request-access`: asks macOS once for the right to post events (its own dialog, which also lists TelekinProbe
-        // under Accessibility), then ends; run only while Bo is at the Mac.
+        // under Accessibility), then ends; run only while the user is at the Mac.
         if arguments.contains("--request-access") {
             let granted = CGPreflightPostEventAccess() || CGRequestPostEventAccess()
             print("PROBE pointer: --request-access: \(granted ? "granted" : "grant needed: allow TelekinProbe in the dialog or under Accessibility, then rerun"); RESULT \(granted ? "PASS" : "FAIL")")
@@ -294,7 +294,7 @@ enum PointerProbe {
         Task { @MainActor in
             // `--wait-idle`: waits (no window yet) until nobody has used the Mac for an hour, at most until 08:00, then
             // runs once. Without the right to post events it fails at once instead of waiting all night.
-            // `--min-idle=N` alone waits the same way, but 30 s at most: Bo has just said "hands off".
+            // `--min-idle=N` alone waits the same way, but 30 s at most: the user has just said "hands off".
             let quick = !arguments.contains("--wait-idle") && arguments.contains { $0.hasPrefix("--min-idle=") }
             if arguments.contains("--wait-idle") || quick {
                 let failure: String? = !CGPreflightPostEventAccess() ? "no right to post events (run --request-access first)"
@@ -485,7 +485,7 @@ enum PointerProbe {
         window.contentView = host
         window.acceptsMouseMovedEvents = true
         window.isReleasedWhenClosed = false
-        // `--pointer-inside`: the positive control. Bo rests the real pointer in the sidebar (inside the window, off the
+        // `--pointer-inside`: the positive control. the user rests the real pointer in the sidebar (inside the window, off the
         // rows), so the abort guard is off and the window sits at a fixed place: bottom right of the main screen.
         let pointerInside = CommandLine.arguments.contains("--pointer-inside")
         // `--driver=send,post,hid`: a comma-separated choice; send and post without it (hid moves the real cursor).
@@ -541,7 +541,7 @@ enum PointerProbe {
         }
         await pause(0.5)
         if pointerInside {
-            // The window appears only now: Bo gets 5 s to rest the pointer in its sidebar.
+            // The window appears only now: the user gets 5 s to rest the pointer in its sidebar.
             print("PROBE pointer: --pointer-inside: window up, waiting 5 s for the pointer in the sidebar")
             fflush(stdout)
             try? await Task.sleep(for: .seconds(5))

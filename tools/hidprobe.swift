@@ -57,7 +57,7 @@ func homeLightReport(brightness: UInt8, counter: UInt8) -> [UInt8] {
 
 var joyCon: IOHIDDevice?
 var packetCounter: UInt8 = 0
-/// Assumed on at start, since it was on whenever Bo looked.
+/// Assumed on at start, since it was on whenever the user looked.
 var homeLightOn = true
 
 func toggleHomeLight() {

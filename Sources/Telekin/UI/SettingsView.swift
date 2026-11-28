@@ -232,7 +232,7 @@ struct Sidebar: View {
 
 /// The Settings window's cursor: at every row hover change AppKit re-evaluates the cursor, the `cursorUpdate:` climbs
 /// to the window's root hosting view, and that sets the arrow again although it is already showing. With a customized
-/// pointer (Accessibility > Display > Pointer) each such set re-renders the pointer image, ~5 ms (reports 1228, 1300).
+/// pointer (Accessibility > Display > Pointer) each such set re-renders the pointer image, ~5 ms.
 enum SettingsCursor {
     /// Skip only while the window is key: then this window set the current cursor itself. A cursor another window or
     /// app left behind (AppKit's `current` and the screen can disagree) is still put right by the next update.

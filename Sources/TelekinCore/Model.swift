@@ -63,7 +63,7 @@ public func dropCopies(to target: String?, option: Bool, command: Bool) -> Bool 
 }
 
 /// A button the user declared a modifier for one device type, in general (`forApp` nil) or for one app, without a
-/// mapping that uses it (DD-29): while it is held, only mappings that name it fire. A file from before 1.5.0 may
+/// mapping that uses it: while it is held, only mappings that name it fire. A file from before 1.5.0 may
 /// hold a stick direction: it is kept and shown, never counts, and can be removed.
 public struct ExtraModifier: Hashable, Codable, Sendable {
     public var forApp: String?

@@ -3,7 +3,7 @@ import SwiftUI
 import TelekinCore
 
 /// The icons of the apps on this Mac, as values: read when an app can come or go and handed to the views, which
-/// never reach the system themselves (R5, R8).
+/// never reach the system themselves.
 struct AppDirectory {
     var icons: [String: NSImage]
     /// The generic app icon, for an app that can't be found.

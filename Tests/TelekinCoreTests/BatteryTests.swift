@@ -11,7 +11,7 @@ func batteryReport(_ byte: UInt8, id: UInt8 = 0x30, count: Int = 49) -> [UInt8] 
 }
 
 @Test func measuredByteIsLevelSixNotCharging() {
-    // 0x6e measured on the right Joy-Con, 2026-10-22.
+    // 0x6e measured on the right Joy-Con.
     #expect(JoyConLayout.right.decodeBattery(batteryReport(0x6e)) == BatteryReading(level: 6, charging: false))
 }
 

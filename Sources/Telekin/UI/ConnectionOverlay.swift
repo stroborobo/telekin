@@ -16,7 +16,7 @@ struct OverlayContent: Equatable {
 
 /// The device pictures from the designer's SVGs (the only source): the two Joy-Cons, and for any other device (a
 /// gamepad) the generic gamepad.
-/// NSImage drops the SVGs' soft blur shadows, which don't show at this size (DD-21).
+/// NSImage drops the SVGs' soft blur shadows, which don't show at this size.
 private enum DeviceIcon {
     static func image(for name: String) -> NSImage? {
         let file = name == "Joy-Con (L)" ? "JoyConLeft" : name == "Joy-Con (R)" ? "JoyConRight" : "Gamepad"
@@ -38,7 +38,7 @@ private enum DeviceIcon {
 }
 
 /// A small companion to the pill macOS shows when a device connects: the device picture and the battery ring.
-/// No text and no accessibility label (DD-22, DD-23). Public glass only (DD-20).
+/// No text and no accessibility label. Public glass only.
 struct ConnectionOverlayView: View {
     let content: OverlayContent
     @Environment(\.colorScheme) private var scheme
@@ -66,7 +66,7 @@ struct ConnectionOverlayView: View {
 
     @ViewBuilder private var glass: some View {
         if #available(macOS 26, *) {
-            // A faint white tint per mode matches the system pill's lightness over a busy background (DD-20).
+            // A faint white tint per mode matches the system pill's lightness over a busy background.
             Color.clear.glassEffect(.clear.tint(.white.opacity(scheme == .dark ? 0.05 : 0.25)), in: .capsule)
         } else {
             Capsule().fill(.regularMaterial)

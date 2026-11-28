@@ -134,7 +134,7 @@ final class JoyConHID {
         // own mode around now, so the first reports can still correct it.
         send(.fullMode, to: device, what: "full mode")
         // macOS switches the Home LED on (when exactly is unknown, at least
-        // around connecting); Bo wants it off. Repeated, since a send can get
+        // around connecting); the app wants it off. Repeated, since a send can get
         // lost and macOS may switch it on again right after connecting.
         scheduleHomeLightOff(device, after: [0.3, 1.0, 5.0])
     }

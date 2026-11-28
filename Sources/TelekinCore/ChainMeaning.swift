@@ -4,7 +4,7 @@ import Foundation
 /// only in its own scope. The one place that says so.
 func isInScope(_ forApp: String?, _ scope: String?) -> Bool { forApp == nil || forApp == scope }
 
-/// What a mapping's chain means for it in one scope (R10).
+/// What a mapping's chain means for it in one scope.
 public struct ChainMeaning: Equatable, Sendable {
     /// An input can fire it now: active, not replaced, general or the scope's.
     public let applies: Bool
@@ -19,7 +19,7 @@ public struct ChainMeaning: Equatable, Sendable {
 }
 
 extension DeviceSettings {
-    /// R10: the one function that says what a chain means. `scope` is the app in front (the reducer), the shown
+    /// The one function that says what a chain means. `scope` is the app in front (the reducer), the shown
     /// part (the views), or a move's or copy's target (`conflicts`). Computed fresh on every call, with no cache: a
     /// stale answer would fire the wrong key. Two mappings have the same chain when modifiers and input are equal
     /// (a free stick and a direction of the same stick are different inputs).

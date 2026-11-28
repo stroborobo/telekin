@@ -4,7 +4,7 @@ import SwiftUI
 import TelekinCore
 
 /// `--live-check` (debug builds; `make live-check` starts it from the probe bundle): checks the INSTALLED Telekin from
-/// outside, the way Bo would by hand (report 1313). It opens Settings through the status item's menu (Accessibility),
+/// outside, the way the user would by hand. It opens Settings through the status item's menu (Accessibility),
 /// finds the rows by their "Enabled" switches, checks the window title and the toolbar's "Add Mapping" button, measures
 /// Telekin's CPU while the real cursor sweeps the rows (HID posts), and runs the cursor cases: after each, the cursor
 /// shown over the rows must be the arrow. The shown cursor is read with `NSCursor.currentSystem`, which counts only
@@ -102,7 +102,7 @@ enum LiveCheck {
         return "other(hot \(Int(shown.hotSpot.x)),\(Int(shown.hotSpot.y)) size \(Int(shown.size.width))x\(Int(shown.size.height)))"
     }
 
-    /// Date and size of Bo's real settings file (stat only; the content is never read). The probe runs with a
+    /// Date and size of the user's real settings file (stat only; the content is never read). The probe runs with a
     /// throwaway home (`CFFIXED_USER_HOME`), so the real home comes from the user database.
     static func settingsStamp() -> String {
         guard let home = getpwuid(getuid())?.pointee.pw_dir else { return "unknown home" }
@@ -210,7 +210,7 @@ enum LiveCheck {
 
     static func settingsWindow(_ app: AXNode) -> AXNode? { app.windows.first { $0.subrole == kAXStandardWindowSubrole } }
 
-    /// Settings through the status item's menu, as Bo opens it; an open window is taken as it is.
+    /// Settings through the status item's menu, as the user opens it; an open window is taken as it is.
     static func openSettings(_ app: AXNode) async -> AXNode? {
         if let window = settingsWindow(app) { return window }
         guard let item = app.node(kAXExtrasMenuBarAttribute)?.children.first else {
@@ -276,7 +276,7 @@ enum LiveCheck {
         }
     }
 
-    /// Nil, or why the check must stop (Bo's input).
+    /// Nil, or why the check must stop (the user's input).
     static func interrupted() async -> String? {
         switch await HIDDriver.check() {
         case .none: return nil

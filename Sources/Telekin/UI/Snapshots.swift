@@ -103,7 +103,7 @@ enum Snapshots {
                 window.appearance = NSAppearance(named: appearance)
                 window.contentViewController = NSHostingController(rootView: item.view)
                 window.setContentSize(item.size)
-                // Never ordered front: nothing appears on screen and Bo's focus stays (UI.yaml previews.rendering).
+                // Never ordered front: nothing appears on screen and the user's focus stays (UI.yaml previews.rendering).
                 window.contentView?.layoutSubtreeIfNeeded()
                 try? await Task.sleep(for: .milliseconds(900))
                 if let view = window.contentView.flatMap({ $0.superview ?? $0 }),
@@ -177,7 +177,7 @@ enum OverlayProbe {
 }
 
 /// The one entry of the debug probes, asked once at start: `--snapshot` or an overlay probe on the command line
-/// starts it and the app then does nothing else. Neither opens Bo's real settings file.
+/// starts it and the app then does nothing else. Neither opens the user's real settings file.
 enum DebugProbes {
     @MainActor static func start(_ arguments: [String]) -> Bool {
         if let directory = Snapshots.directory(in: arguments) {

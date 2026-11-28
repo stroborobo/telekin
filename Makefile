@@ -13,7 +13,7 @@ test:
 
 # Opt-in UI harness (see CLAUDE.md, "UI performance"): the debug build in a small bundle of its own, so it has a
 # real run loop and can become the active app, started with --pointer-probe. It opens a visible, key window and
-# drives the pointer in-process. A throwaway home folder keeps it off Bo's real files. Passes when its output
+# drives the pointer in-process. A throwaway home folder keeps it off the user's real files. Passes when its output
 # says RESULT PASS. PROFILE=1 also records a Time Profiler trace of the sweep (tools/probe-profile.sh, hard time
 # limits, the probe always quits) into build/probe-ui.trace; PROBE_ARGS="--driver=hid" adds launch arguments.
 PROBE_APP := build/TelekinProbe.app
@@ -45,7 +45,7 @@ probe-app: $(SOURCES) Info.plist
 	# for TelekinProbe (needed by --driver=hid to post events) survives rebuilds; an ad-hoc signature would not.
 	codesign --force --sign "Apple Development" --entitlements tools/probe.entitlements $(PROBE_APP)
 
-# NOBUILD=1: starts the bundle as it is (built before with `make probe-app`, same FOCUS), so a run Bo waits for
+# NOBUILD=1: starts the bundle as it is (built before with `make probe-app`, same FOCUS), so a run the user waits for
 # starts at once and keeps the CDHash whose Accessibility grant was checked.
 probe-ui: $(if $(NOBUILD),,probe-app)
 	@test -d $(PROBE_APP) || { echo "probe-ui: no $(PROBE_APP); run make probe-app first"; exit 1; }
@@ -66,8 +66,8 @@ check:
 $(BIN): $(SOURCES)
 	swift build -c release --product Telekin
 
-# live-check: Bo's manual check of report 1313, automated, against the INSTALLED Telekin (LiveCheck.swift, run from
-# the probe bundle without FOCUS; takes focus, opens Settings and moves the real cursor for ~40 s: only on Bo's go).
+# live-check: a manual check of the Settings window's cursor, automated, against the INSTALLED Telekin (LiveCheck.swift, run from
+# the probe bundle without FOCUS; takes focus, opens Settings and moves the real cursor for ~40 s: only on the user's go).
 # INSTALL=1: check, make install, check again. DRY=1: only what needs no focus, window or cursor move.
 live-check: $(if $(NOBUILD),,probe-app)
 	@test -d $(PROBE_APP) || { echo "live-check: no $(PROBE_APP); run make probe-app first"; exit 1; }
@@ -119,7 +119,7 @@ $(APP)/Contents/Resources/Gamepad.svg: spec/files/Telekin\ -\ Gamepad.svg
 	mkdir -p $(@D)
 	cp "spec/files/Telekin - Gamepad.svg" $@
 
-# Signed with Bo's Apple Development certificate (free Personal Team, renewed
+# Signed with the user's Apple Development certificate (free Personal Team, renewed
 # yearly in Xcode): the designated requirement is bundle ID + certificate
 # instead of a code hash, so the Accessibility grant survives rebuilds.
 $(APP)/Contents/_CodeSignature/CodeResources: $(APP)/Contents/MacOS/Telekin $(APP)/Contents/Info.plist \

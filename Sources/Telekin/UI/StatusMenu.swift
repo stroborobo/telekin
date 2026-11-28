@@ -34,7 +34,7 @@ final class StatusMenu: NSObject {
             : NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "Telekin: permission missing")
     }
 
-    /// Bo's menu bar icon as a template image, so macOS tints it for light
+    /// The menu bar icon as a template image, so macOS tints it for light
     /// and dark menu bars; the SF Symbol only if the resource is missing.
     private static let icon: NSImage? = {
         guard let url = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "svg"),

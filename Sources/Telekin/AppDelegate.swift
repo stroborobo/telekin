@@ -15,7 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsClosing: NSObjectProtocol?
     /// Set when the normal start runs. A debug probe run returns before it, and its quit must not create the store.
     private var started = false
-    // Lazy so the debug probe modes (snapshots, overlay probes) never open Bo's real files (the settings file and the
+    // Lazy so the debug probe modes (snapshots, overlay probes) never open the user's real files (the settings file and the
     // label cache): nothing but the normal start and its quit touches the store.
     private lazy var store = Store(file: SettingsFile(url: FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -103,14 +103,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The running apps and the icons of those and of the known apps: read when the apps can change, then handed to
-    /// the views as values (R8).
+    /// the views as values.
     private func appsAndIcons() -> ([RunningApp], AppDirectory) {
         let apps = AppCatalog.running()
         return (apps, AppCatalog.directory(of: Array(Set(apps.map(\.bundleID) + store.state.apps.map(\.bundleID)))))
     }
 
     private func showSettings() {
-        // Opening tells the hidden views once (R8); the running apps are read now, not in a view body.
+        // Opening tells the hidden views once; the running apps are read now, not in a view body.
         let wasHidden = settingsWindow?.isVisible != true
         if wasHidden {
             let (apps, directory) = appsAndIcons()

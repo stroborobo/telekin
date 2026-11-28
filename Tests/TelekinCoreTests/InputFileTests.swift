@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import TelekinCore
 
-// The settings file keeps its format (architecture decision AD-5): an input is written with the `name`, `stick`
+// The settings file keeps its format: an input is written with the `name`, `stick`
 // and `stickID` that version 1.2.4 wrote. `golden` was produced by that version's encoder from the inputs of
 // both Joy-Cons and of a gamepad: "family|name|stick|stickID" ("-" for no stickID).
 

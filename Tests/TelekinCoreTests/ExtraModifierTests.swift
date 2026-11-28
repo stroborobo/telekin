@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import TelekinCore
 
-// Buttons that count as modifiers without a mapping (spec 1.4.0, DD-29).
+// Buttons that count as modifiers without a mapping (spec 1.4.0).
 
 private let wow = "com.blizzard.worldofwarcraft"
 private let claude = "com.anthropic.claudefordesktop"
