@@ -15,7 +15,7 @@ extension DeviceRuntime {
         let order = canonicalOrder(of: deviceType)
         let modifiers = row.modifiers.sorted { (order[$0.input] ?? Int.max) < (order[$1.input] ?? Int.max) }
         let names = modifiers.map { label(of: $0.input).name } + [row.input.map { label(of: $0).name } ?? "No Input"]
-        return names.count == 1 && row.input == nil ? "No Input" : names.joined(separator: " + ")
+        return names.joined(separator: " + ")
     }
 }
 

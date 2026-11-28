@@ -12,8 +12,8 @@ public struct SimpleSample: Equatable, Sendable {
 
 extension JoyConLayout {
     /// Decodes a simple-mode report. The bit table is not the one of the full
-    /// report. Right side measured on 2026-10-14, left side on 2026-10-18
-    /// (each button three times, the hat by turning the stick).
+    /// report. Both sides were measured on real Joy-Cons (each button three
+    /// times, the hat by turning the stick).
     public func decodeSimple(_ report: [UInt8]) -> SimpleSample? {
         guard report.count >= 4, report[0] == 0x3F else { return nil }
         let table = side == .right ? Self.simpleRight : Self.simpleLeft

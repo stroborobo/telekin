@@ -22,6 +22,10 @@ func batteryReport(_ byte: UInt8, id: UInt8 = 0x30, count: Int = 49) -> [UInt8] 
     }
 }
 
+@Test func aLevelAboveFullIsClampedToFull() {
+    #expect(JoyConLayout.right.decodeBattery(batteryReport(0xee)) == BatteryReading(level: 8, charging: false))
+}
+
 @Test func chargingBitIsTheChargingFlag() {
     #expect(JoyConLayout.right.decodeBattery(batteryReport(0x1e)) == BatteryReading(level: 0, charging: true))
     #expect(JoyConLayout.right.decodeBattery(batteryReport(0x9e)) == BatteryReading(level: 8, charging: true))

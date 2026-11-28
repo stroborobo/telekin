@@ -350,10 +350,10 @@ public struct AppState: Equatable, Sendable {
 
     public func known(_ type: DeviceType) -> KnownDeviceType? { devices.first { $0.deviceType == type } }
 
-    /// Shown in the input recording overlay: a stick input will be left out.
     /// What the running input recording has seen so far (live in the sheet).
     public var recordingChain: [Input] { recording != nil ? recogniser.chainSoFar : [] }
 
+    /// Shown in the input recording overlay: a stick input will be left out.
     public var recordingDropsStick: Bool { recording != nil && recogniser.dropsStick }
 
     public func mapping(_ id: UUID) -> Mapping? {

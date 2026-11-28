@@ -102,6 +102,8 @@ public struct ActionEventState: Sendable {
     private var remainder = Point.zero
     private var scrollRemainder = Point.zero
     private var buttonsDown: Set<MouseButton> = []
+    /// The click count each held button was pressed with: its release carries the same one.
+    private var pressCounts: [MouseButton: Int] = [:]
     private var lastClick: Click?
 
     public init() {}
@@ -161,6 +163,7 @@ public struct ActionEventState: Sendable {
 
     private mutating func mouse(_ button: MouseButton, down: Bool, _ env: ActionEnvironment, _ result: inout ActionEventResult) {
         let location = env.cursor()
+        var clickCount = 1
         if down {
             // Presses close together on the same spot count up, so double clicks work.
             let count: Int = if let last = lastClick, last.button == button,
@@ -168,19 +171,22 @@ public struct ActionEventState: Sendable {
                 abs(last.location.x - location.x) < 4, abs(last.location.y - location.y) < 4 { last.count + 1 } else { 1 }
             lastClick = Click(button: button, at: env.now, location: location, count: count)
             buttonsDown.insert(button)
+            pressCounts[button] = count
+            clickCount = count
         } else {
             buttonsDown.remove(button)
+            clickCount = pressCounts.removeValue(forKey: button) ?? 1
         }
-        result.events.append(.mouseButton(button, down: down, clickCount: lastClick?.count ?? 1, at: location))
+        result.events.append(.mouseButton(button, down: down, clickCount: clickCount, at: location))
     }
 
     /// One tick of the streams: `seconds` since the last one, `stick` the stick position of a mapping.
     public mutating func tick(seconds: Double, stick: (UUID) -> StickVector) -> [SystemEvent] {
         var events: [SystemEvent] = []
         for (id, effect) in streams {
-            let velocity = StickCurve.velocity(stick(id), maxSpeed: Self.mouseSpeed)
             switch effect {
             case .mouseMove:
+                let velocity = StickCurve.velocity(stick(id), maxSpeed: Self.mouseSpeed)
                 if let event = move(by: Point(x: velocity.x * seconds, y: -velocity.y * seconds)) { events.append(event) }
             case .scroll:
                 let scrollVelocity = StickCurve.velocity(stick(id), maxSpeed: Self.scrollSpeed)

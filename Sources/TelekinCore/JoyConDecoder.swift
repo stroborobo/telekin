@@ -25,8 +25,10 @@ public struct BatteryReading: Equatable, Sendable {
 
 /// One Joy-Con model: where its buttons and stick sit in the full input report
 /// 0x30. Offsets count the report ID as byte 0. Bit layout from community
-/// reverse engineering (dekuNukem/Nintendo_Switch_Reverse_Engineering), right
-/// side verified in experiments/joycon-f12; left side unverified.
+/// reverse engineering (dekuNukem/Nintendo_Switch_Reverse_Engineering). The
+/// right side's full report and both sides' simple reports (`SimpleMode.swift`)
+/// were checked against real Joy-Cons; the left side's full report follows the
+/// notes and was not measured separately.
 public struct JoyConLayout: Equatable, Sendable {
     public let productID: Int
     public let deviceType: DeviceType
@@ -99,7 +101,7 @@ public struct JoyConLayout: Equatable, Sendable {
     /// simple mode carries no battery.
     public func decodeBattery(_ report: [UInt8]) -> BatteryReading? {
         guard report.count > 2, report[0] == 0x30 else { return nil }
-        return BatteryReading(level: Int(report[2] >> 5) * 2, charging: report[2] & 0x10 != 0)
+        return BatteryReading(level: min(8, Int(report[2] >> 5) * 2), charging: report[2] & 0x10 != 0)
     }
 }
 

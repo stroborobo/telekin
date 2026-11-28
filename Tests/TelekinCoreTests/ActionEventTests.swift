@@ -335,3 +335,14 @@ private func stick(_ x: Double, _ y: Double) -> (UUID) -> StickVector { { _ in S
     #expect(tick() == expected(6, -10), "the scroll remainder .75 was kept: 9.375 + .75 = 10.125")
 }
 
+
+@Test func aReleaseCarriesTheClickCountOfItsOwnButton() {
+    var state = ActionEventState()
+    let left = row(.leftClick), right = row(.rightClick)
+    _ = events(&state, .actionStarted(left), env: environment(at: t0))
+    _ = events(&state, .actionEnded(left), env: environment(at: t0 + 0.05))
+    _ = events(&state, .actionStarted(left), env: environment(at: t0 + 0.2))  // the second click of a double click
+    _ = events(&state, .actionStarted(right), env: environment(at: t0 + 0.25))
+    let released = events(&state, .actionEnded(left), env: environment(at: t0 + 0.3))
+    #expect(released == [.mouseButton(.left, down: false, clickCount: 2, at: Point(x: 100, y: 100))])
+}
