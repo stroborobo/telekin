@@ -118,7 +118,7 @@ struct SettingsView: View {
                     Button("Remove Device…") { confirmingRemoval = true }
                         .disabled(currentDevice?.configured != true)
                     if let app = scopeApp {
-                        Button("Remove “\(app.name)”…") {
+                        Button("Remove “\(app.shownName())”…") {
                             if appMappingCount(app) == 0 { removeApp(app) } else { confirmingAppRemoval = true }
                         }
                     }
@@ -136,11 +136,11 @@ struct SettingsView: View {
                 }
             }
         }
-        .confirmationDialog("Remove “\(scopeApp?.name ?? "app")” and its mappings?", isPresented: $confirmingAppRemoval,
+        .confirmationDialog("Remove “\(scopeApp?.shownName() ?? "app")” and its mappings?", isPresented: $confirmingAppRemoval,
                             presenting: scopeApp) { app in
             Button("Remove \(mappings(appMappingCount(app), "Mapping"))", role: .destructive) { removeApp(app) }
         } message: { app in
-            Text("\(mappings(appMappingCount(app), "mapping")) for \(app.name) go, on every controller. The mappings for All Apps stay.")
+            Text("\(mappings(appMappingCount(app), "mapping")) for \(app.shownName()) go, on every controller. The mappings for All Apps stay.")
         }
         // Sidebar plus one full mapping row, so rows never get clipped.
         .frame(minWidth: 940, minHeight: 400)

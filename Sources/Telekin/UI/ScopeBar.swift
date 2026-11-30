@@ -58,7 +58,7 @@ struct ScopeBar: View {
             HStack(spacing: 2) {
                 item(.allApps, label: "All Apps", icon: nil, count: 0)
                 ForEach(shown, id: \.bundleID) { app in
-                    item(.app(app.bundleID), label: app.name, icon: directory.icon(app.bundleID), count: counts[app.bundleID] ?? 0)
+                    item(.app(app.bundleID), label: app.shownName(), icon: directory.icon(app.bundleID), count: counts[app.bundleID] ?? 0)
                 }
                 if !hidden.isEmpty { overflow(hidden) }
                 addMenu
@@ -111,7 +111,7 @@ struct ScopeBar: View {
             ForEach(hidden, id: \.bundleID) { app in
                 let count = counts[app.bundleID] ?? 0
                 Button { scope = app.bundleID } label: {
-                    Label { Text(count > 0 ? "\(app.name)  \(count)" : app.name) } icon: { Image(nsImage: directory.icon(app.bundleID)) }
+                    Label { Text(count > 0 ? "\(app.shownName())  \(count)" : app.shownName()) } icon: { Image(nsImage: directory.icon(app.bundleID)) }
                 }
             }
         } label: {
@@ -145,7 +145,7 @@ struct ScopeBar: View {
         let fixed = 24 + Self.width(of: "All Apps", count: 0, icon: false) + 30
         let overflowWidth: CGFloat = 26
         func fits(_ apps: [KnownApp], reserve: CGFloat) -> Bool {
-            fixed + reserve + apps.reduce(0) { $0 + Self.width(of: $1.name, count: counts[$1.bundleID] ?? 0, icon: true) } <= width
+            fixed + reserve + apps.reduce(0) { $0 + Self.width(of: $1.shownName(), count: counts[$1.bundleID] ?? 0, icon: true) } <= width
         }
         if fits(apps, reserve: 0) { return (apps, []) }
         var shown: [KnownApp] = []

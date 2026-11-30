@@ -34,6 +34,16 @@ public struct KnownApp: Hashable, Codable, Sendable {
         self.includeGeneral = includeGeneral
     }
 
+    /// The name shown everywhere: `name` without a leading vendor prefix ("Microsoft Teams" shows "Teams"). It stays
+    /// whole when nothing is left after the prefix. The stored name is not changed.
+    public func shownName(config: Config = .standard) -> String {
+        for prefix in config.appNamePrefixes where name.hasPrefix(prefix + " ") {
+            let rest = name.dropFirst(prefix.count + 1)
+            if !rest.isEmpty { return String(rest) }
+        }
+        return name
+    }
+
     private enum CodingKeys: String, CodingKey { case bundleID, name, includeGeneral }
 
     /// A file from before 1.6.0 has no `includeGeneral`: every app includes the general ones.
@@ -368,6 +378,17 @@ public struct AppState: Equatable, Sendable {
 
     /// What goes to disk, as a whole. When this changes, the settings file is saved.
     public var settings: [DeviceSettings] { devices.compactMap(\.settings) }
+
+    /// The known apps as the scope bar, its » menu and Move to / Copy to list them: by shown name, as Finder sorts
+    /// names; apps with the same shown name keep the order they were added.
+    public var appsByName: [KnownApp] {
+        apps.enumerated()
+            .sorted { a, b in
+                let order = a.element.shownName().localizedStandardCompare(b.element.shownName())
+                return order == .orderedSame ? a.offset < b.offset : order == .orderedAscending
+            }
+            .map(\.element)
+    }
 
     /// Whether the general mappings and extra modifiers count while `app` is in front (`KnownApp.includeGeneral`);
     /// always for All Apps (nil) and for an unknown app.

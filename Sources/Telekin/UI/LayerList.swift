@@ -118,7 +118,7 @@ struct LayerList<Footer: View>: View {
     /// A row of the shown scope's own (editable) rows.
     private func shownRow(_ id: UUID) -> Mapping? { settings.mappings(forApp: scope).first { $0.id == id } }
 
-    private func appName(_ id: String) -> String { apps.first { $0.bundleID == id }?.name ?? id }
+    private func appName(_ id: String) -> String { apps.first { $0.bundleID == id }?.shownName() ?? id }
 
     private func title(_ layer: Layer) -> some View {
         LayerTitle(layer: layer, runtime: runtime)
@@ -177,7 +177,7 @@ struct LayerList<Footer: View>: View {
         Button(row.enabled ? "Disable" : "Enable") { store.send(.setMappingEnabled(row.id, !row.enabled)) }
         // Left out while no app is known: All Apps would be the only target, where the row already is.
         if !apps.isEmpty {
-            let targets: [(id: String?, name: String)] = [(nil, "All Apps")] + apps.map { ($0.bundleID, $0.name) }
+            let targets: [(id: String?, name: String)] = [(nil, "All Apps")] + apps.map { ($0.bundleID, $0.shownName()) }
             Menu("Move to") {
                 ForEach(targets.filter { $0.id != row.forApp }, id: \.id) { target in
                     Button(target.name) { place(row, target.id, false) }

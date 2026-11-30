@@ -370,3 +370,33 @@ private func without(_ app: String, in state: AppState) -> AppState {
     #expect(settings.tapOnly(own))
     #expect(!settings.tapOnly(own, generalCounts: false))
 }
+
+// MARK: shown name and order (spec 1.6.0)
+
+@Test func aVendorPrefixIsCutFromTheShownName() {
+    #expect(KnownApp(bundleID: "a", name: "Microsoft Teams").shownName() == "Teams")
+    #expect(KnownApp(bundleID: "a", name: "Adobe Photoshop 2026").shownName() == "Photoshop 2026")
+    #expect(KnownApp(bundleID: "a", name: "Google Chrome").shownName() == "Chrome")
+}
+
+@Test func theShownNameStaysWholeWhenNothingOrNoPrefixMatches() {
+    #expect(KnownApp(bundleID: "a", name: "Microsoft ").shownName() == "Microsoft ")
+    #expect(KnownApp(bundleID: "a", name: "Microsoft").shownName() == "Microsoft")
+    #expect(KnownApp(bundleID: "a", name: "MicrosoftTeams").shownName() == "MicrosoftTeams")
+    #expect(KnownApp(bundleID: "a", name: "microsoft Teams").shownName() == "microsoft Teams")
+    #expect(KnownApp(bundleID: "a", name: "Microsoft Adobe Reader").shownName() == "Adobe Reader")
+}
+
+@Test func theStoredNameIsNotChangedByTheShownName() {
+    let app = KnownApp(bundleID: "a", name: "Microsoft Teams")
+    #expect(app.name == "Microsoft Teams")
+}
+
+@Test func theAppsAreListedByShownNameLikeFinderSortsNames() {
+    var state = AppState()
+    state.apps = [KnownApp(bundleID: "1", name: "Wow"), KnownApp(bundleID: "2", name: "Microsoft Teams"),
+                  KnownApp(bundleID: "3", name: "app 10"), KnownApp(bundleID: "4", name: "App 9"),
+                  KnownApp(bundleID: "5", name: "Teams")]
+    // "App 9" before "app 10" (numbers by value); equal shown names keep the order they were added.
+    #expect(state.appsByName.map(\.bundleID) == ["4", "3", "2", "5", "1"])
+}

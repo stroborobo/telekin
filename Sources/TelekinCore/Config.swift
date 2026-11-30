@@ -20,6 +20,10 @@ public struct Config: Equatable, Sendable {
     /// macOS shows its own pill for about 4 s after a connect; Telekin's waits until it is gone.
     public var overlayConnectDelay: TimeInterval = 4.5
 
+    /// Cut from the front of an app's name, with the space after it, for `KnownApp.shownName`; compared
+    /// case-sensitively, the first that fits wins.
+    public var appNamePrefixes = ["Microsoft", "Adobe", "Google"]
+
     /// While recording, the stick counts only when pushed this far, so a
     /// wobble (e.g. clicking the stick) doesn't end up in the chain.
     public var recordingStickPercent = 50

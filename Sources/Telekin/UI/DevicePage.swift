@@ -57,7 +57,7 @@ struct DeviceDetail: View {
                 compatibility.padding(.horizontal, 18)
             } else {
                 LayerList(settings: known.shownSettings, runtime: known.runtime.withoutLiveInput, scope: scope,
-                          apps: store.state.apps, dragged: $dragged, place: place, previewHover: previewHover,
+                          apps: store.state.appsByName, dragged: $dragged, place: place, previewHover: previewHover,
                           store: store, selection: $selection, keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts) {
                     // The stick settings are the device type's, the same in every app: under All Apps only.
                     if scope == nil { stick }
@@ -66,7 +66,7 @@ struct DeviceDetail: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            ScopeBar(scope: $scope, apps: store.state.apps,
+            ScopeBar(scope: $scope, apps: store.state.appsByName,
                      counts: Dictionary(grouping: known.mappings.compactMap(\.forApp)) { $0 }.mapValues(\.count),
                      addable: store.state.addableApps(from: store.runningApps),
                      directory: directory, dragged: dragged, dropTarget: $dropTarget,
@@ -132,7 +132,7 @@ struct DeviceDetail: View {
     /// Moves or copies a row; when the target already has a mapping with the same chain, the alert asks first.
     private func place(_ row: Mapping, _ target: String?, _ copy: Bool) {
         let placement = Placement(row: row, target: target, copy: copy,
-                                  question: "“\(target.flatMap { id in store.state.apps.first { $0.bundleID == id }?.name } ?? "All Apps")” "
+                                  question: "“\(target.flatMap { id in store.state.apps.first { $0.bundleID == id }?.shownName() } ?? "All Apps")” "
                                       + "already has a mapping for \(known.runtime.chainDescription(row)).")
         if known.shownSettings.chainMeaning(of: row, scope: target).conflicts.isEmpty {
             send(placement, replace: false)
