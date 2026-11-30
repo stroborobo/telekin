@@ -121,9 +121,14 @@ device_page:
     items:
       - { id: all_apps, label: All Apps }
       - each: KnownApp
-        label: name
+        label: shown_name
         icon: "the app's icon, small; the generic app icon while the app can't be found"
-        order: as added
+        order: alphabetical by shown_name, as Finder sorts names (localizedStandardCompare); the same order in the » menu and in Move to / Copy to
+        context_menu:
+          - label: "Remove “<app>”…"
+            event: RemoveKnownApp
+            confirm: the same as header.more's Remove “<app>”…
+            then: when the removed app was selected, scope_picker shows All Apps
         count: the number of the app's mappings on this device type, a small muted number after the name; no number at zero
         without_mappings: name and icon dimmed; still selectable, to add the first mapping
       - id: add_app
@@ -191,11 +196,27 @@ layers:
     app:
       description: >
         What the controller does while this app is in front: the app's own
-        mappings and, below them, the general ones.
+        mappings and, below them, the general ones while the app includes
+        them.
       own: the app's mappings in their layers, on top; edited like every row
       general:
         place: below the app's layers, under the header "All Apps"
         shows: the general mappings in their layers
+        include:
+          control: >
+            the same mini switch as a row's enabled switch, in the rows'
+            enabled column, at the start of the header "All Apps"; the
+            header text is its label, no other word
+          event: SetIncludeGeneral
+          on: the general rows below, dimmed, as described here
+          off: >
+            The header with its switch stays; the general rows below it
+            and the general chips in extra_modifiers are not shown. The
+            app's own rows are no longer marked by anything general (no
+            Replaced, no tap badge from a general mapping).
+          default: on; off for an app added while it declares a games category (AddKnownApp)
+          tooltip: none (help none, as for the Compatibility block)
+          note: the only editable control among the general rows; it belongs to the app, not to All Apps
         look: dimmed (secondary); switch, chips and keycaps show their values
         read_only: >
           Not edited here: no menus on chips and keycaps, no switch, no
@@ -219,7 +240,10 @@ layers:
         when: the app has no mappings on this device type
         look: a compact hint above the general rows, not a full-page empty state
         title: "No Mappings for <app>"
-        text: Press + and then the buttons on your controller. The mappings from All Apps below keep working.
+        text: >
+          Press + and then the buttons on your controller. The mappings
+          from All Apps below keep working. While include is off, the last
+          sentence reads: "Nothing from All Apps works here."
       suggestion: "the same list; the general rows as disabled rows in sections after a plain header row"
   extra_modifier_layer:
     when: >
@@ -504,6 +528,12 @@ menus:
         items:
           - { label: Move Mouse, symbol: arrow.up.and.down.and.arrow.left.and.right }
           - { label: Scroll, symbol: arrow.up.and.down }
+      - separator
+      - label: Ignore
+        symbol: nosign
+        when: scope_picker shows an app; under All Apps a row that already has it still shows it
+        effect: ignore
+        note: fits every input, a free stick too; the row shows the symbol and "Ignore" (action.label)
     note: Incompatible effects stay selectable; the row then shows "invalid".
   modifier_menu:
     purpose: Change or remove one modifier of the combination, or add one (from add_modifier).
@@ -680,7 +710,8 @@ extra_modifiers:
       One chip per extra modifier, in canonical input order, with the
       button's symbol as everywhere (menus.input_labels). In an app's view
       the general ones come first, dimmed, with the tooltip "From All
-      Apps."; they are removed under All Apps.
+      Apps."; they are removed under All Apps. They are not shown while
+      the app leaves out the general ones (layers.scope.app.general.include).
     remove: "a small x in the chip while it is hovered, and ⌫ on the focused chip (RemoveExtraModifier); no confirmation"
     add:
       look: a dashed chip with a plus, after the chips
@@ -783,6 +814,7 @@ previews:
     - { id: scope_app, shows: "an app selected among three, two with a count and one without mappings dimmed: its own layers on top, below them All Apps dimmed, one general row marked Replaced, Override on a hovered general row" }
     - { id: scope_drag, shows: "a row dragged onto an app in the scope bar: only what Telekin draws: the target highlighted. Pointer and drag image are the system's and not drawn" }
     - { id: scope_app_empty, shows: "an app without mappings on this device type: the hint above the dimmed general rows" }
+    - { id: scope_app_without_general, shows: "an app with include off: its rows, an Ignore row, the All Apps header with its switch off and nothing below it" }
     - { id: scope_modifiers, shows: "an app with one extra modifier: its chip in the Compatibility block between the app's layers and the All Apps heading, the empty layer for it among the app's layers, the tap badge on the app's mapping for that button" }
   input_recording_overlay:
     - { id: waiting, shows: "nothing pressed yet, countdown running" }
@@ -984,7 +1016,7 @@ decisions:
       Warcraft and Teams
     rejected:
       - { option: "A full set of mappings per app (profiles)", reason: "Every app would need the general ones again, and a change to them in every copy" }
-      - { option: "An app switches a general mapping off", reason: "Not for now, no case for it (Bo, 2026-11-16)" }
+      - { option: "An app switches a general mapping off", reason: "Not for now, no case for it (Bo, 2026-11-16); since 1.6.0 there is one: DD-30" }
   - id: DD-26
     topic: Where an app's mappings are edited
     chosen: >
@@ -1044,3 +1076,37 @@ decisions:
       - { option: "A switch per app between fixed and implicit modifiers", reason: "With a fixed list a mapping whose modifier isn't listed becomes invalid or is added silently; two models side by side" }
       - { option: "A switch on the mapping: only when nothing else is held", reason: "Pressing Menu while the stick is pushed must still work; what counts as nothing else is unclear" }
       - { option: "Adding by pressing the button on the controller", reason: "A menu works while nothing is connected and needs no second recording mode" }
+  - id: DD-30
+    topic: An app where the general mappings are in the way
+    chosen: >
+      Two tools. An app can leave out everything All Apps implies (the
+      general mappings and extra modifiers) by a switch at the start of
+      the "All Apps" header in its view; an app added with a games
+      category starts with it off. For a single input, an app's mapping
+      with the action Ignore replaces the general one and sends nothing
+      (Bo, 2026-11-30)
+    reason: >
+      World of Warcraft reads the gamepad itself, so every general mapping
+      fired on top of its own bindings; switching each off one by one is
+      tedious, and a game is the common case. Ignore covers the single
+      button in an app that otherwise wants the general ones
+    rejected:
+      - { option: "Profiles", reason: "As in DD-25: the general ones again in every copy" }
+      - { option: "Only the games category, no switch", reason: "Bo wants the single app, not the category (2026-11-16); the category is only the default" }
+      - { option: "The switch in the Compatibility block or the ⋯ menu", reason: "Compatibility is about extra modifiers; a menu item hides the state. The header is where the general rows start, and the switch sits where every row has its own" }
+      - { option: "Wording \"Ignore All Apps\" or \"Include All Apps\"", reason: "Off would read as a double negation, and Ignore is the action; the header text alone is the label" }
+  - id: DD-31
+    topic: Order and names of the apps in the scope bar
+    chosen: >
+      Alphabetical by the shown name; the shown name cuts a fixed vendor
+      prefix (Microsoft, Adobe, Google): "Microsoft Teams" shows "Teams".
+      Remove also from the app's context menu (Bo, 2026-11-30)
+    reason: >
+      "As added" made the order depend on history; macOS has no short name
+      field (CFBundleName gives "Microsoft Teams" and "Wow", checked
+      2026-11-30); removing was only in the toolbar's ⋯ menu, where Bo
+      didn't find it
+    rejected:
+      - { option: "Rename per app", reason: "Not worth it to Bo; the prefix list covers the case" }
+      - { option: "By mapping count", reason: "Items would jump while editing" }
+      - { option: "Manual order by dragging", reason: "More to build, and dragging onto the bar already copies rows" }
