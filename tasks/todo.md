@@ -1,6 +1,5 @@
-# Telekin 1.7.0
+# Telekin 1.7.1
 
-- [x] T1 `ListArea` in the core, tested
-- [x] T2 Drop areas in an app's view, shared drop handler
-- [x] T3 Preview and snapshot `list_drag`
-- [x] T4 Version, README, DECISIONS, report
+- [ ] T1 One drop rule in the core, tested
+- [ ] T2 Delegate and handler use it; single highlight; drag end clears; overlay outline
+- [ ] T3 Snapshot before/after, version, docs, report
