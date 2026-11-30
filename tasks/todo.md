@@ -19,7 +19,7 @@
 - Files: SettingsFile.swift, tests (S)
 
 ## Checkpoint: Core
-- [ ] `make test` green
+- [x] `make test` green
 
 ## T4 shownName and alphabetical order (dep: none)
 - [ ] `Config.appNamePrefixes`; `KnownApp.shownName` (first prefix + space, case-sensitive, whole name if nothing left)

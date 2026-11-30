@@ -22,7 +22,7 @@ This is a personal project. Its author uses it every day; there is no support an
 - It registers itself as a login item only if you switch "Open at login" on.
 - It writes these files, and nothing else outside its own app bundle:
   - `~/Library/Application Support/Telekin/settings.json` and its backups (`settings.broken-*.json` when a file could
-    not be read, `settings.v1.json` to `settings.v3.json` when an older file was migrated)
+    not be read, `settings.v1.json` to `settings.v4.json` when an older file was migrated)
   - `~/Library/Logs/Telekin/battery.log`, a battery diagnostics log that **grows without a limit**
   - `~/Library/Caches/Telekin/gamepad-labels.json`, what a gamepad described last
   - `~/Library/Preferences/de.kbct.telekin.plist`, the system's preferences file of the app (one flag, whether it has
@@ -75,7 +75,7 @@ AI coding agents built Telekin from the specification in `spec/`. The folders an
 - `.claude/` and `CLAUDE.md`: the agents' working rules
 - `docs/DECISIONS.md`: the decision log and the per-version notes
 
-This version was built from spec 1.5.1, source commit `f2f076c0ca3e21370bcbe9c1880a41896992f40a`. That commit belongs
+This version was built from spec 1.6.0, source commit `b53fb0712deee12f11b7167c258e99b322d76325`. That commit belongs
 to the separate repository the spec is written in, not to this one; `spec/SOURCE.md` names it too.
 
 ## Credits
