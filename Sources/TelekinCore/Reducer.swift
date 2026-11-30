@@ -44,7 +44,11 @@ public enum Event: Equatable, Sendable {
     /// macOS names another app as frontmost (its bundle identifier; nil for an app without one).
     case frontAppChanged(String?)
     /// An app chosen from the running ones gets mappings of its own.
-    case addKnownApp(bundleID: String, name: String)
+    /// `isGame`: the app declares a games category; it reads the controller itself, so it starts without the general
+    /// mappings (`SetIncludeGeneral` switches them on).
+    case addKnownApp(bundleID: String, name: String, isGame: Bool)
+    /// An app leaves out the general mappings and extra modifiers, or takes them in again.
+    case setIncludeGeneral(bundleID: String, include: Bool)
     /// Removes the app and its mappings on every device type.
     case removeKnownApp(String)
     /// Moves a mapping to an app, or back to the general ones (nil). `replace` removes the target's mappings on the
@@ -291,9 +295,13 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
             for key in next.devices[d].runtime.taps.keys { next.devices[d].runtime.taps[key]?.interrupted = true }
         }
 
-    case let .addKnownApp(bundleID, name):
+    case let .addKnownApp(bundleID, name, isGame):
         guard bundleID != next.ownBundleID, !next.apps.contains(where: { $0.bundleID == bundleID }) else { break }
-        next.apps.append(KnownApp(bundleID: bundleID, name: name))
+        next.apps.append(KnownApp(bundleID: bundleID, name: name, includeGeneral: !isGame))
+
+    case let .setIncludeGeneral(bundleID, include):
+        guard next.recording == nil, let index = next.apps.firstIndex(where: { $0.bundleID == bundleID }) else { break }
+        next.apps[index].includeGeneral = include
 
     case let .removeKnownApp(bundleID):
         guard next.recording == nil, next.apps.contains(where: { $0.bundleID == bundleID }) else { break }

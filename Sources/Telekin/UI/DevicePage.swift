@@ -71,7 +71,7 @@ struct DeviceDetail: View {
                      addable: store.state.addableApps(from: store.runningApps),
                      directory: directory, dragged: dragged, dropTarget: $dropTarget,
                      add: { app in
-                         store.send(.addKnownApp(bundleID: app.bundleID, name: app.name))
+                         store.send(.addKnownApp(bundleID: app.bundleID, name: app.name, isGame: app.isGame))
                          scope = app.bundleID
                      },
                      drop: { id, target, copy in

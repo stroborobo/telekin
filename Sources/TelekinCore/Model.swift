@@ -25,10 +25,23 @@ public struct KnownApp: Hashable, Codable, Sendable {
     public let bundleID: String
     /// As macOS showed it when the app was added; shown also while the app isn't running.
     public let name: String
+    /// The general mappings and extra modifiers apply while this app is in front. Off: only the app's own do.
+    public var includeGeneral: Bool
 
-    public init(bundleID: String, name: String) {
+    public init(bundleID: String, name: String, includeGeneral: Bool = true) {
         self.bundleID = bundleID
         self.name = name
+        self.includeGeneral = includeGeneral
+    }
+
+    private enum CodingKeys: String, CodingKey { case bundleID, name, includeGeneral }
+
+    /// A file from before 1.6.0 has no `includeGeneral`: every app includes the general ones.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        bundleID = try c.decode(String.self, forKey: .bundleID)
+        name = try c.decode(String.self, forKey: .name)
+        includeGeneral = try c.decodeIfPresent(Bool.self, forKey: .includeGeneral) ?? true
     }
 }
 
@@ -36,10 +49,13 @@ public struct KnownApp: Hashable, Codable, Sendable {
 public struct RunningApp: Hashable, Sendable {
     public let bundleID: String
     public let name: String
+    /// The app declares a games category (`isGameCategory`).
+    public let isGame: Bool
 
-    public init(bundleID: String, name: String) {
+    public init(bundleID: String, name: String, isGame: Bool = false) {
         self.bundleID = bundleID
         self.name = name
+        self.isGame = isGame
     }
 }
 
@@ -77,7 +93,9 @@ public struct ExtraModifier: Hashable, Codable, Sendable {
     private enum CodingKeys: String, CodingKey { case forApp, modifier = "input" }
 
     /// Counts while `scope` (an app, or nil for none) is in front: not a stick input, and general or the scope's.
-    func counts(in scope: String?) -> Bool { !modifier.isStickInput && isInScope(forApp, scope) }
+    func counts(in scope: String?, generalCounts: Bool = true) -> Bool {
+        !modifier.isStickInput && isInScope(forApp, scope, generalCounts: generalCounts)
+    }
 }
 
 /// One row in Settings: modifiers (a set), the input below them, an action.
@@ -214,39 +232,41 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
     }
 
     /// The extra modifiers that count now: the general ones and the front app's.
-    public func applyingExtraModifiers(frontApp: String?) -> Set<Input> {
-        Set(extraModifiers.filter { $0.counts(in: frontApp) }.map(\.modifier.input))
+    public func applyingExtraModifiers(frontApp: String?, generalCounts: Bool = true) -> Set<Input> {
+        Set(extraModifiers.filter { $0.counts(in: frontApp, generalCounts: generalCounts) }.map(\.modifier.input))
     }
 
     /// The extra modifiers a row's view counts, as `modifierRows` does for mappings.
-    private func extraModifierInputs(seenBy row: Mapping, shownFor app: String?) -> Set<Input> {
+    private func extraModifierInputs(seenBy row: Mapping, shownFor app: String?, generalCounts: Bool) -> Set<Input> {
         let scope = row.forApp ?? app
-        return Set(extraModifiers.filter { $0.counts(in: scope) }.map(\.modifier.input))
+        return Set(extraModifiers.filter { $0.counts(in: scope, generalCounts: generalCounts) }.map(\.modifier.input))
     }
 
     /// What an input can fire now: active, not replaced, and general or the front app's.
-    public func applying(frontApp: String?) -> [Mapping] {
-        mappings.filter { chainMeaning(of: $0, scope: frontApp).applies }
+    public func applying(frontApp: String?, generalCounts: Bool = true) -> [Mapping] {
+        mappings.filter { chainMeaning(of: $0, scope: frontApp, generalCounts: generalCounts).applies }
     }
 
     /// The mappings a row's view counts as modifiers, whatever app is in front: a general row under All Apps looks
     /// at the general ones; an app's row, and a general row shown in that app's view, at the general ones and the app's.
-    private func modifierRows(seenBy row: Mapping, shownFor app: String?) -> [Mapping] {
+    private func modifierRows(seenBy row: Mapping, shownFor app: String?, generalCounts: Bool) -> [Mapping] {
         let scope = row.forApp ?? app
-        return mappings.filter { $0.isActive && isInScope($0.forApp, scope) }
+        return mappings.filter { $0.isActive && isInScope($0.forApp, scope, generalCounts: generalCounts) }
     }
 
     /// Fires only on a short press: the input is a modifier in an active mapping the row sees (rule InputReleased).
     /// `app`: the app whose view shows a general row (`layers.scope.app.tap_badge`); nil under All Apps.
-    public func tapOnly(_ row: Mapping, shownFor app: String? = nil) -> Bool {
+    /// `generalCounts`: the row's app includes the general mappings and extra modifiers (`AppState.includesGeneral`).
+    public func tapOnly(_ row: Mapping, shownFor app: String? = nil, generalCounts: Bool = true) -> Bool {
         guard let input = row.input else { return false }
-        return modifierRows(seenBy: row, shownFor: app).contains { $0.modifierInputs.contains(input) }
-            || extraModifierInputs(seenBy: row, shownFor: app).contains(input)
+        return modifierRows(seenBy: row, shownFor: app, generalCounts: generalCounts).contains { $0.modifierInputs.contains(input) }
+            || extraModifierInputs(seenBy: row, shownFor: app, generalCounts: generalCounts).contains(input)
     }
 
     /// The mappings the row sees in which `input` is held as a modifier.
-    public func chainsUsingAsModifier(_ input: Input, seenBy row: Mapping, shownFor app: String? = nil) -> [Mapping] {
-        modifierRows(seenBy: row, shownFor: app).filter { $0.modifierInputs.contains(input) }
+    public func chainsUsingAsModifier(_ input: Input, seenBy row: Mapping, shownFor app: String? = nil,
+                                      generalCounts: Bool = true) -> [Mapping] {
+        modifierRows(seenBy: row, shownFor: app, generalCounts: generalCounts).filter { $0.modifierInputs.contains(input) }
     }
 
     /// The mappings of one scope: an app's, or the general ones (nil).
@@ -349,6 +369,12 @@ public struct AppState: Equatable, Sendable {
     /// What goes to disk, as a whole. When this changes, the settings file is saved.
     public var settings: [DeviceSettings] { devices.compactMap(\.settings) }
 
+    /// Whether the general mappings and extra modifiers count while `app` is in front (`KnownApp.includeGeneral`);
+    /// always for All Apps (nil) and for an unknown app.
+    public func includesGeneral(_ app: String?) -> Bool {
+        app.flatMap { id in apps.first { $0.bundleID == id } }?.includeGeneral ?? true
+    }
+
     public func known(_ type: DeviceType) -> KnownDeviceType? { devices.first { $0.deviceType == type } }
 
     /// What the running input recording has seen so far (live in the sheet).
@@ -364,12 +390,12 @@ public struct AppState: Equatable, Sendable {
     /// The mappings of `type` that apply now, with the app in front. The one place that says so: what
     /// fires, what counts as a modifier, what stays running all ask it.
     public func applyingMappings(of type: DeviceType) -> [Mapping] {
-        known(type)?.settings?.applying(frontApp: frontAppID) ?? []
+        known(type)?.settings?.applying(frontApp: frontAppID, generalCounts: includesGeneral(frontAppID)) ?? []
     }
 
     /// The inputs that are a modifier in a mapping that applies now.
     public func modifierInputs(of type: DeviceType) -> Set<Input> {
-        applyingMappings(of: type).reduce(into: known(type)?.settings?.applyingExtraModifiers(frontApp: frontAppID) ?? []) {
+        applyingMappings(of: type).reduce(into: known(type)?.settings?.applyingExtraModifiers(frontApp: frontAppID, generalCounts: includesGeneral(frontAppID)) ?? []) {
             $0.formUnion($1.modifierInputs)
         }
     }

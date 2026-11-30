@@ -50,7 +50,7 @@ enum AppCatalog {
     static func running() -> [RunningApp] {
         NSWorkspace.shared.runningApplications.compactMap { app in
             guard app.activationPolicy == .regular, !app.isTerminated, let id = app.bundleIdentifier else { return nil }
-            return RunningApp(bundleID: id, name: app.localizedName ?? id)
+            return RunningApp(bundleID: id, name: app.localizedName ?? id, isGame: isGameCategory(GameWatcher.category(of: app)))
         }
     }
 

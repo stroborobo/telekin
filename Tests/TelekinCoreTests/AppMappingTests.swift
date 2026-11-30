@@ -142,8 +142,8 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 // MARK: apps
 
 @Test func anAppIsAddedOnceAndKeptWithoutMappings() {
-    let (state, _) = run(AppState(), [(.addKnownApp(bundleID: mail, name: "Mail"), t0),
-                                      (.addKnownApp(bundleID: mail, name: "Other Name"), t0)])
+    let (state, _) = run(AppState(), [(.addKnownApp(bundleID: mail, name: "Mail", isGame: false), t0),
+                                      (.addKnownApp(bundleID: mail, name: "Other Name", isGame: false), t0)])
     #expect(state.apps == [KnownApp(bundleID: mail, name: "Mail")])
 }
 
@@ -191,7 +191,7 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
 
 @Test func telekinItselfIsNeverAddedAsAnApp() {
     let start = AppState(settings: [], ownBundleID: "de.kbct.telekin")
-    let (state, _) = run(start, [(.addKnownApp(bundleID: "de.kbct.telekin", name: "Telekin"), t0)])
+    let (state, _) = run(start, [(.addKnownApp(bundleID: "de.kbct.telekin", name: "Telekin", isGame: false), t0)])
     #expect(state.apps.isEmpty)
 }
 
@@ -297,4 +297,76 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
     let settings = DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: [general, ignored])
     #expect(settings.applying(frontApp: "com.example.teams").map(\.id) == [ignored.id])
     #expect(settings.applying(frontApp: nil).map(\.id) == [general.id])
+}
+
+// MARK: include_general (spec 1.6.0)
+
+private func without(_ app: String, in state: AppState) -> AppState {
+    var state = state
+    state.apps = state.apps.map { $0.bundleID == app ? KnownApp(bundleID: $0.bundleID, name: $0.name, includeGeneral: false) : $0 }
+    return state
+}
+
+@Test func anAppThatLeavesOutTheGeneralOnesAppliesOnlyItsOwn() {
+    let general = mapping([], .button("A"), key("Return"))
+    let other = mapping([], .button("B"), key("Space"))
+    let own = forApp(mail, mapping([], .button("X"), key("F5")))
+    let state = without(mail, in: world([general, other, own], front: mail))
+    #expect(applying(state) == [own.id])
+    // In another app, and with none in front, the general ones still apply.
+    var notesFront = state; notesFront.frontAppID = notes
+    #expect(applying(notesFront) == [general.id, other.id])
+    var noneFront = state; noneFront.frontAppID = nil
+    #expect(applying(noneFront) == [general.id, other.id])
+}
+
+@Test func aNewAppIncludesTheGeneralOnesAndANewGameDoesNot() {
+    let (state, _) = run(AppState(), [(.addKnownApp(bundleID: mail, name: "Mail", isGame: false), t0),
+                                      (.addKnownApp(bundleID: notes, name: "Notes", isGame: true), t0)])
+    #expect(state.includesGeneral(mail))
+    #expect(!state.includesGeneral(notes))
+}
+
+@Test func theSwitchChangesOnlyItsApp() {
+    let (state, _) = run(world([]), [(.setIncludeGeneral(bundleID: mail, include: false), t0)])
+    #expect(!state.includesGeneral(mail))
+    #expect(state.includesGeneral(notes))
+    let (back, _) = run(state, [(.setIncludeGeneral(bundleID: mail, include: true), t0)])
+    #expect(back.includesGeneral(mail))
+}
+
+@Test func theSwitchDoesNothingWhileRecording() {
+    var state = world([mapping([], nil, nil)])
+    state.recording = InputRecording(id: RecordingID(number: 1), mappingID: state.devices[0].mappings[0].id, deviceType: joyConR, startedAt: t0, startedFromAdd: false)
+    let (after, _) = run(state, [(.setIncludeGeneral(bundleID: mail, include: false), t0)])
+    #expect(after.includesGeneral(mail))
+}
+
+@Test func aRunningGeneralActionEndsWhenTheSwitchTurnsOff() {
+    let general = mapping([], .button("A"), key("Return"))
+    let (_, outputs) = run(world([general], front: mail), [(press("A"), t0), (.setIncludeGeneral(bundleID: mail, include: false), t0 + 1)])
+    #expect(outputs == [.actionStarted(general), .actionEnded(general)])
+}
+
+@Test func aGeneralModifierDoesNotHoldInAnAppThatLeavesItOut() {
+    // General "ZR + A" and "ZR alone": in Mail without general, ZR is no modifier, and A fires nothing.
+    let zrA = mapping([.button("ZR")], .button("A"), key("F5"))
+    let state = without(mail, in: world([zrA], front: mail))
+    #expect(state.modifierInputs(of: joyConR).isEmpty)
+}
+
+@Test func aGeneralExtraModifierDoesNotCountInAnAppThatLeavesItOut() {
+    let a = mapping([], .button("A"), key("Return"))
+    var state = world([a], front: mail)
+    state.devices[0].settings?.extraModifiers = [ExtraModifier(.button("ZR"))]
+    #expect(state.modifierInputs(of: joyConR) == [.button("ZR")])
+    #expect(without(mail, in: state).modifierInputs(of: joyConR).isEmpty)
+}
+
+@Test func tapOnlyIgnoresGeneralModifiersWhereTheAppLeavesThemOut() {
+    let zrA = mapping([.button("ZR")], .button("A"), key("F5"))
+    let own = forApp(mail, mapping([], .button("ZR"), key("F6")))
+    let settings = DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: [zrA, own])
+    #expect(settings.tapOnly(own))
+    #expect(!settings.tapOnly(own, generalCounts: false))
 }

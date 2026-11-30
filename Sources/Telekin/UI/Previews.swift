@@ -29,7 +29,10 @@ enum Sample {
                       apps: [KnownApp] = []) -> AppState {
         var state = AppState(devices: [known] + others)
         state.permissionGranted = granted
-        for app in apps { state = reduce(state, .addKnownApp(bundleID: app.bundleID, name: app.name), now: Date()).0 }
+        for app in apps {
+            state = reduce(state, .addKnownApp(bundleID: app.bundleID, name: app.name, isGame: false), now: Date()).0
+            state = reduce(state, .setIncludeGeneral(bundleID: app.bundleID, include: app.includeGeneral), now: Date()).0
+        }
         return state
     }
 
