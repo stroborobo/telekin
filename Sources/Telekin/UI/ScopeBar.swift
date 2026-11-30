@@ -47,8 +47,9 @@ struct ScopeBar: View {
     let dragged: Mapping?
     @Binding var dropTarget: ScopeTarget?
     let add: (RunningApp) -> Void
-    /// The id this drop carries, the target scope, and whether it copies. The id is checked by the receiver.
-    let drop: (UUID?, String?, Bool) -> Void
+    /// The id this drop carries, the row this drag carried when it was dropped, the target scope, and whether it copies;
+    /// the receiver checks them with `droppedRow`.
+    let drop: (UUID?, Mapping?, String?, Bool) -> Void
     /// Asks to remove an app (`device_page.scope_picker.items` context menu); the confirmation is the window's.
     var remove: (KnownApp) -> Void = { _ in }
 
@@ -107,7 +108,7 @@ struct ScopeBar: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .onDrop(of: [.mappingRow], delegate: ScopeDrop(
-            target: target, dragged: dragged,
+            target: target, dragged: dragged, accepts: { canDrop($0, onto: target.app) },
             highlighted: Binding(get: { dropTarget == target }, set: { if $0 { dropTarget = target } else if dropTarget == target { dropTarget = nil } }),
             drop: drop))
     }
@@ -167,10 +168,10 @@ struct ScopeBar: View {
 struct ScopeDrop: DropDelegate {
     let target: ScopeTarget
     let dragged: Mapping?
+    /// Whether the target takes this row: the one rule in the core (`canDrop`, `ListArea.accepts`).
+    let accepts: (Mapping) -> Bool
     @Binding var highlighted: Bool
-    let drop: (UUID?, String?, Bool) -> Void
-    /// False: the target takes nothing (the All Apps area while the app leaves All Apps out).
-    var enabled = true
+    let drop: (UUID?, Mapping?, String?, Bool) -> Void
 
     private var copies: Bool {
         let flags = NSEvent.modifierFlags
@@ -178,7 +179,7 @@ struct ScopeDrop: DropDelegate {
     }
 
     func validateDrop(info: DropInfo) -> Bool {
-        enabled && info.hasItemsConforming(to: [.mappingRow]) && dragged.map { $0.forApp != target.app } ?? false
+        info.hasItemsConforming(to: [.mappingRow]) && dragged.map(accepts) ?? false
     }
     func dropEntered(info: DropInfo) { if validateDrop(info: info) { highlighted = true } }
     func dropExited(info: DropInfo) { highlighted = false }
@@ -189,10 +190,10 @@ struct ScopeDrop: DropDelegate {
         highlighted = false
         guard validateDrop(info: info), let provider = info.itemProviders(for: [.mappingRow]).first else { return false }
         // Read now: the keys may be let go before the payload arrives.
-        let copies = copies, app = target.app, drop = drop
+        let copies = copies, app = target.app, drop = drop, carried = dragged
         _ = provider.loadDataRepresentation(for: .mappingRow) { data, _ in
             let id = data.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
-            DispatchQueue.main.async { drop(id, app, copies) }
+            DispatchQueue.main.async { drop(id, carried, app, copies) }
         }
         return true
     }

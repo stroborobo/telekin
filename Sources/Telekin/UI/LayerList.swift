@@ -29,7 +29,7 @@ struct LayerList<Footer: View>: View {
     /// The part of the list a dragged row is over, highlighted (`row.drag.list_targets.highlight`).
     @Binding var listTarget: ListArea?
     /// A drop on a list area: the row's id, the target scope, and whether it copies (the scope bar's handler).
-    let drop: (UUID?, String?, Bool) -> Void
+    let drop: (UUID?, Mapping?, String?, Bool) -> Void
     /// Moves (false) or copies (true) a row to an app or to All Apps (nil), asking first on a conflict.
     let place: (Mapping, String?, Bool) -> Void
     /// Previews only: the row drawn as hovered.
@@ -280,20 +280,24 @@ extension View {
     /// One part of the list takes a dragged row (`row.drag.list_targets`) with the scope bar's rules; the whole area is
     /// outlined while the pointer is over it, never a row inside it.
     fileprivate func dropArea(_ area: ListArea, scope: String, includesGeneral: Bool, dragged: Mapping?,
-                              highlighted: Binding<ListArea?>, drop: @escaping (UUID?, String?, Bool) -> Void) -> some View {
+                              highlighted: Binding<ListArea?>, drop: @escaping (UUID?, Mapping?, String?, Bool) -> Void) -> some View {
         let target = ScopeTarget(area.target(inScope: scope))
         let isOver = highlighted.wrappedValue == area
         return self
             .background {
+                if isOver { RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.15)) }
+            }
+            // On top: the cards are opaque and full width, so an outline behind them would show only between them.
+            .overlay {
                 if isOver {
-                    RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.15))
-                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 1.5))
+                    RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 1.5).allowsHitTesting(false)
                 }
             }
             .onDrop(of: [.mappingRow], delegate: ScopeDrop(
                 target: target, dragged: dragged,
+                accepts: { area.accepts($0, inScope: scope, includesGeneral: includesGeneral) },
                 highlighted: Binding(get: { highlighted.wrappedValue == area },
                                      set: { if $0 { highlighted.wrappedValue = area } else if highlighted.wrappedValue == area { highlighted.wrappedValue = nil } }),
-                drop: drop, enabled: area.takesDrops(includesGeneral: includesGeneral)))
+                drop: drop))
     }
 }

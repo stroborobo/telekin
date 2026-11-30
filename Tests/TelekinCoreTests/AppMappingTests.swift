@@ -498,17 +498,43 @@ private let ignore = Action(effect: .ignore, keys: nil)
     #expect(!ListArea.allApps.takesDrops(includesGeneral: false))
 }
 
-@Test func anAreaTakesTheRowsOfTheOtherAreaOnly() {
-    let general = mapping([], .button("A"), key("Return"))
-    let own = forApp(mail, mapping([], .button("B"), key("Space")))
-    #expect(ListArea.app.takes(row: general, inScope: mail))
-    #expect(!ListArea.app.takes(row: own, inScope: mail))
-    #expect(ListArea.allApps.takes(row: own, inScope: mail))
-    #expect(!ListArea.allApps.takes(row: general, inScope: mail))
-}
-
 @Test func theDropDefaultsMatchTheScopeBar() {
     // A general row dropped on the app area copies, an app's row on the All Apps area moves.
     #expect(dropCopies(to: ListArea.app.target(inScope: mail), option: false, command: false))
     #expect(!dropCopies(to: ListArea.allApps.target(inScope: mail), option: false, command: false))
+}
+
+// MARK: one drop rule (1.7.1)
+
+@Test func aRowCanBeDroppedOnEveryScopeButItsOwn() {
+    let general = mapping([], .button("A"), key("Return"))
+    let own = forApp(mail, mapping([], .button("B"), key("Space")))
+    #expect(canDrop(general, onto: mail))
+    #expect(!canDrop(general, onto: nil))
+    #expect(canDrop(own, onto: nil))
+    #expect(canDrop(own, onto: notes))
+    #expect(!canDrop(own, onto: mail))
+}
+
+@Test func theAreasAcceptARowByTheSameRuleAndNothingForAllAppsWhileItIsLeftOut() {
+    let general = mapping([], .button("A"), key("Return"))
+    let own = forApp(mail, mapping([], .button("B"), key("Space")))
+    #expect(ListArea.app.accepts(general, inScope: mail, includesGeneral: true))
+    #expect(ListArea.app.accepts(general, inScope: mail, includesGeneral: false))
+    #expect(!ListArea.app.accepts(own, inScope: mail, includesGeneral: true))
+    #expect(ListArea.allApps.accepts(own, inScope: mail, includesGeneral: true))
+    #expect(!ListArea.allApps.accepts(own, inScope: mail, includesGeneral: false))
+    #expect(!ListArea.allApps.accepts(general, inScope: mail, includesGeneral: true))
+}
+
+@Test func aDropActsOnlyOnTheRowThisDragCarriesWhileItStillExists() {
+    let one = mapping([], .button("A"), key("Return"))
+    let two = mapping([], .button("B"), key("Space"))
+    #expect(droppedRow(payload: one.id, dragged: one, among: [one, two]) == one)
+    // The payload of another row, none, or no drag at all: nothing.
+    #expect(droppedRow(payload: two.id, dragged: one, among: [one, two]) == nil)
+    #expect(droppedRow(payload: nil, dragged: one, among: [one, two]) == nil)
+    #expect(droppedRow(payload: one.id, dragged: nil, among: [one, two]) == nil)
+    // The row is gone meanwhile.
+    #expect(droppedRow(payload: one.id, dragged: one, among: [two]) == nil)
 }

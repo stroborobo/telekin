@@ -12,6 +12,12 @@ extension DeviceRuntime {
     }
 }
 
+/// Where a dragged row is now: over an item of the scope bar or over a part of the list.
+enum DropHighlight: Hashable {
+    case bar(ScopeTarget)
+    case area(ListArea)
+}
+
 struct DeviceDetail: View {
     let known: KnownDeviceType
     @ObservedObject var store: Store
@@ -22,8 +28,8 @@ struct DeviceDetail: View {
     @State private var keyRecordingRow: UUID?
     @State private var keyDrafts: [UUID: Set<KeyModifier>]
     @State private var dragged: Mapping?
-    @State private var dropTarget: ScopeTarget?
-    @State private var listTarget: ListArea?
+    /// What a dragged row is over now: one place at a time, a scope bar item or a part of the list.
+    @State private var highlight: DropHighlight?
     @State private var pending: Placement?
     /// Previews only: the row drawn as hovered.
     private let previewHover: UUID?
@@ -41,8 +47,7 @@ struct DeviceDetail: View {
         _selection = State(initialValue: selection)
         _keyRecordingRow = State(initialValue: keyRecordingRow)
         _keyDrafts = State(initialValue: keyDrafts)
-        _dropTarget = State(initialValue: dropTarget)
-        _listTarget = State(initialValue: listTarget)
+        _highlight = State(initialValue: listTarget.map(DropHighlight.area) ?? dropTarget.map(DropHighlight.bar))
     }
 
     var body: some View {
@@ -62,7 +67,7 @@ struct DeviceDetail: View {
                 compatibility.padding(.horizontal, 18)
             } else {
                 LayerList(settings: known.shownSettings, runtime: known.runtime.withoutLiveInput, scope: scope,
-                          apps: store.state.appsByName, dragged: $dragged, listTarget: $listTarget, drop: dropRow, place: place, previewHover: previewHover,
+                          apps: store.state.appsByName, dragged: $dragged, listTarget: areaHighlight, drop: dropRow, place: place, previewHover: previewHover,
                           store: store, selection: $selection, keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts) {
                     // The stick settings are the device type's, the same in every app: under All Apps only.
                     if scope == nil { stick }
@@ -74,7 +79,7 @@ struct DeviceDetail: View {
             ScopeBar(scope: $scope, apps: store.state.appsByName,
                      counts: Dictionary(grouping: known.mappings.compactMap(\.forApp)) { $0 }.mapValues(\.count),
                      addable: store.state.addableApps(from: store.runningApps),
-                     directory: directory, dragged: dragged, dropTarget: $dropTarget,
+                     directory: directory, dragged: dragged, dropTarget: barHighlight,
                      add: { app in
                          store.send(.addKnownApp(bundleID: app.bundleID, name: app.name, isGame: app.isGame))
                          scope = app.bundleID
@@ -90,13 +95,13 @@ struct DeviceDetail: View {
             keyDrafts = [:]
         }
         // Changing the scope ends what belongs to the view left behind, as changing the controller does.
+        .task(id: dragged?.id) { await endDragWhenTheButtonIsUp() }
         .onChange(of: scope) {
             selection = nil
             keyRecordingRow = nil
             keyDrafts = [:]
             pending = nil
-            dropTarget = nil
-            listTarget = nil
+            highlight = nil
             dragged = nil
         }
         .alert(pending?.question ?? "", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
@@ -129,13 +134,34 @@ struct DeviceDetail: View {
             : Text("Not Connected")
     }
 
-    /// A drop on a scope bar item or a list area. Only the row this very drag carries, and only while it still exists
+    /// A drop on a scope bar item or a list area. Only the row this very drag carried, and only while it still exists
     /// (only_its_own_row).
-    private func dropRow(_ id: UUID?, _ target: String?, _ copy: Bool) {
-        if let id, id == dragged?.id, let row = known.mappings.first(where: { $0.id == id }) {
-            place(row, target, copy)
-        }
+    private func dropRow(_ id: UUID?, _ carried: Mapping?, _ target: String?, _ copy: Bool) {
+        if let row = droppedRow(payload: id, dragged: carried, among: known.mappings) { place(row, target, copy) }
         dragged = nil
+        highlight = nil
+    }
+
+    private var barHighlight: Binding<ScopeTarget?> {
+        Binding(get: { if case let .bar(target) = highlight { target } else { nil } },
+                set: { if let target = $0 { highlight = .bar(target) } else if case .bar = highlight { highlight = nil } })
+    }
+
+    private var areaHighlight: Binding<ListArea?> {
+        Binding(get: { if case let .area(area) = highlight { area } else { nil } },
+                set: { if let area = $0 { highlight = .area(area) } else if case .area = highlight { highlight = nil } })
+    }
+
+    /// A drag that ends anywhere leaves nothing behind (`row.drag.only_its_own_row`): SwiftUI reports no end of a drag
+    /// that is dropped nowhere or cancelled, so the left button being up ends it. Not before the drag has had time to
+    /// start, and a drop in progress has captured its row already.
+    private func endDragWhenTheButtonIsUp() async {
+        guard dragged != nil else { return }
+        try? await Task.sleep(for: .milliseconds(400))
+        while !Task.isCancelled, NSEvent.pressedMouseButtons & 1 != 0 { try? await Task.sleep(for: .milliseconds(100)) }
+        guard !Task.isCancelled else { return }
+        dragged = nil
+        highlight = nil
     }
 
     private func add() { store.send(.plusPressed(known.deviceType, id: UUID(), forApp: scope)) }

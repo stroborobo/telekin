@@ -119,8 +119,20 @@ public enum ListArea: Hashable, Sendable {
     /// With the switch off no part of All Apps takes a row (`layers.scope.app.general.include`).
     public func takesDrops(includesGeneral: Bool) -> Bool { self == .app || includesGeneral }
 
-    /// An area takes the rows of the other one, never its own.
-    public func takes(row: Mapping, inScope scope: String) -> Bool { row.forApp != target(inScope: scope) }
+    /// Whether the area takes this row: the rows of the other part (`canDrop`), and nothing while it takes no drops.
+    public func accepts(_ row: Mapping, inScope scope: String, includesGeneral: Bool) -> Bool {
+        takesDrops(includesGeneral: includesGeneral) && canDrop(row, onto: target(inScope: scope))
+    }
+}
+
+/// The one drop rule (`row.drag`): a row goes to every scope but the one it is in already; `target` is an app, or nil
+/// for All Apps.
+public func canDrop(_ row: Mapping, onto target: String?) -> Bool { row.forApp != target }
+
+/// The row a drop acts on: the one this very drag carries (`only_its_own_row`), and only while it still exists.
+public func droppedRow(payload: UUID?, dragged: Mapping?, among mappings: [Mapping]) -> Mapping? {
+    guard let payload, let dragged, dragged.id == payload else { return nil }
+    return mappings.first { $0.id == payload }
 }
 
 /// A button the user declared a modifier for one device type, in general (`forApp` nil) or for one app, without a
