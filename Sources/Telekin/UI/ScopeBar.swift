@@ -147,20 +147,10 @@ struct ScopeBar: View {
     private func split(width: CGFloat) -> (shown: [KnownApp], hidden: [KnownApp]) {
         let fixed = 24 + Self.width(of: "All Apps", count: 0, icon: false) + 30
         let overflowWidth: CGFloat = 26
-        func fits(_ apps: [KnownApp], reserve: CGFloat) -> Bool {
-            fixed + reserve + apps.reduce(0) { $0 + Self.width(of: $1.shownName(), count: counts[$1.bundleID] ?? 0, icon: true) } <= width
+        return splitApps(apps, selected: scope) { shown, overflow in
+            fixed + (overflow ? overflowWidth : 0)
+                + shown.reduce(0) { $0 + Self.width(of: $1.shownName(), count: counts[$1.bundleID] ?? 0, icon: true) } <= width
         }
-        if fits(apps, reserve: 0) { return (apps, []) }
-        var shown: [KnownApp] = []
-        for app in apps {
-            guard fits(shown + [app], reserve: overflowWidth) else { break }
-            shown.append(app)
-        }
-        if let selected = apps.first(where: { $0.bundleID == scope }), !shown.contains(selected) {
-            while !shown.isEmpty, !fits(shown + [selected], reserve: overflowWidth) { shown.removeLast() }
-            shown.append(selected)
-        }
-        return (shown, apps.filter { !shown.contains($0) })
     }
 
     private static func width(of name: String, count: Int, icon: Bool) -> CGFloat {

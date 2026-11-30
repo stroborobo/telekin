@@ -252,7 +252,7 @@ struct LayerList<Footer: View>: View {
         for row in settings.mappings {
             var width = row.input.map(chipWidth) ?? Self.textChipWidth("Choose Input")
             for modifier in row.modifiers { width += chipWidth(modifier.input) + 16 }
-            if settings.tapOnly(row) { width += 30 }
+            if settings.tapOnly(row, generalCounts: store.state.includesGeneral(row.forApp)) { width += 30 }
             longest = max(longest, width)
         }
         return longest + 70

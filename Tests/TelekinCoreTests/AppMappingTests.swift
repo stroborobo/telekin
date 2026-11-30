@@ -353,6 +353,8 @@ private func without(_ app: String, in state: AppState) -> AppState {
     let zrA = mapping([.button("ZR")], .button("A"), key("F5"))
     let state = without(mail, in: world([zrA], front: mail))
     #expect(state.modifierInputs(of: joyConR).isEmpty)
+    let (_, outputs) = run(state, [(press("ZR"), t0), (press("A"), t0 + 0.1), (release("A"), t0 + 0.2), (release("ZR"), t0 + 0.3)])
+    #expect(outputs.isEmpty)
 }
 
 @Test func aGeneralExtraModifierDoesNotCountInAnAppThatLeavesItOut() {
@@ -399,4 +401,85 @@ private func without(_ app: String, in state: AppState) -> AppState {
                   KnownApp(bundleID: "5", name: "Teams")]
     // "App 9" before "app 10" (numbers by value); equal shown names keep the order they were added.
     #expect(state.appsByName.map(\.bundleID) == ["4", "3", "2", "5", "1"])
+}
+
+@Test func aShownNameIsTrimmedAfterThePrefix() {
+    #expect(KnownApp(bundleID: "a", name: "Microsoft  Teams").shownName() == "Teams")
+    #expect(KnownApp(bundleID: "a", name: "Microsoft  ").shownName() == "Microsoft  ")
+}
+
+// MARK: Ignore at the reducer (spec 1.6.0)
+
+private let ignore = Action(effect: .ignore, keys: nil)
+
+@Test func anIgnoreRowStartsAndEndsButReplacesTheGeneralRow() {
+    let general = mapping([], .button("A"), key("Return"))
+    let own = forApp(mail, mapping([], .button("A"), ignore))
+    let (state, outputs) = run(world([general, own], front: mail), [(press("A"), t0), (release("A"), t0 + 0.1)])
+    #expect(outputs == [.actionStarted(own), .actionEnded(own)])
+    #expect(state.running.isEmpty)
+    // In another app the general one fires.
+    let (_, elsewhere) = run(world([general, own], front: notes), [(press("A"), t0)])
+    #expect(elsewhere == [.actionStarted(general)])
+}
+
+@Test func anIgnoreRowOnTheFreeStickReplacesTheGeneralMouse() {
+    let mouse = mapping([], .freeStick, Action(effect: .mouseMove, keys: nil))
+    let own = forApp(mail, mapping([], .freeStick, ignore))
+    let (_, outputs) = run(world([mouse, own], front: mail), [(.inputPressed(joyConR, .freeStick), t0)])
+    #expect(outputs == [.actionStarted(own)])
+    var state = world([mouse, own], front: mail)
+    state.devices[0].runtime.connectedCount = 1
+    var events = ActionEventState()
+    #expect(events.perform(.actionStarted(own), env: ActionEnvironment(now: t0, cursor: { Point(x: 0, y: 0) }, doubleClickInterval: 0.5, character: { _, _ in nil })).events.isEmpty)
+}
+
+@Test func anIgnoreRowsModifiersStillCountAndMakeTheirInputTapOnly() {
+    let zrA = forApp(mail, mapping([.button("ZR")], .button("A"), ignore))
+    let zrAlone = forApp(mail, mapping([], .button("ZR"), key("F12")))
+    let state = world([zrA, zrAlone], front: mail)
+    #expect(state.modifierInputs(of: joyConR) == [.button("ZR")])
+    #expect(state.devices[0].settings?.tapOnly(zrAlone) == true)
+    // ZR held, A pressed: the ignore row starts, nothing else.
+    let (_, outputs) = run(state, [(press("ZR"), t0), (press("A"), t0 + 0.1)])
+    #expect(outputs == [.actionStarted(zrA)])
+}
+
+@Test func aGeneralExtraModifierDoesNotMakeAnInputTapOnlyWhereTheAppLeavesItOut() {
+    let own = forApp(mail, mapping([], .button("ZR"), key("F6")))
+    var settings = DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: [own])
+    settings.extraModifiers = [ExtraModifier(.button("ZR"))]
+    #expect(settings.tapOnly(own))
+    #expect(!settings.tapOnly(own, generalCounts: false))
+}
+
+@Test func switchingTheGeneralOnesOnStartsNothingForAHeldInput() {
+    let general = mapping([], .button("A"), key("Return"))
+    let off = without(mail, in: world([general], front: mail))
+    let (_, outputs) = run(off, [(press("A"), t0), (.setIncludeGeneral(bundleID: mail, include: true), t0 + 1)])
+    #expect(outputs.isEmpty)
+}
+
+@Test func theEffectMenuOffersIgnoreInAnAppAndUnderAllAppsOnlyOnARowThatHasIt() {
+    #expect(offersIgnore(inApp: true, current: nil))
+    #expect(offersIgnore(inApp: true, current: .keyCombo))
+    #expect(!offersIgnore(inApp: false, current: nil))
+    #expect(!offersIgnore(inApp: false, current: .keyCombo))
+    #expect(offersIgnore(inApp: false, current: .ignore))
+}
+
+// MARK: the scope bar keeps its order
+
+@Test func aSelectedAppFromTheOverflowKeepsItsSortedPlace() {
+    let apps = ["A", "B", "C", "D"].map { KnownApp(bundleID: $0, name: $0) }
+    // Room for two apps; C selected: A, C in the bar (sorted), B and D in the menu.
+    let split = splitApps(apps, selected: "C") { shown, _ in shown.count <= 2 }
+    #expect(split.shown.map(\.bundleID) == ["A", "C"])
+    #expect(split.hidden.map(\.bundleID) == ["B", "D"])
+}
+
+@Test func withoutRoomProblemsEveryAppStaysInTheBar() {
+    let apps = ["A", "B"].map { KnownApp(bundleID: $0, name: $0) }
+    let split = splitApps(apps, selected: nil) { _, _ in true }
+    #expect(split.shown.count == 2 && split.hidden.isEmpty)
 }

@@ -68,7 +68,7 @@ struct EffectMenuItems: View {
                 choiceButton(effectLabel(effect), symbol: effectSymbol(effect), selected: effect == current) { choose(effect) }
             }
         }
-        if inApp || current == .ignore {
+        if offersIgnore(inApp: inApp, current: current) {
             Divider()
             choiceButton(effectLabel(.ignore), symbol: effectSymbol(.ignore), selected: current == .ignore) { choose(.ignore) }
         }

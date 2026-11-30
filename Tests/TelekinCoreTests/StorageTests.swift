@@ -293,6 +293,9 @@ private let versionFourFile = #"{"version": 4, "apps": [{"bundleID": "x.y", "nam
         #"{"version": 3, "apps": [{"bundleID": "x.y", "name": "A"}, {"bundleID": "x.y", "name": "B"}], "devices": []}"#,
         // Apps in a version 2 file.
         #"{"version": 2, "apps": [], "devices": []}"#,
+        // A version below 1 is not a version either: no migration, no backup, no rewrite.
+        #"{"version": 0, "apps": [], "devices": []}"#,
+        #"{"version": -3, "apps": [], "devices": []}"#,
         // A version this Telekin doesn't know.
         #"{"version": 6, "apps": [], "devices": []}"#,
         // Extra modifiers in a version 3 file.

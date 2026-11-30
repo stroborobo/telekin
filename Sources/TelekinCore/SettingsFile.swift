@@ -52,7 +52,7 @@ public struct SettingsFile: Sendable {
             if version == 1 { data = try migrateVersionOne(data) }
             if version == 1 || version == 2 { data = try migrateVersionTwo(data, keeping: version == 2) }
             if version == 1 || version == 2 || version == 3 { data = try migrateVersionThree(data, keeping: version == 3) }
-            if let version, version <= 4 { data = try migrateVersionFour(data, keeping: version == 4) }
+            if let version, (1...4).contains(version) { data = try migrateVersionFour(data, keeping: version == 4) }
             let stored = try JSONDecoder().decode(Stored.self, from: data)
             guard stored.version == 5 else { throw Problem("unknown version \(stored.version)") }
             if let unknown = try unknownKey(in: data, known: JSONEncoder().encode(stored)) {

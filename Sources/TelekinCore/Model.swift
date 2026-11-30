@@ -38,8 +38,8 @@ public struct KnownApp: Hashable, Codable, Sendable {
     /// whole when nothing is left after the prefix. The stored name is not changed.
     public func shownName(config: Config = .standard) -> String {
         for prefix in config.appNamePrefixes where name.hasPrefix(prefix + " ") {
-            let rest = name.dropFirst(prefix.count + 1)
-            if !rest.isEmpty { return String(rest) }
+            let rest = name.dropFirst(prefix.count + 1).trimmingCharacters(in: .whitespaces)
+            if !rest.isEmpty { return rest }
         }
         return name
     }
@@ -54,6 +54,26 @@ public struct KnownApp: Hashable, Codable, Sendable {
         includeGeneral = try c.decodeIfPresent(Bool.self, forKey: .includeGeneral) ?? true
     }
 }
+
+/// Which apps fit the scope bar, in sorted order, and which go to "»". `fits(shown, overflow)` says whether those apps
+/// fit, `overflow` when a "»" has to fit too. The selected app always stays in the bar, at its sorted place.
+public func splitApps(_ apps: [KnownApp], selected: String?, fits: ([KnownApp], Bool) -> Bool) -> (shown: [KnownApp], hidden: [KnownApp]) {
+    if fits(apps, false) { return (apps, []) }
+    var shown: [KnownApp] = []
+    for app in apps {
+        guard fits(shown + [app], true) else { break }
+        shown.append(app)
+    }
+    if let selected = apps.first(where: { $0.bundleID == selected }), !shown.contains(selected) {
+        while !shown.isEmpty, !fits(shown + [selected], true) { shown.removeLast() }
+        shown.append(selected)
+    }
+    let inBar = apps.filter { shown.contains($0) }
+    return (inBar, apps.filter { !shown.contains($0) })
+}
+
+/// The effect menu offers Ignore in an app's scope; under All Apps only a row that already has it still shows it.
+public func offersIgnore(inApp: Bool, current: Effect?) -> Bool { inApp || current == .ignore }
 
 /// An app running now, as macOS lists it: one the user may add.
 public struct RunningApp: Hashable, Sendable {
