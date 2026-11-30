@@ -70,6 +70,8 @@ enum Snapshots {
                 Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.notes.bundleID)))),
             Case(name: "device-scope-app-empty", size: page, view: AnyView(Telekin.page(
                 Sample.withApps, apps: allApps, scope: Sample.calendar))),
+            Case(name: "device-scope-app-without-general", size: page, view: AnyView(Telekin.page(
+                Sample.withoutGeneral, apps: [Sample.notes, Sample.mailWithoutGeneral, Sample.calendar], scope: Sample.mail))),
             // Extra modifiers (UI.yaml previews scope_modifiers): tall enough to show the Compatibility block.
             Case(name: "device-scope-modifiers", size: CGSize(width: 900, height: 1100), view: AnyView(Telekin.page(
                 Sample.withExtraModifier, apps: allApps, scope: Sample.mail))),

@@ -101,6 +101,15 @@ enum Sample {
         own(mail, row([], .button("A"), key("Space"))),
     ])
 
+    /// Mail leaves out All Apps (UI.yaml previews scope_app_without_general): its rows, an Ignore row, the header with
+    /// its switch off.
+    static let mailWithoutGeneral = KnownApp(bundleID: mail.bundleID, name: mail.name, includeGeneral: false)
+    static let withoutGeneral = device(populated.mappings + [
+        own(mail, row([], .button("A"), key("Space"))),
+        own(mail, row([], .button("B"), Action(effect: .ignore, keys: nil))),
+        own(mail, row([], .stick(.up), key("W"))),
+    ])
+
     /// Mail reads R as a modifier itself (UI.yaml previews scope_modifiers): R is its extra modifier, its
     /// layer "R held" is empty, and its own R row fires on a tap only.
     static let withExtraModifier: KnownDeviceType = {
@@ -232,6 +241,9 @@ let draggedGeneral = Sample.populated.mappings[1].id
     both { page(Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.notes.bundleID)) }
 }
 #Preview("device: scope, app empty") { both { page(Sample.withApps, apps: allApps, scope: Sample.calendar) } }
+#Preview("device: scope, app without general") {
+    both { page(Sample.withoutGeneral, apps: [Sample.notes, Sample.mailWithoutGeneral, Sample.calendar], scope: Sample.mail) }
+}
 #Preview("device: scope, modifiers") {
     both { page(Sample.withExtraModifier, apps: allApps, scope: Sample.mail) }
 }

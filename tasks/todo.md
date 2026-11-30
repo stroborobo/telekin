@@ -40,7 +40,7 @@
 - Files: LayerList.swift, MappingRowView.swift, ExtraModifiers.swift, ScopeBar.swift, SettingsView.swift (M)
 
 ## T7 Preview scope_app_without_general (dep: T1, T6)
-- [ ] Preview: app rows, an Ignore row, header with switch off, nothing below; rendered offscreen
+- [x] Preview: app rows, an Ignore row, header with switch off, nothing below; rendered offscreen
 - Files: Previews.swift, Snapshots.swift (S)
 
 ## Checkpoint: Apps
