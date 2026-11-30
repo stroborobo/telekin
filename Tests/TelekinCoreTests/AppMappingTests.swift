@@ -483,3 +483,32 @@ private let ignore = Action(effect: .ignore, keys: nil)
     let split = splitApps(apps, selected: nil) { _, _ in true }
     #expect(split.shown.count == 2 && split.hidden.isEmpty)
 }
+
+// MARK: list drop areas (spec 1.7.0, row.drag.list_targets)
+
+@Test func theTwoListAreasStandForTheAppAndForAllApps() {
+    #expect(ListArea.app.target(inScope: mail) == mail)
+    #expect(ListArea.allApps.target(inScope: mail) == nil)
+}
+
+@Test func theAllAppsAreaTakesRowsOnlyWhileTheAppIncludesTheGeneralOnes() {
+    #expect(ListArea.app.takesDrops(includesGeneral: true))
+    #expect(ListArea.app.takesDrops(includesGeneral: false))
+    #expect(ListArea.allApps.takesDrops(includesGeneral: true))
+    #expect(!ListArea.allApps.takesDrops(includesGeneral: false))
+}
+
+@Test func anAreaTakesTheRowsOfTheOtherAreaOnly() {
+    let general = mapping([], .button("A"), key("Return"))
+    let own = forApp(mail, mapping([], .button("B"), key("Space")))
+    #expect(ListArea.app.takes(row: general, inScope: mail))
+    #expect(!ListArea.app.takes(row: own, inScope: mail))
+    #expect(ListArea.allApps.takes(row: own, inScope: mail))
+    #expect(!ListArea.allApps.takes(row: general, inScope: mail))
+}
+
+@Test func theDropDefaultsMatchTheScopeBar() {
+    // A general row dropped on the app area copies, an app's row on the All Apps area moves.
+    #expect(dropCopies(to: ListArea.app.target(inScope: mail), option: false, command: false))
+    #expect(!dropCopies(to: ListArea.allApps.target(inScope: mail), option: false, command: false))
+}

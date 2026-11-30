@@ -68,6 +68,8 @@ enum Snapshots {
                 Sample.withApps, apps: allApps, scope: Sample.notes, hover: hoveredGeneral))),
             Case(name: "device-scope-drag", size: page, view: AnyView(Telekin.page(
                 Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.notes.bundleID)))),
+            Case(name: "device-list-drag", size: page, view: AnyView(Telekin.page(
+                Sample.withApps, apps: allApps, scope: Sample.mail, listTarget: .allApps))),
             Case(name: "device-scope-app-empty", size: page, view: AnyView(Telekin.page(
                 Sample.withApps, apps: allApps, scope: Sample.calendar))),
             Case(name: "device-scope-app-without-general", size: page, view: AnyView(Telekin.page(

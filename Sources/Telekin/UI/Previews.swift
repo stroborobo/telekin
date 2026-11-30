@@ -172,12 +172,12 @@ private func both<Content: View>(width: CGFloat = 900, height: CGFloat = 520, @V
 
 func page(_ known: KnownDeviceType, granted: Bool = true, selection: UUID? = nil, keyRecordingRow: UUID? = nil,
           keyDrafts: [UUID: Set<KeyModifier>] = [:], apps: [KnownApp] = [], scope: KnownApp? = nil,
-          hover: UUID? = nil, dropTarget: ScopeTarget? = nil) -> some View {
+          hover: UUID? = nil, dropTarget: ScopeTarget? = nil, listTarget: ListArea? = nil) -> some View {
     let store = Store(previewing: Sample.state(known, granted: granted, apps: apps), runningApps: Sample.running, directory: Sample.directory)
     return NavigationStack {
         DeviceDetail(known: known, store: store, scope: .constant(scope?.bundleID),
                      selection: selection, keyRecordingRow: keyRecordingRow, keyDrafts: keyDrafts, previewHover: hover,
-                     dropTarget: dropTarget)
+                     dropTarget: dropTarget, listTarget: listTarget)
     }
 }
 
@@ -239,6 +239,9 @@ let draggedGeneral = Sample.populated.mappings[1].id
 }
 #Preview("device: scope, drag") {
     both { page(Sample.withApps, selection: draggedGeneral, apps: allApps, dropTarget: .app(Sample.notes.bundleID)) }
+}
+#Preview("device: list drag") {
+    both { page(Sample.withApps, apps: allApps, scope: Sample.mail, listTarget: .allApps) }
 }
 #Preview("device: scope, app empty") { both { page(Sample.withApps, apps: allApps, scope: Sample.calendar) } }
 #Preview("device: scope, app without general") {

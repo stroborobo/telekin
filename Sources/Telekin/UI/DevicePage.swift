@@ -23,6 +23,7 @@ struct DeviceDetail: View {
     @State private var keyDrafts: [UUID: Set<KeyModifier>]
     @State private var dragged: Mapping?
     @State private var dropTarget: ScopeTarget?
+    @State private var listTarget: ListArea?
     @State private var pending: Placement?
     /// Previews only: the row drawn as hovered.
     private let previewHover: UUID?
@@ -31,7 +32,7 @@ struct DeviceDetail: View {
 
     init(known: KnownDeviceType, store: Store, scope: Binding<String?>, selection: UUID? = nil,
          keyRecordingRow: UUID? = nil, keyDrafts: [UUID: Set<KeyModifier>] = [:], previewHover: UUID? = nil,
-         dropTarget: ScopeTarget? = nil, removeApp: @escaping (KnownApp) -> Void = { _ in }) {
+         dropTarget: ScopeTarget? = nil, listTarget: ListArea? = nil, removeApp: @escaping (KnownApp) -> Void = { _ in }) {
         self.removeApp = removeApp
         self.known = known
         self.store = store
@@ -41,6 +42,7 @@ struct DeviceDetail: View {
         _keyRecordingRow = State(initialValue: keyRecordingRow)
         _keyDrafts = State(initialValue: keyDrafts)
         _dropTarget = State(initialValue: dropTarget)
+        _listTarget = State(initialValue: listTarget)
     }
 
     var body: some View {
@@ -60,7 +62,7 @@ struct DeviceDetail: View {
                 compatibility.padding(.horizontal, 18)
             } else {
                 LayerList(settings: known.shownSettings, runtime: known.runtime.withoutLiveInput, scope: scope,
-                          apps: store.state.appsByName, dragged: $dragged, place: place, previewHover: previewHover,
+                          apps: store.state.appsByName, dragged: $dragged, listTarget: $listTarget, drop: dropRow, place: place, previewHover: previewHover,
                           store: store, selection: $selection, keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts) {
                     // The stick settings are the device type's, the same in every app: under All Apps only.
                     if scope == nil { stick }
@@ -77,13 +79,7 @@ struct DeviceDetail: View {
                          store.send(.addKnownApp(bundleID: app.bundleID, name: app.name, isGame: app.isGame))
                          scope = app.bundleID
                      },
-                     drop: { id, target, copy in
-                         // Only the row this very drag carries, and only while it still exists (only_its_own_row).
-                         if let id, id == dragged?.id, let row = known.mappings.first(where: { $0.id == id }) {
-                             place(row, target, copy)
-                         }
-                         dragged = nil
-                     },
+                     drop: dropRow,
                      remove: removeApp)
         }
         // The page is reused for every controller (rebuilding it costs ~75 ms per switch). Selection and drafts
@@ -100,6 +96,7 @@ struct DeviceDetail: View {
             keyDrafts = [:]
             pending = nil
             dropTarget = nil
+            listTarget = nil
             dragged = nil
         }
         .alert(pending?.question ?? "", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
@@ -130,6 +127,15 @@ struct DeviceDetail: View {
         known.connected
             ? Text(Image(systemName: "circle.fill")).foregroundColor(.green) + Text(" Connected")
             : Text("Not Connected")
+    }
+
+    /// A drop on a scope bar item or a list area. Only the row this very drag carries, and only while it still exists
+    /// (only_its_own_row).
+    private func dropRow(_ id: UUID?, _ target: String?, _ copy: Bool) {
+        if let id, id == dragged?.id, let row = known.mappings.first(where: { $0.id == id }) {
+            place(row, target, copy)
+        }
+        dragged = nil
     }
 
     private func add() { store.send(.plusPressed(known.deviceType, id: UUID(), forApp: scope)) }

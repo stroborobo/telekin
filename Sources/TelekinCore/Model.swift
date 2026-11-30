@@ -108,6 +108,21 @@ public func dropCopies(to target: String?, option: Bool, command: Bool) -> Bool 
     return target != nil
 }
 
+/// The two parts of the list in an app's view that take a dragged row (`row.drag.list_targets`): the app's own part
+/// and the All Apps part. Each stands for the scope a drop there places the row in.
+public enum ListArea: Hashable, Sendable {
+    case app, allApps
+
+    /// The scope a drop on this area places a row in, in the view of `scope`.
+    public func target(inScope scope: String) -> String? { self == .app ? scope : nil }
+
+    /// With the switch off no part of All Apps takes a row (`layers.scope.app.general.include`).
+    public func takesDrops(includesGeneral: Bool) -> Bool { self == .app || includesGeneral }
+
+    /// An area takes the rows of the other one, never its own.
+    public func takes(row: Mapping, inScope scope: String) -> Bool { row.forApp != target(inScope: scope) }
+}
+
 /// A button the user declared a modifier for one device type, in general (`forApp` nil) or for one app, without a
 /// mapping that uses it: while it is held, only mappings that name it fire. A file from before 1.5.0 may
 /// hold a stick direction: it is kept and shown, never counts, and can be removed.

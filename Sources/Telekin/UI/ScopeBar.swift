@@ -106,7 +106,10 @@ struct ScopeBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .onDrop(of: [.mappingRow], delegate: ScopeDrop(target: target, dragged: dragged, dropTarget: $dropTarget, drop: drop))
+        .onDrop(of: [.mappingRow], delegate: ScopeDrop(
+            target: target, dragged: dragged,
+            highlighted: Binding(get: { dropTarget == target }, set: { if $0 { dropTarget = target } else if dropTarget == target { dropTarget = nil } }),
+            drop: drop))
     }
 
     private func overflow(_ hidden: [KnownApp]) -> some View {
@@ -160,12 +163,14 @@ struct ScopeBar: View {
     }
 }
 
-/// Takes a dragged row on one scope bar item: highlights it and proposes copy or move from ⌥ and ⌘.
-private struct ScopeDrop: DropDelegate {
+/// Takes a dragged row on one scope bar item or one list area: highlights it and proposes copy or move from ⌥ and ⌘.
+struct ScopeDrop: DropDelegate {
     let target: ScopeTarget
     let dragged: Mapping?
-    @Binding var dropTarget: ScopeTarget?
+    @Binding var highlighted: Bool
     let drop: (UUID?, String?, Bool) -> Void
+    /// False: the target takes nothing (the All Apps area while the app leaves All Apps out).
+    var enabled = true
 
     private var copies: Bool {
         let flags = NSEvent.modifierFlags
@@ -173,15 +178,15 @@ private struct ScopeDrop: DropDelegate {
     }
 
     func validateDrop(info: DropInfo) -> Bool {
-        info.hasItemsConforming(to: [.mappingRow]) && dragged.map { $0.forApp != target.app } ?? false
+        enabled && info.hasItemsConforming(to: [.mappingRow]) && dragged.map { $0.forApp != target.app } ?? false
     }
-    func dropEntered(info: DropInfo) { if validateDrop(info: info) { dropTarget = target } }
-    func dropExited(info: DropInfo) { if dropTarget == target { dropTarget = nil } }
+    func dropEntered(info: DropInfo) { if validateDrop(info: info) { highlighted = true } }
+    func dropExited(info: DropInfo) { highlighted = false }
     func dropUpdated(info: DropInfo) -> DropProposal? {
         validateDrop(info: info) ? DropProposal(operation: copies ? .copy : .move) : DropProposal(operation: .forbidden)
     }
     func performDrop(info: DropInfo) -> Bool {
-        dropTarget = nil
+        highlighted = false
         guard validateDrop(info: info), let provider = info.itemProviders(for: [.mappingRow]).first else { return false }
         // Read now: the keys may be let go before the payload arrives.
         let copies = copies, app = target.app, drop = drop
