@@ -138,6 +138,7 @@ public struct ActionEventState: Sendable {
             streams[row.id] = action.effect
             result.startedStream = true
         case .missionControl: result.events.append(.openMissionControl)
+        case .ignore: break  // sends nothing; the row still replaces a general one and its modifiers still count
         }
     }
 
@@ -149,7 +150,7 @@ public struct ActionEventState: Sendable {
         case .rightClick: mouse(.right, down: false, env, &result)
         case .middleClick: mouse(.middle, down: false, env, &result)
         case .mouseMove, .scroll: streams[row.id] = nil
-        case .missionControl: break
+        case .missionControl, .ignore: break
         }
     }
 

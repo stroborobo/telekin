@@ -51,3 +51,13 @@ func status(_ row: Mapping, among rows: [Mapping]) -> MappingStatus {
     #expect(status(first, among: [first, second]) == .ok)
     #expect(status(second, among: [first, second]) == .ok)
 }
+
+@Test func ignoreFitsAButtonAndTheFreeStick() {
+    let ignore = Action(effect: .ignore, keys: nil)
+    let button = mapping([], .button("A"), ignore)
+    let free = mapping([], .freeStick, ignore)
+    let direction = mapping([], .stick(.up), ignore)
+    #expect(status(button, among: [button]) == .ok)
+    #expect(status(free, among: [free]) == .ok)
+    #expect(status(direction, among: [direction]) == .ok)
+}

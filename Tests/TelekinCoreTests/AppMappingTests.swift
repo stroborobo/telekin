@@ -289,3 +289,12 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
     #expect(!dropCopies(to: mail, option: false, command: true))
     #expect(dropCopies(to: nil, option: true, command: false))
 }
+
+@Test func anAppsIgnoreReplacesTheGeneralMappingWithItsChain() {
+    let general = mapping([], .button("A"), key("Return", 36))
+    var ignored = mapping([], .button("A"), Action(effect: .ignore, keys: nil))
+    ignored.forApp = "com.example.teams"
+    let settings = DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: [general, ignored])
+    #expect(settings.applying(frontApp: "com.example.teams").map(\.id) == [ignored.id])
+    #expect(settings.applying(frontApp: nil).map(\.id) == [general.id])
+}

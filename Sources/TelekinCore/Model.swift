@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Effect: String, Codable, CaseIterable, Sendable {
-    case keyCombo, missionControl, leftClick, rightClick, middleClick, mouseMove, scroll
+    case keyCombo, missionControl, leftClick, rightClick, middleClick, mouseMove, scroll, ignore
 }
 
 /// In macOS menu order (fn first); `allCases` is that order.
@@ -135,7 +135,8 @@ public struct Mapping: Identifiable, Hashable, Codable, Sendable {
     }
 
     /// A stick input among the modifiers is only possible in a file from before 1.5.0: such a mapping never fires.
-    public var isValid: Bool { isComplete && input?.kind == action?.kind && !modifiers.contains(where: \.isStickInput) }
+    /// Ignore fits every input, a stick input too.
+    public var isValid: Bool { isComplete && (input?.kind == action?.kind || action?.effect == .ignore) && !modifiers.contains(where: \.isStickInput) }
     public var isActive: Bool { enabled && isValid }
 
     /// The modifiers as inputs.

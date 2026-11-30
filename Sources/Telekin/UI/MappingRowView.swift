@@ -187,7 +187,7 @@ struct MappingRowView: View {
         HStack(spacing: 6) {
             if let effect = row.action?.effect {
                 Menu {
-                    EffectMenuItems(current: effect, choose: assign)
+                    EffectMenuItems(current: effect, inApp: row.forApp != nil, choose: assign)
                 } label: {
                     HStack(spacing: 2) {
                         Image(systemName: effectSymbol(effect))
@@ -199,7 +199,7 @@ struct MappingRowView: View {
                 if effect == .keyCombo { keys } else { Text(effectLabel(effect)) }
             } else {
                 Menu {
-                    EffectMenuItems(current: nil, choose: assign)
+                    EffectMenuItems(current: nil, inApp: row.forApp != nil, choose: assign)
                 } label: {
                     Chip(text: "Choose Action", dashed: true)
                 }

@@ -346,3 +346,11 @@ private func stick(_ x: Double, _ y: Double) -> (UUID) -> StickVector { { _ in S
     let released = events(&state, .actionEnded(left), env: environment(at: t0 + 0.3))
     #expect(released == [.mouseButton(.left, down: false, clickCount: 2, at: Point(x: 100, y: 100))])
 }
+
+@Test func ignoreSendsNothing() {
+    var state = ActionEventState()
+    let ignored = row(.ignore)
+    #expect(events(&state, .actionStarted(ignored)).isEmpty)
+    #expect(events(&state, .actionEnded(ignored)).isEmpty)
+    #expect(events(&state, .actionTapped(ignored)).isEmpty)
+}

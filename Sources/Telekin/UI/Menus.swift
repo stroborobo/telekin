@@ -54,6 +54,8 @@ struct InputMenuItems: View {
 /// and make the row show "invalid".
 struct EffectMenuItems: View {
     let current: Effect?
+    /// Ignore is offered in an app's scope; under All Apps only a row that already has it still shows it.
+    let inApp: Bool
     let choose: (Effect) -> Void
 
     var body: some View {
@@ -65,6 +67,10 @@ struct EffectMenuItems: View {
             ForEach([Effect.mouseMove, .scroll], id: \.self) { effect in
                 choiceButton(effectLabel(effect), symbol: effectSymbol(effect), selected: effect == current) { choose(effect) }
             }
+        }
+        if inApp || current == .ignore {
+            Divider()
+            choiceButton(effectLabel(.ignore), symbol: effectSymbol(.ignore), selected: current == .ignore) { choose(.ignore) }
         }
     }
 }
@@ -78,6 +84,7 @@ func effectLabel(_ effect: Effect) -> String {
     case .middleClick: "Middle Click"
     case .mouseMove: "Move Mouse"
     case .scroll: "Scroll"
+    case .ignore: "Ignore"
     }
 }
 
@@ -90,5 +97,6 @@ func effectSymbol(_ effect: Effect) -> String {
     case .middleClick: "cursorarrow.click"
     case .mouseMove: "arrow.up.and.down.and.arrow.left.and.right"
     case .scroll: "arrow.up.and.down"
+    case .ignore: "nosign"
     }
 }
