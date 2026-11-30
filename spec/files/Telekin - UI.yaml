@@ -404,7 +404,26 @@ row:
     hover_controls:
       - { id: delete, symbol: trash, event: RemoveMapping }
   drag:
-    what: one row, dragged onto an item of device_page.scope_picker; also a dimmed general row in an app's view
+    what: one row, dragged onto an item of device_page.scope_picker or onto a list_target in an app's view; also a dimmed general row in an app's view
+    list_targets:
+      description: >
+        In an app's view the list itself takes a row too, so it can be
+        moved between the app and All Apps where it is seen (Bo,
+        2026-11-30, after trying to drag down onto All Apps in 1.6.1).
+        Same events, defaults, modifiers, conflict and highlight as a drop
+        on the matching scope bar item.
+      areas:
+      - id: app_area
+        what: the app's own part, its layers or its empty hint ("No Mappings for <app>")
+        takes: a dimmed general row
+        default: copy (CopyMapping to this app), as Override and a drop on the app's item
+      - id: all_apps_area
+        what: the header "All Apps" and the general rows below it
+        takes: one of the app's own rows
+        default: move (MoveMapping to All Apps), as a drop on All Apps in the scope bar
+        when: only while the app includes the general ones (layers.scope.app.general.include); with the switch off no part of the list takes a row, and a row goes to All Apps through the scope bar or the context menu
+      highlight: the whole area under the pointer, the same accent outline as a scope bar item; never a row inside it, since the drop doesn't place the row (layers sort it)
+      not: a row onto its own area (no change), anything under All Apps' own view
     default: >
       The drop that takes the mapping from no app where it applied: onto
       an app it copies (CopyMapping), from an app onto All Apps it moves
@@ -416,7 +435,8 @@ row:
       nothing of its own for it, neither on the dragged row's image nor
       on the target. The image that follows the pointer is the system's
       default for a dragged row, nothing custom. All Telekin draws for a
-      drag is the highlight of the target (scope_picker.drop_target).
+      drag is the highlight of the target (scope_picker.drop_target,
+      list_targets.highlight).
     conflict: target_conflict
     only_its_own_row: >
       A drop acts on the row this very drag carries, and on nothing else.
@@ -424,7 +444,9 @@ row:
       something dragged in from another app is refused: it must never move
       or copy the row of an earlier, cancelled drag.
     suggestion: >
-      a drop delegate on the scope bar's items that proposes move or copy
+      a drop delegate on the scope bar's items and on the two list areas
+      (one around the app's layers and hint, one around the All Apps
+      header and its layers) that proposes move or copy
       from the modifier keys (unverified: that a row dragged out of a
       SwiftUI list reports ⌥ and ⌘ during the drag; probe first; the
       context menu does the same without dragging)
@@ -814,6 +836,7 @@ previews:
     - { id: scope_no_apps, shows: "scope_picker without a known app: All Apps and +" }
     - { id: scope_app, shows: "an app selected among three, two with a count and one without mappings dimmed: its own layers on top, below them All Apps dimmed, one general row marked Replaced, Override on a hovered general row" }
     - { id: scope_drag, shows: "a row dragged onto an app in the scope bar: only what Telekin draws: the target highlighted. Pointer and drag image are the system's and not drawn" }
+    - { id: list_drag, shows: "an app's view, an own row dragged onto the All Apps area: that area highlighted, nothing else drawn" }
     - { id: scope_app_empty, shows: "an app without mappings on this device type: the hint above the dimmed general rows" }
     - { id: scope_app_without_general, shows: "an app with include off: its rows, an Ignore row, the All Apps header with its switch off and nothing below it" }
     - { id: scope_modifiers, shows: "an app with one extra modifier: its chip in the Compatibility block between the app's layers and the All Apps heading, the empty layer for it among the app's layers, the tap badge on the app's mapping for that button" }
@@ -1111,3 +1134,17 @@ decisions:
       - { option: "Rename per app", reason: "Not worth it to Bo; the prefix list covers the case" }
       - { option: "By mapping count", reason: "Items would jump while editing" }
       - { option: "Manual order by dragging", reason: "More to build, and dragging onto the bar already copies rows" }
+  - id: DD-32
+    topic: Dragging a row between an app and All Apps inside the list
+    chosen: >
+      In an app's view, the app's area takes a general row (copy) and the
+      All Apps area takes the app's row (move), with the same rules as the
+      scope bar items; not while the app leaves out All Apps (Bo,
+      2026-11-30)
+    reason: >
+      Bo tried to drag a Claude row down onto All Apps in 1.6.1 and
+      expected it to work; the list shows both parts one above the other,
+      so dragging between them is where the hand goes first
+    rejected:
+      - { option: "The All Apps header as a target while the switch is off", reason: "Nothing of All Apps shows then; the scope bar or the switch is the way (Bo, 2026-11-30)" }
+      - { option: "Dropping between rows to place them", reason: "Layers sort rows by their chain; a place between rows would mean nothing" }
