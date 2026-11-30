@@ -208,6 +208,7 @@ layers:
             enabled column, at the start of the header "All Apps"; the
             header text is its label, no other word
           event: SetIncludeGeneral
+          shown: always in an app's view, also while there is no general mapping; otherwise an app that starts with it off (a game) could never switch it on
           on: the general rows below, dimmed, as described here
           off: >
             The header with its switch stays; the general rows below it
