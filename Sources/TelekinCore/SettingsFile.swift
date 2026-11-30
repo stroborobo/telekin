@@ -16,7 +16,7 @@ public struct SettingsFile: Sendable {
         public var canSave: Bool = true
     }
 
-    /// Version 3 added the apps and each mapping's app, version 4 the extra modifiers; an older Telekin moves a newer
+    /// Version 3 added the apps and each mapping's app, version 4 the extra modifiers, version 5 each app's `includeGeneral` (and the effect ignore); an older Telekin moves a newer
     /// file aside rather than drop what it can't read.
     private struct Stored: Codable {
         var version: Int
@@ -25,7 +25,7 @@ public struct SettingsFile: Sendable {
     }
 
     public func save(_ settings: [DeviceSettings], apps: [KnownApp] = []) throws {
-        try write(Stored(version: 4, apps: apps, devices: settings))
+        try write(Stored(version: 5, apps: apps, devices: settings))
     }
 
     private func write(_ stored: Stored) throws {
@@ -52,8 +52,9 @@ public struct SettingsFile: Sendable {
             if version == 1 { data = try migrateVersionOne(data) }
             if version == 1 || version == 2 { data = try migrateVersionTwo(data, keeping: version == 2) }
             if version == 1 || version == 2 || version == 3 { data = try migrateVersionThree(data, keeping: version == 3) }
+            if let version, version <= 4 { data = try migrateVersionFour(data, keeping: version == 4) }
             let stored = try JSONDecoder().decode(Stored.self, from: data)
-            guard stored.version == 4 else { throw Problem("unknown version \(stored.version)") }
+            guard stored.version == 5 else { throw Problem("unknown version \(stored.version)") }
             if let unknown = try unknownKey(in: data, known: JSONEncoder().encode(stored)) {
                 throw Problem("unknown field \(unknown)")
             }
@@ -78,7 +79,7 @@ public struct SettingsFile: Sendable {
             }
             // At once, not with the next save: the file would stay at the old version until a setting changes. The
             // backup is already in place; if this write fails the next save writes it.
-            if version != 4 { try? write(stored) }
+            if version != 5 { try? write(stored) }
             return Loaded(devices: stored.devices.map { device in
                 var device = device
                 device.deadZonePercent = max(0, min(device.deadZonePercent, Config.standard.maxDeadZonePercent))
@@ -158,6 +159,23 @@ public struct SettingsFile: Sendable {
             throw Problem("unknown field devices[\(index)].extraModifiers")
         }
         root["version"] = 4
+        return try JSONSerialization.data(withJSONObject: root)
+    }
+
+    /// Version 4 had no `includeGeneral`: every app includes the general mappings (what the decoder defaults to). The
+    /// version 4 file is copied to `settings.v4.json` first (kept if it is already there); a file migrated from an
+    /// older version has its own backup.
+    private func migrateVersionFour(_ data: Data, keeping: Bool) throws -> Data {
+        if keeping {
+            let backup = url.deletingLastPathComponent().appendingPathComponent("settings.v4.json")
+            if !FileManager.default.fileExists(atPath: backup.path) { try data.write(to: backup, options: .atomic) }
+        }
+        guard var root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Problem("not an object") }
+        let apps = root["apps"] as? [[String: Any]] ?? []
+        if let index = apps.firstIndex(where: { $0["includeGeneral"] != nil }) {
+            throw Problem("unknown field apps[\(index)].includeGeneral")
+        }
+        root["version"] = 5
         return try JSONSerialization.data(withJSONObject: root)
     }
 

@@ -125,7 +125,7 @@ private let versionOneFile = """
     try file.save(connected([row]).settings)
 
     let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-    #expect(object?["version"] as? Int == 4)
+    #expect(object?["version"] as? Int == 5)
     #expect(file.load().devices[0].mappings == [row])
 }
 
@@ -137,7 +137,7 @@ private let versionOneFile = """
     let loaded = file.load()
 
     let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-    #expect(object?["version"] as? Int == 4)
+    #expect(object?["version"] as? Int == 5)
     #expect(file.load().devices[0].mappings == loaded.devices[0].mappings)
 }
 
@@ -206,12 +206,12 @@ private let versionTwoFile = """
     let backup = try Data(contentsOf: directory.appendingPathComponent("settings.v2.json"))
     #expect(String(decoding: backup, as: UTF8.self) == versionTwoFile)
     let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-    #expect(object?["version"] as? Int == 4)
+    #expect(object?["version"] as? Int == 5)
     #expect(SettingsFile(url: url).load().devices == loaded.devices)
     #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("settings.v3.json").path))
 }
 
-@Test func aVersionOneFileGoesStraightToVersionFourAndKeepsOnlyItsOwnBackup() throws {
+@Test func aVersionOneFileGoesStraightToVersionFiveAndKeepsOnlyItsOwnBackup() throws {
     let directory = try temporaryDirectory()
     let url = directory.appendingPathComponent("settings.json")
     try Data(versionOneFile.utf8).write(to: url)
@@ -219,6 +219,7 @@ private let versionTwoFile = """
     #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("settings.v1.json").path))
     #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("settings.v2.json").path))
     #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("settings.v3.json").path))
+    #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("settings.v4.json").path))
 }
 
 private let versionThreeFile = #"{"version": 3, "apps": [{"bundleID": "x.y", "name": "A"}], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": [{"id": "6B29FC40-CA47-1067-B31D-00DD010662DA", "enabled": true, "modifiers": [], "forApp": "x.y"}]}]}"#
@@ -235,7 +236,38 @@ private let versionThreeFile = #"{"version": 3, "apps": [{"bundleID": "x.y", "na
     let backup = try Data(contentsOf: directory.appendingPathComponent("settings.v3.json"))
     #expect(String(decoding: backup, as: UTF8.self) == versionThreeFile)
     let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-    #expect(object?["version"] as? Int == 4)
+    #expect(object?["version"] as? Int == 5)
+}
+
+private let versionFourFile = #"{"version": 4, "apps": [{"bundleID": "x.y", "name": "A"}], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": []}]}"#
+
+@Test func aVersionFourFileLoadsWithEveryAppIncludingTheGeneralOnesAndIsKept() throws {
+    let directory = try temporaryDirectory()
+    let url = directory.appendingPathComponent("settings.json")
+    try Data(versionFourFile.utf8).write(to: url)
+    let loaded = SettingsFile(url: url).load()
+    #expect(loaded.error == nil)
+    #expect(loaded.apps == [KnownApp(bundleID: "x.y", name: "A", includeGeneral: true)])
+    let backup = try Data(contentsOf: directory.appendingPathComponent("settings.v4.json"))
+    #expect(String(decoding: backup, as: UTF8.self) == versionFourFile)
+    let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+    #expect(object?["version"] as? Int == 5)
+}
+
+@Test func includeGeneralSurvivesARoundTrip() throws {
+    let url = try temporaryDirectory().appendingPathComponent("settings.json")
+    let file = SettingsFile(url: url)
+    let apps = [KnownApp(bundleID: "x.y", name: "A", includeGeneral: false), KnownApp(bundleID: "z", name: "B")]
+    try file.save([DeviceSettings(deviceType: joyConR, deadZonePercent: 15)], apps: apps)
+    #expect(file.load().apps == apps)
+}
+
+@Test func anIgnoreActionSurvivesARoundTrip() throws {
+    let url = try temporaryDirectory().appendingPathComponent("settings.json")
+    let file = SettingsFile(url: url)
+    let row = mapping([], .freeStick, Action(effect: .ignore, keys: nil))
+    try file.save([DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: [row])])
+    #expect(file.load().devices[0].mappings == [row])
 }
 
 @Test func extraModifiersSurviveARoundTripAndAreWrittenOnlyWhereThereAreAny() throws {
@@ -262,9 +294,11 @@ private let versionThreeFile = #"{"version": 3, "apps": [{"bundleID": "x.y", "na
         // Apps in a version 2 file.
         #"{"version": 2, "apps": [], "devices": []}"#,
         // A version this Telekin doesn't know.
-        #"{"version": 5, "apps": [], "devices": []}"#,
+        #"{"version": 6, "apps": [], "devices": []}"#,
         // Extra modifiers in a version 3 file.
         #"{"version": 3, "apps": [], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": [], "extraModifiers": [{"input": {"name": "ZL", "stick": "none"}}]}]}"#,
+        // includeGeneral in a version 4 file.
+        #"{"version": 4, "apps": [{"bundleID": "x.y", "name": "A", "includeGeneral": false}], "devices": []}"#,
         // An extra modifier for an app the file doesn't list.
         #"{"version": 4, "apps": [], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": [], "extraModifiers": [{"forApp": "x.y", "input": {"name": "ZL", "stick": "none"}}]}]}"#,
         // The same extra modifier twice.

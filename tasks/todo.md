@@ -14,7 +14,7 @@
 - Files: Model.swift, ChainMeaning.swift, Reducer.swift, tests (M)
 
 ## T3 Settings file version 5 (dep: T2)
-- [ ] Write version 5 with `includeGeneral`; v4 read with all true, `settings.v4.json` kept; unknown-field check still strict
+- [x] Write version 5 with `includeGeneral`; v4 read with all true, `settings.v4.json` kept; unknown-field check still strict
 - [ ] Verify: SettingsRuntimeTests/InputFileTests for v4 migration, round trip, older-binary refusal text; `make test`
 - Files: SettingsFile.swift, tests (S)
 
