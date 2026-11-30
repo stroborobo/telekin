@@ -47,22 +47,21 @@ struct LayerList<Footer: View>: View {
                     // for 12 rows or 100 (measured: 110 -> 40 ms to switch at 12 rows, 960 -> 50 ms at 100).
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if let scope {
-                            if settings.mappings(forApp: scope).isEmpty { AppHint(name: appName(scope)) }
+                            if settings.mappings(forApp: scope).isEmpty { AppHint(name: appName(scope), includesGeneral: includesGeneral) }
                             ForEach(shownLayers) { layer in
                                 title(layer)
                                 card(layer, columns, general: nil)
                             }
                             // The app's own blocks end here, above the "All Apps" heading (extra_modifiers.place).
                             footer
-                            if !settings.layers.isEmpty {
-                                Text("All Apps")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .padding(.init(top: 26, leading: 6, bottom: 0, trailing: 0))
-                            }
+                            // Always there, with its switch: while the app leaves the general ones out it is the only way back.
+                            generalHeader(scope)
                             // Ids of their own: the app's layers above have the same modifier sets.
-                            ForEach(settings.layers, id: \.generalID) { layer in
-                                title(layer)
-                                card(layer, columns, general: scope)
+                            if includesGeneral {
+                                ForEach(settings.layers, id: \.generalID) { layer in
+                                    title(layer)
+                                    card(layer, columns, general: scope)
+                                }
                             }
                         } else {
                             ForEach(shownLayers) { layer in
@@ -117,6 +116,23 @@ struct LayerList<Footer: View>: View {
 
     /// A row of the shown scope's own (editable) rows.
     private func shownRow(_ id: UUID) -> Mapping? { settings.mappings(forApp: scope).first { $0.id == id } }
+
+    private var includesGeneral: Bool { store.state.includesGeneral(scope) }
+
+    /// The heading "All Apps" in an app's view; the switch in the rows' enabled column belongs to the app, not to
+    /// All Apps (`layers.scope.app.general.include`): the heading text is its label.
+    private func generalHeader(_ app: String) -> some View {
+        HStack(spacing: RowColumns.spacing) {
+            Toggle("All Apps", isOn: Binding(get: { includesGeneral }, set: { store.send(.setIncludeGeneral(bundleID: app, include: $0)) }))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+                .frame(width: RowColumns.switchWidth, alignment: .leading)
+            Text("All Apps").font(.system(size: 13, weight: .semibold))
+        }
+        .padding(.init(top: 26, leading: RowColumns.padding, bottom: 0, trailing: 0))
+        .accessibilityElement(children: .combine)
+    }
 
     private func appName(_ id: String) -> String { apps.first { $0.bundleID == id }?.shownName() ?? id }
 

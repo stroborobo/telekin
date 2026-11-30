@@ -49,6 +49,8 @@ struct ScopeBar: View {
     let add: (RunningApp) -> Void
     /// The id this drop carries, the target scope, and whether it copies. The id is checked by the receiver.
     let drop: (UUID?, String?, Bool) -> Void
+    /// Asks to remove an app (`device_page.scope_picker.items` context menu); the confirmation is the window's.
+    var remove: (KnownApp) -> Void = { _ in }
 
     private static let font = NSFont.systemFont(ofSize: 12)
 
@@ -59,6 +61,7 @@ struct ScopeBar: View {
                 item(.allApps, label: "All Apps", icon: nil, count: 0)
                 ForEach(shown, id: \.bundleID) { app in
                     item(.app(app.bundleID), label: app.shownName(), icon: directory.icon(app.bundleID), count: counts[app.bundleID] ?? 0)
+                        .contextMenu { Button("Remove “\(app.shownName())”…") { remove(app) } }
                 }
                 if !hidden.isEmpty { overflow(hidden) }
                 addMenu
@@ -203,11 +206,14 @@ private struct ScopeDrop: DropDelegate {
 /// The hint above the general rows of an app without mappings on this device type (`layers.scope.app.empty`).
 struct AppHint: View {
     let name: String
+    /// The app includes the general mappings; if not, the last sentence says that nothing from All Apps works.
+    var includesGeneral = true
 
     var body: some View {
         VStack(spacing: 3) {
             Text("No Mappings for \(name)").font(.system(size: 14, weight: .semibold))
-            Text("Press + and then the buttons on your controller. The mappings from All Apps below keep working.")
+            Text("Press + and then the buttons on your controller. "
+                 + (includesGeneral ? "The mappings from All Apps below keep working." : "Nothing from All Apps works here."))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }

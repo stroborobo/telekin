@@ -44,6 +44,9 @@ struct MappingRowView: View {
         HoverReveal(editable: general == nil, selected: isSelected, content: content())
     }
 
+    /// The app the row is seen in includes the general mappings (`tap_only` looks at the general ones only then).
+    private var generalCounts: Bool { store.state.includesGeneral(row.forApp ?? general?.app) }
+
     @ViewBuilder private var enabledSwitch: some View {
         Toggle("Enabled", isOn: Binding(get: { row.enabled }, set: { store.send(.setMappingEnabled(row.id, $0)) }))
             .toggleStyle(.switch)
@@ -125,7 +128,7 @@ struct MappingRowView: View {
                 }
             }
             .chipMenu()
-            if settings.tapOnly(row, shownFor: general?.app), let input = row.input {
+            if settings.tapOnly(row, shownFor: general?.app, generalCounts: generalCounts), let input = row.input {
                 Text("tap")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -178,7 +181,7 @@ struct MappingRowView: View {
     }
 
     private func chainsUsing(_ input: Input) -> String {
-        settings.chainsUsingAsModifier(input, seenBy: row, shownFor: general?.app).map(runtime.chainDescription).joined(separator: ", ")
+        settings.chainsUsingAsModifier(input, seenBy: row, shownFor: general?.app, generalCounts: generalCounts).map(runtime.chainDescription).joined(separator: ", ")
     }
 
     // MARK: action

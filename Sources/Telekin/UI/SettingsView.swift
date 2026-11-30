@@ -40,7 +40,8 @@ struct SettingsView: View {
     /// The app the device pages show; nil for All Apps. One for the window, kept across device pages, All Apps
     /// whenever Settings opens; never stored and never following the app in front.
     @State private var scope: String?
-    @State private var confirmingAppRemoval = false
+    /// The app the confirmation asks about: the selected one (toolbar menu) or the one of the scope bar's context menu.
+    @State private var appToRemove: KnownApp?
 
     init(store: Store, initialSelection: SidebarItem? = nil) {
         self.store = store
@@ -71,7 +72,7 @@ struct SettingsView: View {
                 switch selection {
                 case let .device(type):
                     if let known = store.known(type) {
-                        DeviceDetail(known: known, store: store, scope: $scope)
+                        DeviceDetail(known: known, store: store, scope: $scope, removeApp: requestRemoval)
                     }
                 case .general:
                     GeneralPage(store: store)
@@ -119,7 +120,7 @@ struct SettingsView: View {
                         .disabled(currentDevice?.configured != true)
                     if let app = scopeApp {
                         Button("Remove “\(app.shownName())”…") {
-                            if appMappingCount(app) == 0 { removeApp(app) } else { confirmingAppRemoval = true }
+                            requestRemoval(app)
                         }
                     }
                 } label: {
@@ -136,8 +137,9 @@ struct SettingsView: View {
                 }
             }
         }
-        .confirmationDialog("Remove “\(scopeApp?.shownName() ?? "app")” and its mappings?", isPresented: $confirmingAppRemoval,
-                            presenting: scopeApp) { app in
+        .confirmationDialog("Remove “\(appToRemove?.shownName() ?? "app")” and its mappings?",
+                            isPresented: Binding(get: { appToRemove != nil }, set: { if !$0 { appToRemove = nil } }),
+                            presenting: appToRemove) { app in
             Button("Remove \(mappings(appMappingCount(app), "Mapping"))", role: .destructive) { removeApp(app) }
         } message: { app in
             Text("\(mappings(appMappingCount(app), "mapping")) for \(app.shownName()) go, on every controller. The mappings for All Apps stay.")
@@ -159,9 +161,15 @@ struct SettingsView: View {
         store.state.devices.flatMap(\.mappings).filter { $0.forApp == app.bundleID }.count
     }
 
+    /// Without mappings at once, else after the confirmation (the same from the toolbar and the scope bar).
+    private func requestRemoval(_ app: KnownApp) {
+        if appMappingCount(app) == 0 { removeApp(app) } else { appToRemove = app }
+    }
+
+    /// When the removed app was shown, All Apps is shown.
     private func removeApp(_ app: KnownApp) {
         store.send(.removeKnownApp(app.bundleID))
-        scope = nil
+        if scope == app.bundleID { scope = nil }
     }
 
     private var currentDevice: KnownDeviceType? {

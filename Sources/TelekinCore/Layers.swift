@@ -46,13 +46,14 @@ extension DeviceSettings {
 
 extension DeviceSettings {
     /// The chips of the Compatibility block for a scope, in canonical input order: in an app's view the general ones
-    /// first (shown dimmed, removed under All Apps), then the app's (`extra_modifiers.row.chips`).
-    public func extraModifierChips(forApp app: String?) -> [ExtraModifier] {
+    /// first (shown dimmed, removed under All Apps), then the app's (`extra_modifiers.row.chips`). Not the general ones
+    /// while the app leaves them out (`includeGeneral` false).
+    public func extraModifierChips(forApp app: String?, includeGeneral: Bool = true) -> [ExtraModifier] {
         let order = canonicalOrder(of: deviceType)
         let sorted = { (scope: String?) in
             extraModifiers.filter { $0.forApp == scope }.sorted { (order[$0.modifier.input] ?? Int.max) < (order[$1.modifier.input] ?? Int.max) }
         }
-        return (app == nil ? [] : sorted(nil)) + sorted(app)
+        return (app == nil || !includeGeneral ? [] : sorted(nil)) + sorted(app)
     }
 }
 

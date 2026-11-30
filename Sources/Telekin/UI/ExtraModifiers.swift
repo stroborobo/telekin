@@ -8,6 +8,8 @@ struct ExtraModifiers: View {
     let runtime: DeviceRuntime
     /// The app whose view this is (bundle identifier); nil under All Apps.
     let scope: String?
+    /// The app's view shows the general chips only while it includes the general ones.
+    var includeGeneral = true
     let add: (Modifier) -> Void
     let remove: (ExtraModifier) -> Void
 
@@ -33,7 +35,7 @@ struct ExtraModifiers: View {
         .padding(.vertical, 12)
     }
 
-    private var chips: [ExtraModifier] { settings.extraModifierChips(forApp: scope) }
+    private var chips: [ExtraModifier] { settings.extraModifierChips(forApp: scope, includeGeneral: includeGeneral) }
 
     /// A general one in an app's view: dimmed, removed under All Apps only.
     private func isGeneralInApp(_ extra: ExtraModifier) -> Bool { scope != nil && extra.forApp == nil }

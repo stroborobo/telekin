@@ -26,10 +26,13 @@ struct DeviceDetail: View {
     @State private var pending: Placement?
     /// Previews only: the row drawn as hovered.
     private let previewHover: UUID?
+    /// Asks the window to remove an app (the scope bar's context menu).
+    private let removeApp: (KnownApp) -> Void
 
     init(known: KnownDeviceType, store: Store, scope: Binding<String?>, selection: UUID? = nil,
          keyRecordingRow: UUID? = nil, keyDrafts: [UUID: Set<KeyModifier>] = [:], previewHover: UUID? = nil,
-         dropTarget: ScopeTarget? = nil) {
+         dropTarget: ScopeTarget? = nil, removeApp: @escaping (KnownApp) -> Void = { _ in }) {
+        self.removeApp = removeApp
         self.known = known
         self.store = store
         _scope = scope
@@ -80,7 +83,8 @@ struct DeviceDetail: View {
                              place(row, target, copy)
                          }
                          dragged = nil
-                     })
+                     },
+                     remove: removeApp)
         }
         // The page is reused for every controller (rebuilding it costs ~75 ms per switch). Selection and drafts
         // are ids of one controller's rows: left over, Delete would remove a row of the other controller unseen.
@@ -110,6 +114,7 @@ struct DeviceDetail: View {
 
     private var compatibility: some View {
         ExtraModifiers(settings: known.shownSettings, runtime: known.runtime, scope: scope,
+                       includeGeneral: store.state.includesGeneral(scope),
                        add: { store.send(.addExtraModifier(known.deviceType, forApp: scope, $0)) },
                        remove: { store.send(.removeExtraModifier(known.deviceType, forApp: $0.forApp, $0.modifier)) })
     }
