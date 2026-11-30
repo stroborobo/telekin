@@ -284,13 +284,14 @@ extension View {
         let target = ScopeTarget(area.target(inScope: scope))
         let isOver = highlighted.wrappedValue == area
         return self
-            .background {
-                if isOver { RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.15)) }
-            }
-            // On top: the cards are opaque and full width, so an outline behind them would show only between them.
+            // One element, on top: the cards are opaque and full width, so a fill behind them would be hidden and an
+            // outline behind them would show only between them. The fill is translucent, the rows stay readable.
             .overlay {
                 if isOver {
-                    RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 1.5).allowsHitTesting(false)
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(Color.accentColor.opacity(0.15))
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 1.5))
+                        .allowsHitTesting(false)
                 }
             }
             .onDrop(of: [.mappingRow], delegate: ScopeDrop(

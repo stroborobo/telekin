@@ -1,9 +1,8 @@
-# Implementation Plan: Telekin 1.7.1, review findings of 1.7.0
+# Implementation Plan: Telekin 1.7.2, drop highlight as one element
 
-Same snapshot (`507d595`), no spec change. Findings: area outline hidden by cards; the drop rule has two copies; `dragged` survives a drag without a drop; two highlight states.
+Same snapshot (`507d595`), no spec change. The area's fill stayed a `.background` behind the opaque cards; only the outline was in front.
 
-- T1 Core: one drop rule (`canDrop`), `ListArea.accepts`, `droppedRow(payload:dragged:among:)`; tests.
-- T2 UI: `ScopeDrop` uses them and hands the row it captured at drop time; one highlight state; `dragged` and the highlight cleared when the mouse button is up; outline drawn as an overlay.
-- T3 Snapshot check before/after, 1.7.1, docs, report.
+- T1 `dropArea`: fill and outline in a single `.overlay`, `allowsHitTesting(false)`, fill translucent.
+- T2 Snapshot `device-list-drag` tall (900x1100), a row hovered; before/after PNGs; version 1.7.2, docs, report.
 
 Open questions: none.

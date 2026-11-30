@@ -1,5 +1,4 @@
-# Telekin 1.7.1
+# Telekin 1.7.2
 
-- [x] T1 One drop rule in the core, tested
-- [x] T2 Delegate and handler use it; single highlight; drag end clears; overlay outline
-- [x] T3 Snapshot before/after, version, docs, report
+- [x] T1 Fill and outline as one overlay above the rows
+- [x] T2 Snapshot before/after, version, docs, report
