@@ -11,6 +11,7 @@ public struct InputMenuItem: Equatable, Sendable {
 /// one is left out), the free stick and its press, in that order.
 public struct InputMenuStick: Equatable, Sendable {
     public let title: String
+    public let directionsTitle: String
     public let directions: [InputMenuItem]
     public let free: InputMenuItem?
     public let press: InputMenuItem?
@@ -19,6 +20,10 @@ public struct InputMenuStick: Equatable, Sendable {
 /// The menu behind every input chip, as the Core describes it: the buttons,
 /// then one section per stick. The view renders this and decides nothing.
 public struct InputMenu: Equatable, Sendable {
+    /// "Record Controller…" when asked for and the device is connected, else nil. The event comes from the caller
+    /// (a recording of this chip's row).
+    public let recordTitle: String?
+    public let buttonsTitle: String
     public let buttons: [InputMenuItem]
     public let sticks: [InputMenuStick]
 }
@@ -26,7 +31,9 @@ public struct InputMenu: Equatable, Sendable {
 extension DeviceRuntime {
     /// The input menu of this device type. `excluded` inputs are left out
     /// (the current one never); a stick's directions and free movement only when `allowStick` (a stick is never a modifier).
-    public func inputMenu(current: Input?, excluded: Set<Input>, allowStick: Bool) -> InputMenu {
+    /// `offersRecord`: the menu may start a recording (it does only while a device is connected).
+    public func inputMenu(current: Input?, excluded: Set<Input>, allowStick: Bool, offersRecord: Bool = false) -> InputMenu {
+        let recordTitle = offersRecord && connected ? "Record Controller…" : nil
         func item(_ input: Input, title: String? = nil) -> InputMenuItem? {
             guard !excluded.contains(input) || input == current else { return nil }
             let label = label(of: input)
@@ -36,10 +43,11 @@ extension DeviceRuntime {
         switch deviceType.family {
         case .gamepad:
             return InputMenu(
+                recordTitle: recordTitle, buttonsTitle: "Buttons",
                 buttons: GamepadLayout.buttons.compactMap { item($0) },
                 sticks: [(Stick.left, "Left Stick"), (Stick.right, "Right Stick")].map { stick, title in
                     InputMenuStick(
-                        title: title,
+                        title: title, directionsTitle: "Direction",
                         directions: allowStick ? StickDirection.allCases.compactMap { item(.direction($0, stick)) } : [],
                         free: allowStick ? item(.free(stick), title: "Free") : nil,
                         press: item(.press(stick), title: "Click"))
@@ -49,9 +57,10 @@ extension DeviceRuntime {
                 if case .button = input { true } else { false }
             }
             return InputMenu(
+                recordTitle: recordTitle, buttonsTitle: "Buttons",
                 buttons: buttons.compactMap { item($0) },
                 sticks: [InputMenuStick(
-                    title: "Stick",
+                    title: "Stick", directionsTitle: "Direction",
                     directions: allowStick ? StickDirection.allCases.compactMap { item(.stick($0), title: $0.rawValue.capitalized) } : [],
                     free: allowStick ? item(.freeStick, title: "Free") : nil,
                     press: item(.press(.joyCon), title: "Press"))])

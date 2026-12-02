@@ -131,6 +131,20 @@ private func lines(_ stick: InputMenuStick) -> [String] {
     #expect(menu.sticks[0].directions.count == 4)
 }
 
+@Test func theRecordItemIsOfferedOnlyWhenAskedForAndTheDeviceIsConnected() {
+    var connected = device(joyConR)
+    connected.connectedCount = 1
+    #expect(connected.inputMenu(current: nil, excluded: [], allowStick: true, offersRecord: true).recordTitle == "Record Controller…")
+    #expect(connected.inputMenu(current: nil, excluded: [], allowStick: true).recordTitle == nil)
+    #expect(device(joyConR).inputMenu(current: nil, excluded: [], allowStick: true, offersRecord: true).recordTitle == nil)
+}
+
+@Test func theMenuNamesItsSectionsSoTheViewAddsNoTitle() {
+    let menu = device(joyConR).inputMenu(current: nil, excluded: [], allowStick: true)
+    #expect(menu.buttonsTitle == "Buttons")
+    #expect(menu.sticks.map(\.directionsTitle) == ["Direction"])
+}
+
 // MARK: labels as state
 
 /// A listed device type: configured or only detected, with the labels it has described.

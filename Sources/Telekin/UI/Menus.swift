@@ -30,17 +30,17 @@ struct InputMenuItems: View {
     }
 
     var body: some View {
-        let menu = runtime.inputMenu(current: current, excluded: excluded, allowStick: allowStick)
-        if let record, runtime.connected {
-            Button("Record Controller…", action: record)
+        let menu = runtime.inputMenu(current: current, excluded: excluded, allowStick: allowStick, offersRecord: record != nil)
+        if let record, let title = menu.recordTitle {
+            Button(title, action: record)
             Divider()
         }
-        Section("Buttons") {
+        Section(menu.buttonsTitle) {
             ForEach(menu.buttons, id: \.input) { item($0) }
         }
         ForEach(menu.sticks, id: \.title) { stick in
             Section(stick.title) {
-                Menu("Direction") {
+                Menu(stick.directionsTitle) {
                     ForEach(stick.directions, id: \.input) { item($0) }
                 }
                 if let free = stick.free { item(free) }
