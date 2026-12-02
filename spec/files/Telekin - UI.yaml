@@ -207,7 +207,7 @@ layers:
             the same mini switch as a row's enabled switch, in the rows'
             enabled column, at the start of the header "All Apps"; the
             header text is its label, no other word
-          event: SetIncludeGeneral
+          event: SetIncludeGeneral, for the page's device type only; the other device types' switches for the app stay
           shown: always in an app's view, also while there is no general mapping; otherwise an app that starts with it off (a game) could never switch it on
           on: the general rows below, dimmed, as described here
           off: >
@@ -215,9 +215,9 @@ layers:
             and the general chips in extra_modifiers are not shown. The
             app's own rows are no longer marked by anything general (no
             Replaced, no tap badge from a general mapping).
-          default: on; off for an app added while it declares a games category (AddKnownApp)
+          default: the app's default until the user switches it on this device type; the default is on, off for an app added while it declares a games category (AddKnownApp)
           tooltip: none (help none, as for the Compatibility block)
-          note: the only editable control among the general rows; it belongs to the app, not to All Apps
+          note: the only editable control among the general rows; it belongs to the app on this device type, not to All Apps
         look: dimmed (secondary); switch, chips and keycaps show their values
         read_only: >
           Not edited here: no menus on chips and keycaps, no switch, no

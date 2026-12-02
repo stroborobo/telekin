@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.8.2
+-- version: 1.9.0
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -182,9 +182,6 @@ entity Telekin {
     permission_granted: Boolean
     open_at_login: Boolean
     front_app_id: String?     -- bundle identifier of the app in front, as macOS reports it; null while unknown or for an app without one
-    -- The app in front leaves out the general mappings and extra modifiers
-    -- (KnownApp.include_general = false): only its own apply.
-    general_left_out: KnownApps.any(a => a.in_front and not a.include_general)
     own_bundle_id: String     -- Telekin's own bundle identifier
     input_recordings: InputRecording with app = this
     running_recording: input_recordings where status = running
@@ -206,6 +203,14 @@ entity KnownDeviceType {
     connected: connected_count > 0
     detected: connected and not configured
     extra_modifiers: ExtraModifier with owner = this
+    general_choices: GeneralChoice with owner = this
+    -- The app in front leaves out the general mappings and extra modifiers
+    -- on this device type: only its own apply. The user's choice for this
+    -- device type wins; without one, the app's default counts.
+    general_left_out: KnownApps.any(a => a.in_front
+        and (general_choices.any(c => c.app = a and not c.include)
+            or (not a.include_general_default
+                and not general_choices.any(c => c.app = a))))
     applying_mappings: mappings where applies
     -- What counts as a modifier now: every input an applying mapping uses
     -- as one (implicit, as before), plus the extra modifiers that apply.
@@ -247,22 +252,28 @@ entity KnownDeviceType {
 -- version it doesn't know aside); the version 2 file is kept beside the
 -- new one (settings.v2.json), as the version 1 file was.
 -- An app can leave out everything All Apps implies: the general mappings
--- and the general extra modifiers (include_general = false). Then only
--- the app's own mappings and extra modifiers apply while it is in front;
--- the general ones still apply in every other app. Example: World of
--- Warcraft reads the gamepad itself, so a general "A -> Return" would
--- fire on top of its own jump; with include_general off, A does only what
--- World of Warcraft does, and a general mapping wanted there too is
--- copied to it (CopyMapping).
--- Stored with the app in the settings file. An older Telekin can't read
--- it, nor the effect ignore, and must not drop them silently, so the
--- format version goes up (5); the version 4 file is kept beside the new
--- one (settings.v4.json), as the earlier ones were. A version 4 file is
--- read as it is: every app includes the general ones.
+-- and the general extra modifiers. Then only the app's own mappings and
+-- extra modifiers apply while it is in front; the general ones still
+-- apply in every other app. Example: World of Warcraft reads the gamepad
+-- itself, so a general "A -> Return" would fire on top of its own jump;
+-- with the general ones left out, A does only what World of Warcraft
+-- does, and a general mapping wanted there too is copied to it
+-- (CopyMapping).
+-- Per device type: the user chooses it for each device type on its own
+-- (GeneralChoice), since each type has mappings of its own. Where the
+-- user hasn't chosen, the app's default counts (include_general_default),
+-- also on a device type set up after the app was added.
+-- Stored in the settings file: the default with the app, the choices with
+-- their device type. An older Telekin can't read the choices and must not
+-- drop them silently, so the format version goes up (6); the version 5
+-- file is kept beside the new one (settings.v5.json), as the earlier ones
+-- were. A version 5 file is read so nothing changes: each app's stored
+-- value becomes its default, and there are no choices. A version 4 file
+-- is read as it is: every app includes the general ones.
 entity KnownApp {
     bundle_id: String         -- how macOS identifies the app; the same across its updates
     name: String              -- as macOS showed it when the app was added; shown also while the app isn't running
-    include_general: Boolean  -- the general mappings and extra modifiers apply while this app is in front
+    include_general_default: Boolean  -- the general ones apply while this app is in front, on a device type without a choice of its own
 
     -- The name shown everywhere: name without a leading vendor prefix
     -- from config.app_name_prefixes ("Microsoft Teams" shows "Teams").
@@ -301,7 +312,16 @@ entity ExtraModifier {
     -- kept and shown, never counts, and can be removed.
     applies: input.stick = none
         and (for_app?.in_front = true
-            or (for_app = null and not app.general_left_out))
+            or (for_app = null and not owner.general_left_out))
+}
+
+-- The user's choice for one app on one device type: whether the general
+-- mappings and extra modifiers apply while the app is in front. Only
+-- made by SetIncludeGeneral; without one, the app's default counts.
+entity GeneralChoice {
+    owner: KnownDeviceType
+    app: KnownApp
+    include: Boolean
 }
 
 -- One mapping: modifiers (a set, order irrelevant), an input and an
@@ -338,7 +358,10 @@ entity Mapping {
             e.input = input
             and (e.for_app = for_app
                 or (e.for_app = null and general_counts))))
-    general_counts: for_app = null or for_app?.include_general = true
+    general_counts: for_app = null
+        or owner.general_choices.any(c => c.app = for_app and c.include)
+        or (for_app?.include_general_default = true
+            and not owner.general_choices.any(c => c.app = for_app))
     -- The mappings with the same chain, this one among them: the same
     -- modifier set and the same input. They would fire together. A free
     -- stick and a direction of the same stick are different inputs: with
@@ -360,14 +383,15 @@ entity Mapping {
         m.is_active and m.for_app?.in_front = true)
     -- Applies now: what an input can fire. The general mappings apply in
     -- every app, also in one that has mappings of its own, unless replaced
-    -- there or the app in front leaves them out (include_general).
+    -- there or the app in front leaves them out on this device type
+    -- (general_left_out).
     -- An app's mapping with the action ignore applies like any other: it
     -- replaces the general mapping with its chain and sends nothing.
     -- Example: "A -> Ignore" for Teams; in Teams A does nothing, elsewhere
     -- the general "A -> Return" stays.
     applies: is_active and not replaced
         and (for_app?.in_front = true
-            or (for_app = null and not app.general_left_out))
+            or (for_app = null and not owner.general_left_out))
     status:
         if not is_complete: incomplete
         else if not is_valid: invalid
@@ -793,6 +817,8 @@ rule RemoveDeviceType {
             not exists m
         for e in known.extra_modifiers:
             not exists e
+        for c in known.general_choices:
+            not exists c
         known.configured = false
         known.dead_zone_percent = config.default_dead_zone_percent
         known.stick_mode = precise
@@ -836,13 +862,14 @@ rule AddKnownApp {
     requires: not KnownApps.any(a => a.bundle_id = bundle_id)
     requires: bundle_id != app.own_bundle_id
     ensures: KnownApp.created(bundle_id: bundle_id, name: name,
-        include_general: not is_game)
+        include_general_default: not is_game)
 
     -- is_game: the app declares a games category, the same marker as for
     -- a running game (the exception in rule DeviceDisconnects). A game reads the
-    -- controller itself, so it starts without the general ones; the user
-    -- can switch them on (SetIncludeGeneral). Only when the app is added:
-    -- apps known before 1.6.0 keep including them.
+    -- controller itself, so it starts without the general ones on every
+    -- device type, also one set up later; the user can switch them on per
+    -- device type (SetIncludeGeneral). Only when the app is added: apps
+    -- known before 1.6.0 keep including them.
 
     -- Chosen from the apps running now: those with a Dock icon, without
     -- Telekin itself and without the apps already known. An app stays known
@@ -888,6 +915,8 @@ rule RemoveKnownApp {
             not exists m
         for e in known_app.extra_modifiers:
             not exists e
+        for c in GeneralChoices where app = known_app:
+            not exists c
         not exists known_app
 
     -- Removes the app's mappings on every device type; the general
@@ -895,12 +924,16 @@ rule RemoveKnownApp {
 }
 
 rule SetIncludeGeneral {
-    when: SetIncludeGeneral(user, known_app, include)
+    when: SetIncludeGeneral(user, known, known_app, include)
     requires: app.running_recording.count = 0
-    ensures: known_app.include_general = include
+    ensures:
+        for c in known.general_choices where app = known_app:
+            not exists c
+        GeneralChoice.created(owner: known, app: known_app, include: include)
 
-    -- For every device type at once, like the app itself. A running action
-    -- of a general mapping that stops applying ends (MappingStopsApplying).
+    -- For this device type only; the other device types keep theirs, and
+    -- the app's default stays. A running action of a general mapping that
+    -- stops applying ends (MappingStopsApplying).
 }
 
 rule FrontAppChanges {
@@ -1285,7 +1318,10 @@ surface DeviceSettings {
         for a in KnownApps:
             a.shown_name
             a.bundle_id
-            a.include_general
+            a.include_general_default
+        for c in known.general_choices:
+            c.app
+            c.include
         for e in known.extra_modifiers:
             e.for_app
             e.input
@@ -1304,7 +1340,7 @@ surface DeviceSettings {
         AddKnownApp(user, bundle_id, name, is_game)
         for a in KnownApps:
             RemoveKnownApp(user, a)
-            SetIncludeGeneral(user, a, include)
+            SetIncludeGeneral(user, known, a, include)
         AddExtraModifier(user, known, for_app?, input)
         for e in known.extra_modifiers:
             RemoveExtraModifier(user, e)
