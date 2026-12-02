@@ -75,7 +75,7 @@ AI coding agents built Telekin from the specification in `spec/`. The folders an
 - `.claude/` and `CLAUDE.md`: the agents' working rules
 - `docs/DECISIONS.md`: the decision log and the per-version notes
 
-This version was built from spec 1.8.2, source commit `215f25ec23cfd4bf625a114cf1109700ad0330c3` (the app is version 1.8.2). That commit belongs
+This version was built from spec 1.8.2, source commit `215f25ec23cfd4bf625a114cf1109700ad0330c3` (the app is version 1.8.3). That commit belongs
 to the separate repository the spec is written in, not to this one; `spec/SOURCE.md` names it too.
 
 ## Credits
