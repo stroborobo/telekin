@@ -208,3 +208,35 @@ public struct ModifierMenu: Equatable, Sendable {
         return ModifierMenu(sectionTitle: "Modifier", items: items, removeTitle: offersRemove ? "Remove" : nil)
     }
 }
+
+// MARK: menu bar menu
+
+/// What a menu bar menu item does. Only `grant` is a Core event; the others are steps of the app shell (open the
+/// window, the About panel, terminate).
+public enum MenuBarAction: Equatable, Sendable {
+    case grant, settings, about, quit
+
+    public var event: Event? { self == .grant ? .grantAccessRequested : nil }
+}
+
+public struct MenuBarItem: Equatable, Sendable {
+    public let title: String
+    public let action: MenuBarAction
+}
+
+public enum MenuBarEntry: Equatable, Sendable {
+    case item(MenuBarItem)
+    case divider
+}
+
+/// The menu of the menu bar item: Settings, About, Quit; without the permission a warning entry sits on top.
+public struct MenuBarMenu: Equatable, Sendable {
+    public let entries: [MenuBarEntry]
+
+    public static func make(permissionGranted: Bool) -> MenuBarMenu {
+        func item(_ title: String, _ action: MenuBarAction) -> MenuBarEntry { .item(MenuBarItem(title: title, action: action)) }
+        return MenuBarMenu(entries:
+            (permissionGranted ? [] : [item("Telekin can't send keys – Grant Permission…", .grant)])
+            + [item("Settings…", .settings), item("About Telekin", .about), .divider, item("Quit Telekin", .quit)])
+    }
+}

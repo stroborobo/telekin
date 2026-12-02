@@ -1,26 +1,19 @@
 import AppKit
+import TelekinCore
 
-/// The menu bar item: Settings, About, Quit. Without the permission a warning
-/// entry sits on top and the icon shows a warning.
+/// The menu bar item. What its menu offers is described by the Core (`MenuBarMenu`); this builds the `NSMenu` and
+/// shows a warning icon while the permission is missing.
 final class StatusMenu: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let onSettings: () -> Void
     private let onGrant: () -> Void
     private let onQuit: () -> Void
-    private lazy var warning = entry("Telekin can't send keys – Grant Permission…", #selector(grant))
 
     init(onSettings: @escaping () -> Void, onGrant: @escaping () -> Void, onQuit: @escaping () -> Void) {
         self.onSettings = onSettings
         self.onGrant = onGrant
         self.onQuit = onQuit
         super.init()
-        let menu = NSMenu()
-        menu.addItem(warning)
-        menu.addItem(entry("Settings…", #selector(settings)))
-        menu.addItem(entry("About Telekin", #selector(about)))
-        menu.addItem(.separator())
-        menu.addItem(entry("Quit Telekin", #selector(quit)))
-        item.menu = menu
         show(permissionGranted: true)
     }
 
@@ -28,7 +21,14 @@ final class StatusMenu: NSObject {
     var itemFrame: NSRect? { item.button?.window?.frame }
 
     func show(permissionGranted: Bool) {
-        warning.isHidden = permissionGranted
+        let menu = NSMenu()
+        for entry in MenuBarMenu.make(permissionGranted: permissionGranted).entries {
+            switch entry {
+            case let .item(item): menu.addItem(self.entry(item.title, selector(of: item.action)))
+            case .divider: menu.addItem(.separator())
+            }
+        }
+        item.menu = menu
         item.button?.image = permissionGranted
             ? Self.icon
             : NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "Telekin: permission missing")
@@ -45,6 +45,15 @@ final class StatusMenu: NSObject {
         image.accessibilityDescription = "Telekin"
         return image
     }()
+
+    private func selector(of action: MenuBarAction) -> Selector {
+        switch action {
+        case .grant: #selector(grant)
+        case .settings: #selector(settings)
+        case .about: #selector(about)
+        case .quit: #selector(quit)
+        }
+    }
 
     @objc private func grant() { onGrant() }
 
