@@ -1,24 +1,17 @@
-# Telekin 1.8.2
+# Telekin 1.9.0
 
-## T1 Effect menu as a Core value
-- [x] `EffectMenu.make(current:inApp:)`: order Key Combination, Mission Control, Left/Right/Middle Click, divider, section Free Stick Only (Move Mouse, Scroll), Ignore after a divider only when `offersIgnore`; checkmark on current; titles and symbols from the Core.
-- [x] `EffectMenuItems` renders it; `effectLabel`/`effectSymbol` live in the Core.
-**Verification:** failing test first; `make test`. **Files:** `Menus.swift`, `EffectMenuTests.swift`, UI `Menus.swift`.
+## T1 Core: per-type choices and settings file version 6
+- [x] `GeneralChoice`, `DeviceSettings.generalChoices`, `KnownApp.includeGeneralDefault`, `AppState.includesGeneral(_:on:)`.
+- [x] `.setIncludeGeneral(DeviceType, bundleID:, include:)`; removal of an app or type drops its choices.
+- [x] Settings file version 6, v5 migration with backup, validation.
+**Verification:** `make test`.
 
-## T2 Modifier keycap menu
-- [x] `ModifierMenu.make(current:taken:offersRemove:)`; `ModifierMenuItems` renders it.
-**Verification:** failing test first. **Files:** `Menus.swift`, `ModifierMenuTests.swift`, UI `KeyMenu.swift`.
-
-## T3 Menu bar menu
-- [x] `MenuBarMenu.make(permissionGranted:)`; `StatusMenu` builds its NSMenu from it.
-**Verification:** failing test first; `make app`.
-
-## T4 Scope bar and toolbar menus
-- [x] `AppMenu` (app context, ⋯, », +) in the Core; `ScopeBar`, `SettingsView` render it.
-**Verification:** failing test first.
+## T2 UI callers
+- [x] switch, tap badge, compatibility block, previews use the page's device type.
+**Verification:** `make check`, `make app`.
 
 ## Checkpoint
-- [x] `make test`, `make check`, `make app` green; no menu title or condition left in menu views.
+- [x] tests, check, app green.
 
-## T5 Version 1.8.2, docs, report
-- [x] `Info.plist` 1.8.2; README; DECISIONS; report committed and sent.
+## T3 Version 1.9.0, docs, report
+- [ ] `Info.plist`, README, DECISIONS, report, message.

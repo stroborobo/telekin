@@ -299,11 +299,11 @@ private func applying(_ state: AppState) -> Set<UUID> { Set(state.applyingMappin
     #expect(settings.applying(frontApp: nil).map(\.id) == [general.id])
 }
 
-// MARK: include_general (spec 1.6.0)
+// MARK: include_general (spec 1.6.0), per device type since 1.9.0
 
 private func without(_ app: String, in state: AppState) -> AppState {
     var state = state
-    state.apps = state.apps.map { $0.bundleID == app ? KnownApp(bundleID: $0.bundleID, name: $0.name, includeGeneral: false) : $0 }
+    state.apps = state.apps.map { $0.bundleID == app ? KnownApp(bundleID: $0.bundleID, name: $0.name, includeGeneralDefault: false) : $0 }
     return state
 }
 
@@ -323,28 +323,28 @@ private func without(_ app: String, in state: AppState) -> AppState {
 @Test func aNewAppIncludesTheGeneralOnesAndANewGameDoesNot() {
     let (state, _) = run(AppState(), [(.addKnownApp(bundleID: mail, name: "Mail", isGame: false), t0),
                                       (.addKnownApp(bundleID: notes, name: "Notes", isGame: true), t0)])
-    #expect(state.includesGeneral(mail))
-    #expect(!state.includesGeneral(notes))
+    #expect(state.includesGeneral(mail, on: joyConR))
+    #expect(!state.includesGeneral(notes, on: joyConR))
 }
 
 @Test func theSwitchChangesOnlyItsApp() {
-    let (state, _) = run(world([]), [(.setIncludeGeneral(bundleID: mail, include: false), t0)])
-    #expect(!state.includesGeneral(mail))
-    #expect(state.includesGeneral(notes))
-    let (back, _) = run(state, [(.setIncludeGeneral(bundleID: mail, include: true), t0)])
-    #expect(back.includesGeneral(mail))
+    let (state, _) = run(world([]), [(.setIncludeGeneral(joyConR, bundleID: mail, include: false), t0)])
+    #expect(!state.includesGeneral(mail, on: joyConR))
+    #expect(state.includesGeneral(notes, on: joyConR))
+    let (back, _) = run(state, [(.setIncludeGeneral(joyConR, bundleID: mail, include: true), t0)])
+    #expect(back.includesGeneral(mail, on: joyConR))
 }
 
 @Test func theSwitchDoesNothingWhileRecording() {
     var state = world([mapping([], nil, nil)])
     state.recording = InputRecording(id: RecordingID(number: 1), mappingID: state.devices[0].mappings[0].id, deviceType: joyConR, startedAt: t0, startedFromAdd: false)
-    let (after, _) = run(state, [(.setIncludeGeneral(bundleID: mail, include: false), t0)])
-    #expect(after.includesGeneral(mail))
+    let (after, _) = run(state, [(.setIncludeGeneral(joyConR, bundleID: mail, include: false), t0)])
+    #expect(after.includesGeneral(mail, on: joyConR))
 }
 
 @Test func aRunningGeneralActionEndsWhenTheSwitchTurnsOff() {
     let general = mapping([], .button("A"), key("Return"))
-    let (_, outputs) = run(world([general], front: mail), [(press("A"), t0), (.setIncludeGeneral(bundleID: mail, include: false), t0 + 1)])
+    let (_, outputs) = run(world([general], front: mail), [(press("A"), t0), (.setIncludeGeneral(joyConR, bundleID: mail, include: false), t0 + 1)])
     #expect(outputs == [.actionStarted(general), .actionEnded(general)])
 }
 
@@ -456,7 +456,7 @@ private let ignore = Action(effect: .ignore, keys: nil)
 @Test func switchingTheGeneralOnesOnStartsNothingForAHeldInput() {
     let general = mapping([], .button("A"), key("Return"))
     let off = without(mail, in: world([general], front: mail))
-    let (_, outputs) = run(off, [(press("A"), t0), (.setIncludeGeneral(bundleID: mail, include: true), t0 + 1)])
+    let (_, outputs) = run(off, [(press("A"), t0), (.setIncludeGeneral(joyConR, bundleID: mail, include: true), t0 + 1)])
     #expect(outputs.isEmpty)
 }
 
@@ -571,4 +571,94 @@ private let ignore = Action(effect: .ignore, keys: nil)
     #expect(reduce(start, .duplicateMapping(row.id, newID: row.id), now: t0).0 == start)
     let (recording, _) = reduce(start, .startInputRecording(row.id), now: t0)
     #expect(reduce(recording, .duplicateMapping(row.id, newID: UUID()), now: t0).0 == recording)
+}
+
+// MARK: the switch per device type (spec 1.9.0)
+
+private let joyConL = DeviceType(name: "Joy-Con (L)")
+
+/// Two configured, connected device types, the right one with `rows`; Mail and Notes known, `front` in front.
+private func twoTypes(_ rows: [Mapping] = [], front: String? = nil) -> AppState {
+    var right = KnownDeviceType(settings: DeviceSettings(deviceType: joyConR, deadZonePercent: 15, mappings: rows))
+    right.runtime.connectedCount = 1
+    var left = KnownDeviceType(settings: DeviceSettings(deviceType: joyConL, deadZonePercent: 15))
+    left.runtime.connectedCount = 1
+    var state = AppState(devices: [right, left])
+    state.apps = apps
+    state.frontAppID = front
+    return state
+}
+
+@Test func theSwitchOfOneDeviceTypeLeavesTheOtherTypesAndTheDefaultAlone() {
+    let (state, _) = run(twoTypes(), [(.setIncludeGeneral(joyConR, bundleID: mail, include: false), t0)])
+    #expect(!state.includesGeneral(mail, on: joyConR))
+    #expect(state.includesGeneral(mail, on: joyConL), "the other type keeps the default")
+    #expect(state.apps.first { $0.bundleID == mail }?.includeGeneralDefault == true, "the app's default stays")
+    #expect(state.known(joyConR)?.settings?.generalChoices == [GeneralChoice(app: mail, include: false)])
+    #expect(state.known(joyConL)?.settings?.generalChoices == [])
+}
+
+@Test func theUsersChoiceWinsOverTheDefaultInBothDirections() {
+    var gameLike = twoTypes()
+    gameLike.apps = [KnownApp(bundleID: mail, name: "Mail", includeGeneralDefault: false)]
+    #expect(!gameLike.includesGeneral(mail, on: joyConR))
+    let (on, _) = run(gameLike, [(.setIncludeGeneral(joyConR, bundleID: mail, include: true), t0)])
+    #expect(on.includesGeneral(mail, on: joyConR))
+    #expect(!on.includesGeneral(mail, on: joyConL), "no choice there: the default off")
+    let (off, _) = run(twoTypes(), [(.setIncludeGeneral(joyConL, bundleID: mail, include: false), t0)])
+    #expect(!off.includesGeneral(mail, on: joyConL))
+    #expect(off.includesGeneral(mail, on: joyConR))
+}
+
+@Test func aDeviceTypeWithoutAChoiceAndOneSetUpLaterUseTheAppsDefault() {
+    let (state, _) = run(AppState(), [(.addKnownApp(bundleID: notes, name: "Notes", isGame: true), t0)])
+    #expect(!state.includesGeneral(notes, on: joyConR), "a type nobody lists yet")
+    #expect(!twoTypes().with(apps: state.apps).includesGeneral(notes, on: joyConL))
+}
+
+private extension AppState {
+    func with(apps: [KnownApp]) -> AppState { var copy = self; copy.apps = apps; return copy }
+}
+
+@Test func aNewChoiceReplacesTheOldOneOfTheSameApp() {
+    let (state, _) = run(twoTypes(), [(.setIncludeGeneral(joyConR, bundleID: mail, include: false), t0),
+                                      (.setIncludeGeneral(joyConR, bundleID: mail, include: true), t0),
+                                      (.setIncludeGeneral(joyConR, bundleID: notes, include: false), t0)])
+    #expect(state.known(joyConR)?.settings?.generalChoices == [GeneralChoice(app: mail, include: true), GeneralChoice(app: notes, include: false)])
+}
+
+@Test func theSwitchOnADetectedTypeSetsItUpSoTheChoiceCanBeStored() {
+    var detected = KnownDeviceType(detected: joyConL)
+    detected.runtime.connectedCount = 1
+    var state = AppState(devices: [detected])
+    state.apps = apps
+    let (after, _) = run(state, [(.setIncludeGeneral(joyConL, bundleID: mail, include: false), t0)])
+    #expect(after.known(joyConL)?.configured == true)
+    #expect(!after.includesGeneral(mail, on: joyConL))
+}
+
+@Test func theSwitchIsRefusedForAnUnknownAppAndAnUnlistedType() {
+    let start = twoTypes()
+    #expect(reduce(start, .setIncludeGeneral(joyConR, bundleID: "com.example.unknown", include: false), now: t0).0 == start)
+    #expect(reduce(start, .setIncludeGeneral(DeviceType(name: "Nobody"), bundleID: mail, include: false), now: t0).0 == start)
+}
+
+@Test func aRunningGeneralActionEndsOnlyOnTheTypeWhoseSwitchTurnsOff() {
+    let general = mapping([], .button("A"), key("Return"))
+    let (_, outputs) = run(twoTypes([general], front: mail), [(press("A"), t0), (.setIncludeGeneral(joyConL, bundleID: mail, include: false), t0 + 1)])
+    #expect(outputs == [.actionStarted(general)], "the left type's switch does not touch the right type")
+    let (_, ended) = run(twoTypes([general], front: mail), [(press("A"), t0), (.setIncludeGeneral(joyConR, bundleID: mail, include: false), t0 + 1)])
+    #expect(ended == [.actionStarted(general), .actionEnded(general)])
+}
+
+@Test func removingTheAppOrTheDeviceTypeRemovesItsChoices() {
+    let (state, _) = run(twoTypes(), [(.setIncludeGeneral(joyConR, bundleID: mail, include: false), t0),
+                                      (.setIncludeGeneral(joyConL, bundleID: mail, include: false), t0),
+                                      (.setIncludeGeneral(joyConL, bundleID: notes, include: false), t0)])
+    let (noMail, _) = run(state, [(.removeKnownApp(mail), t0)])
+    #expect(noMail.known(joyConR)?.settings?.generalChoices == [])
+    #expect(noMail.known(joyConL)?.settings?.generalChoices == [GeneralChoice(app: notes, include: false)])
+    let (noType, _) = run(state, [(.removeDeviceType(joyConL), t0)])
+    #expect(noType.known(joyConL)?.settings == nil)
+    #expect(noType.includesGeneral(notes, on: joyConL), "back to the app's default")
 }

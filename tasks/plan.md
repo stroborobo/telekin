@@ -1,53 +1,41 @@
-# Implementation Plan: Telekin 1.8.2, every menu is a Core value (R11 widened)
+# Implementation Plan: Telekin 1.9.0, the All Apps switch per controller type
 
-Snapshot: spec 1.8.2, source commit `215f25ec23cfd4bf625a114cf1109700ad0330c3` (was 1.8.1, `0b5e87d`). The only change:
-R11 now covers every menu the app shows: also the effect menu, the modifier keycap menu and the menu bar menu "wherever
-it decides something". 1.8.1 built the row context menu, input menu and key menu (`Sources/TelekinCore/Menus.swift`,
-`InputMenu.swift`); that run's open question (do the effect and modifier menu count) is answered: yes.
+Snapshot: spec 1.9.0, source commit `fc1e17db1252c511771672bb9283af5444994d31` (was 1.8.2, `215f25e`). Changes:
+`KnownApp.include_general` becomes `include_general_default`; the user's choice is a `GeneralChoice` per device type
+(`SetIncludeGeneral(user, known, app, include)`); `general_left_out` moves to the device type (the choice wins, else the
+app's default, also on a type set up later); `RemoveDeviceType` and `RemoveKnownApp` delete choices; the settings file
+goes to version 6 (v5 kept as `settings.v5.json`; a v5 file reads with each app's value as its default and no choices).
 
-## Menus still built in views
+## Design
 
-| Menu | Where | Decides |
-|---|---|---|
-| effect menu | `Menus.swift` `EffectMenuItems`, `effectLabel`/`effectSymbol` | titles, symbols, the Ignore condition (`offersIgnore`), checkmark |
-| modifier keycap menu | `KeyMenu.swift` `ModifierMenuItems` | which modifiers are offered, titles, checkmark, Remove |
-| menu bar menu | `StatusMenu.swift` (AppKit `NSMenu`) | titles, the warning entry only without the permission |
-| scope bar: app context menu, » menu, + menu | `ScopeBar.swift` | Remove title, overflow titles with counts, "No Other Apps Running" |
-| toolbar ⋯ menu | `SettingsView.swift` | Remove Device… (enabled when configured), Remove "app"… (only with an app scope), whole menu disabled when both are absent |
-
-## Design (all in `Sources/TelekinCore/Menus.swift`, one pure function each, Foundation only)
-
-- `EffectMenu.make(current:inApp:)`: entries `item(EffectMenuItem(effect, title, symbol, selected))`, `section(title,
-  items)`, `divider`. `effectLabel` / `effectSymbol` move into the Core (they were view code used for titles).
-- `ModifierMenu.make(current:taken:offersRemove:)`: section title "Modifier", items (modifier, title, selected) without
-  the taken ones except the current, `removeTitle`.
-- `MenuBarMenu.make(permissionGranted:)` (not `StatusMenu`, the view class has that name): entries with a `MenuBarAction`
-  (`grant`, `settings`, `about`, `quit`) and separators; the grant warning only without the permission. `grant.event` is
-  `.grantAccessRequested`; the others are shell actions (no Core event). `StatusMenu` rebuilds its `NSMenu` from it.
-- `AppMenu`: `appContext(app)`, `more(deviceConfigured:app:)`, `overflow(hidden:counts:)`, `add(addable:)` as items with
-  `AppMenuAction` (`removeApp(id)`, `removeDevice`, `select(id)`, `add(id)`). Removal and add stay view/shell steps
-  (confirmation dialog, `addKnownApp` with the running app's name and game flag): the action names which, the view does it.
-- Views loop and render; they add no title, condition or event.
+- Core: `GeneralChoice(app, include)`; `DeviceSettings.generalChoices` (written only when non-empty, at most one per app);
+  `KnownApp.includeGeneralDefault`; `AppState.includesGeneral(_:on:)` is the one place that says it (choice, else default,
+  nil or unknown app: true), read by `applyingMappings(of:)`, `modifierInputs(of:)` and the views.
+- Event `.setIncludeGeneral(DeviceType, bundleID:, include:)` replaces the app's choice on that type only. Refused while a
+  recording runs, for an unknown app or an unlisted type. `MappingStopsApplying` already ends the actions that stop applying.
+- `SettingsFile`: version 6, `migrateVersionFive` (rename `apps[].includeGeneral`, backup, refuse a v5 file that already
+  has the new fields), checks (choice for an unknown app, two choices for one app).
+- UI: the switch, the row's tap badge and the compatibility block ask `includesGeneral(scope, on: the page's type)`.
 
 ## Tasks
 
-- T1 Effect menu. T2 Modifier menu. T3 Menu bar menu. T4 Scope bar and toolbar menus. Each test-first, one commit.
-- Checkpoint: `make test`, `make check`, `make app`; grep for string-literal `Button("`/`Menu("`/`NSMenuItem(title:` in
-  menu views finds only the ones not in a menu.
-- T5 Version 1.8.2, README, DECISIONS, report.
+- T1 Core model, reducer and settings file, test-first (`AppMappingTests`, `StorageTests`, `InputFileTests`).
+- T2 UI callers (`LayerList`, `MappingRowView`, `DevicePage`, `Previews`).
+- Checkpoint: `make test`, `make check`, `make app`.
+- T3 Version 1.9.0, README, DECISIONS, report.
+
+## Open points decided (Decision rules: open)
+
+- The switch on a detected-only type: the spec does not say whether it sets the type up. The choice must be stored, and
+  only configured types are, so it sets the type up as `AddExtraModifier` does. Also a *Question* in the report.
 
 ## Risks
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| `StatusMenu` rebuild changes the menu bar item (it is hidden-at-start, rebuilt on permission change) | Low | rebuild only inside `show(permissionGranted:)`; build of the app; Bo's list gets the menu bar menu |
-| Menus not shown on screen here | Low | Core tests pin titles, order, enabled states; list on Bo's test list |
+| Migration loses a v5 setting | High | a v5 file is copied to `settings.v5.json` first; tests read a v5 file, check the backup and the rewrite |
+| Tests touching Bo's real settings | High | `SettingsFile` tests use temporary directories only |
 
 ## Simplifications from planning
 
 None.
-
-## Open Questions
-
-- "the menu bar menu wherever it decides something": taken as the permission warning entry (condition) and the titles; the
-  About / Quit / Settings items decide nothing. Recorded in the report under *Worth checking*.

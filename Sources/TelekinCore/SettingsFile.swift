@@ -16,7 +16,7 @@ public struct SettingsFile: Sendable {
         public var canSave: Bool = true
     }
 
-    /// Version 3 added the apps and each mapping's app, version 4 the extra modifiers, version 5 each app's `includeGeneral` (and the effect ignore); an older Telekin moves a newer
+    /// Version 3 added the apps and each mapping's app, version 4 the extra modifiers, version 5 each app's `includeGeneral` (and the effect ignore), version 6 the choice per device type (`generalChoices`) with the app's value as `includeGeneralDefault`; an older Telekin moves a newer
     /// file aside rather than drop what it can't read.
     private struct Stored: Codable {
         var version: Int
@@ -25,7 +25,7 @@ public struct SettingsFile: Sendable {
     }
 
     public func save(_ settings: [DeviceSettings], apps: [KnownApp] = []) throws {
-        try write(Stored(version: 5, apps: apps, devices: settings))
+        try write(Stored(version: 6, apps: apps, devices: settings))
     }
 
     private func write(_ stored: Stored) throws {
@@ -53,8 +53,9 @@ public struct SettingsFile: Sendable {
             if version == 1 || version == 2 { data = try migrateVersionTwo(data, keeping: version == 2) }
             if version == 1 || version == 2 || version == 3 { data = try migrateVersionThree(data, keeping: version == 3) }
             if let version, (1...4).contains(version) { data = try migrateVersionFour(data, keeping: version == 4) }
+            if let version, (1...5).contains(version) { data = try migrateVersionFive(data, keeping: version == 5) }
             let stored = try JSONDecoder().decode(Stored.self, from: data)
-            guard stored.version == 5 else { throw Problem("unknown version \(stored.version)") }
+            guard stored.version == 6 else { throw Problem("unknown version \(stored.version)") }
             if let unknown = try unknownKey(in: data, known: JSONEncoder().encode(stored)) {
                 throw Problem("unknown field \(unknown)")
             }
@@ -74,12 +75,20 @@ public struct SettingsFile: Sendable {
             if let orphan = stored.devices.lazy.flatMap(\.extraModifiers).compactMap(\.forApp).first(where: { !appIDs.contains($0) }) {
                 throw Problem("an extra modifier for the unknown app \(orphan)")
             }
+            if let orphan = stored.devices.lazy.flatMap(\.generalChoices).map(\.app).first(where: { !appIDs.contains($0) }) {
+                throw Problem("a choice for the unknown app \(orphan)")
+            }
+            if let device = stored.devices.first(where: { device in
+                device.generalChoices.contains { choice in device.generalChoices.filter { $0.app == choice.app }.count > 1 }
+            }) {
+                throw Problem("two choices for one app for \(device.deviceType.name)")
+            }
             if let device = stored.devices.first(where: { Set($0.extraModifiers).count != $0.extraModifiers.count }) {
                 throw Problem("an extra modifier listed twice for \(device.deviceType.name)")
             }
             // At once, not with the next save: the file would stay at the old version until a setting changes. The
             // backup is already in place; if this write fails the next save writes it.
-            if version != 5 { try? write(stored) }
+            if version != 6 { try? write(stored) }
             return Loaded(devices: stored.devices.map { device in
                 var device = device
                 device.deadZonePercent = max(0, min(device.deadZonePercent, Config.standard.maxDeadZonePercent))
@@ -179,6 +188,31 @@ public struct SettingsFile: Sendable {
         return try JSONSerialization.data(withJSONObject: root)
     }
 
+    /// Version 5 had one `includeGeneral` per app, for every device type. Now it is the app's default
+    /// (`includeGeneralDefault`) and there are no choices. The version 5 file is copied to `settings.v5.json` first
+    /// (kept if it is already there); a file migrated from an older version has its own backup.
+    private func migrateVersionFive(_ data: Data, keeping: Bool) throws -> Data {
+        if keeping {
+            let backup = url.deletingLastPathComponent().appendingPathComponent("settings.v5.json")
+            if !FileManager.default.fileExists(atPath: backup.path) { try data.write(to: backup, options: .atomic) }
+        }
+        guard var root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Problem("not an object") }
+        var apps = root["apps"] as? [[String: Any]] ?? []
+        if let index = apps.firstIndex(where: { $0["includeGeneralDefault"] != nil }) {
+            throw Problem("unknown field apps[\(index)].includeGeneralDefault")
+        }
+        let devices = root["devices"] as? [[String: Any]] ?? []
+        if let index = devices.firstIndex(where: { $0["generalChoices"] != nil }) {
+            throw Problem("unknown field devices[\(index)].generalChoices")
+        }
+        for index in apps.indices {
+            if let value = apps[index].removeValue(forKey: "includeGeneral") { apps[index]["includeGeneralDefault"] = value }
+        }
+        root["apps"] = apps
+        root["version"] = 6
+        return try JSONSerialization.data(withJSONObject: root)
+    }
+
     private struct Problem: Error {
         let message: String
         init(_ message: String) { self.message = message }
@@ -189,7 +223,7 @@ public struct SettingsFile: Sendable {
     private func unknownKey(in data: Data, known: Data) throws -> String? {
         /// Spelling out a default is not an unknown field: the encoder leaves these out.
         func isDefault(_ key: String, _ value: Any) -> Bool {
-            (key == "extraModifiers" && (value as? [Any])?.isEmpty == true) || (key == "family" && value as? String == "joyCon")
+            ((key == "extraModifiers" || key == "generalChoices") && (value as? [Any])?.isEmpty == true) || (key == "family" && value as? String == "joyCon")
         }
         /// Whether the values of every key both sides have are equal (arrays as sets): picks the right partner when
         /// several elements have the same keys, such as a button and a stick direction among the modifiers.

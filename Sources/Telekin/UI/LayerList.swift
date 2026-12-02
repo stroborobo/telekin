@@ -127,13 +127,13 @@ struct LayerList<Footer: View>: View {
     /// A row of the shown scope's own (editable) rows.
     private func shownRow(_ id: UUID) -> Mapping? { settings.mappings(forApp: scope).first { $0.id == id } }
 
-    private var includesGeneral: Bool { store.state.includesGeneral(scope) }
+    private var includesGeneral: Bool { store.state.includesGeneral(scope, on: settings.deviceType) }
 
     /// The heading "All Apps" in an app's view; the switch in the rows' enabled column belongs to the app, not to
     /// All Apps (`layers.scope.app.general.include`): the heading text is its label.
     private func generalHeader(_ app: String) -> some View {
         HStack(spacing: RowColumns.spacing) {
-            Toggle("All Apps", isOn: Binding(get: { includesGeneral }, set: { store.send(.setIncludeGeneral(bundleID: app, include: $0)) }))
+            Toggle("All Apps", isOn: Binding(get: { includesGeneral }, set: { store.send(.setIncludeGeneral(settings.deviceType, bundleID: app, include: $0)) }))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
@@ -265,7 +265,7 @@ struct LayerList<Footer: View>: View {
         for row in settings.mappings {
             var width = row.input.map(chipWidth) ?? Self.textChipWidth("Choose Input")
             for modifier in row.modifiers { width += chipWidth(modifier.input) + 16 }
-            if settings.tapOnly(row, generalCounts: store.state.includesGeneral(row.forApp)) { width += 30 }
+            if settings.tapOnly(row, generalCounts: store.state.includesGeneral(row.forApp, on: settings.deviceType)) { width += 30 }
             longest = max(longest, width)
         }
         return longest + 70

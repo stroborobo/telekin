@@ -116,7 +116,7 @@ struct DeviceDetail: View {
 
     private var compatibility: some View {
         ExtraModifiers(settings: known.shownSettings, runtime: known.runtime, scope: scope,
-                       includeGeneral: store.state.includesGeneral(scope),
+                       includeGeneral: store.state.includesGeneral(scope, on: known.deviceType),
                        add: { store.send(.addExtraModifier(known.deviceType, forApp: scope, $0)) },
                        remove: { store.send(.removeExtraModifier(known.deviceType, forApp: $0.forApp, $0.modifier)) })
     }

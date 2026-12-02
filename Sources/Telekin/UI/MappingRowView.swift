@@ -45,7 +45,7 @@ struct MappingRowView: View {
     }
 
     /// The app the row is seen in includes the general mappings (`tap_only` looks at the general ones only then).
-    private var generalCounts: Bool { store.state.includesGeneral(row.forApp ?? general?.app) }
+    private var generalCounts: Bool { store.state.includesGeneral(row.forApp ?? general?.app, on: settings.deviceType) }
 
     @ViewBuilder private var enabledSwitch: some View {
         Toggle("Enabled", isOn: Binding(get: { row.enabled }, set: { store.send(.setMappingEnabled(row.id, $0)) }))

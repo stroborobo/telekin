@@ -47,8 +47,9 @@ public enum Event: Equatable, Sendable {
     /// `isGame`: the app declares a games category; it reads the controller itself, so it starts without the general
     /// mappings (`SetIncludeGeneral` switches them on).
     case addKnownApp(bundleID: String, name: String, isGame: Bool)
-    /// An app leaves out the general mappings and extra modifiers, or takes them in again.
-    case setIncludeGeneral(bundleID: String, include: Bool)
+    /// An app leaves out the general mappings and extra modifiers on one device type, or takes them in again; it
+    /// replaces that type's earlier choice for the app. Sets the type up when it only is detected, so the choice is stored.
+    case setIncludeGeneral(DeviceType, bundleID: String, include: Bool)
     /// Removes the app and its mappings on every device type.
     case removeKnownApp(String)
     /// Moves a mapping to an app, or back to the general ones (nil). `replace` removes the target's mappings on the
@@ -300,17 +301,22 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
 
     case let .addKnownApp(bundleID, name, isGame):
         guard bundleID != next.ownBundleID, !next.apps.contains(where: { $0.bundleID == bundleID }) else { break }
-        next.apps.append(KnownApp(bundleID: bundleID, name: name, includeGeneral: !isGame))
+        next.apps.append(KnownApp(bundleID: bundleID, name: name, includeGeneralDefault: !isGame))
 
-    case let .setIncludeGeneral(bundleID, include):
-        guard next.recording == nil, let index = next.apps.firstIndex(where: { $0.bundleID == bundleID }) else { break }
-        next.apps[index].includeGeneral = include
+    case let .setIncludeGeneral(type, bundleID, include):
+        guard next.recording == nil, next.apps.contains(where: { $0.bundleID == bundleID }),
+              let index = next.devices.firstIndex(where: { $0.deviceType == type }) else { break }
+        var settings = next.devices[index].settings ?? DeviceSettings(deviceType: type, deadZonePercent: config.defaultDeadZonePercent)
+        settings.generalChoices.removeAll { $0.app == bundleID }
+        settings.generalChoices.append(GeneralChoice(app: bundleID, include: include))
+        next.devices[index].settings = settings
 
     case let .removeKnownApp(bundleID):
         guard next.recording == nil, next.apps.contains(where: { $0.bundleID == bundleID }) else { break }
         for d in next.devices.indices {
             next.devices[d].settings?.mappings.removeAll { $0.forApp == bundleID }
             next.devices[d].settings?.extraModifiers.removeAll { $0.forApp == bundleID }
+            next.devices[d].settings?.generalChoices.removeAll { $0.app == bundleID }
         }
         next.apps.removeAll { $0.bundleID == bundleID }
 

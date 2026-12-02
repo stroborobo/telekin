@@ -125,7 +125,7 @@ private let versionOneFile = """
     try file.save(connected([row]).settings)
 
     let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-    #expect(object?["version"] as? Int == 5)
+    #expect(object?["version"] as? Int == 6)
     #expect(file.load().devices[0].mappings == [row])
 }
 
@@ -137,7 +137,7 @@ private let versionOneFile = """
     let loaded = file.load()
 
     let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-    #expect(object?["version"] as? Int == 5)
+    #expect(object?["version"] as? Int == 6)
     #expect(file.load().devices[0].mappings == loaded.devices[0].mappings)
 }
 
@@ -206,7 +206,7 @@ private let versionTwoFile = """
     let backup = try Data(contentsOf: directory.appendingPathComponent("settings.v2.json"))
     #expect(String(decoding: backup, as: UTF8.self) == versionTwoFile)
     let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-    #expect(object?["version"] as? Int == 5)
+    #expect(object?["version"] as? Int == 6)
     #expect(SettingsFile(url: url).load().devices == loaded.devices)
     #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("settings.v3.json").path))
 }
@@ -236,7 +236,7 @@ private let versionThreeFile = #"{"version": 3, "apps": [{"bundleID": "x.y", "na
     let backup = try Data(contentsOf: directory.appendingPathComponent("settings.v3.json"))
     #expect(String(decoding: backup, as: UTF8.self) == versionThreeFile)
     let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-    #expect(object?["version"] as? Int == 5)
+    #expect(object?["version"] as? Int == 6)
 }
 
 private let versionFourFile = #"{"version": 4, "apps": [{"bundleID": "x.y", "name": "A"}], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": []}]}"#
@@ -247,19 +247,53 @@ private let versionFourFile = #"{"version": 4, "apps": [{"bundleID": "x.y", "nam
     try Data(versionFourFile.utf8).write(to: url)
     let loaded = SettingsFile(url: url).load()
     #expect(loaded.error == nil)
-    #expect(loaded.apps == [KnownApp(bundleID: "x.y", name: "A", includeGeneral: true)])
+    #expect(loaded.apps == [KnownApp(bundleID: "x.y", name: "A", includeGeneralDefault: true)])
     let backup = try Data(contentsOf: directory.appendingPathComponent("settings.v4.json"))
     #expect(String(decoding: backup, as: UTF8.self) == versionFourFile)
     let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-    #expect(object?["version"] as? Int == 5)
+    #expect(object?["version"] as? Int == 6)
 }
 
-@Test func includeGeneralSurvivesARoundTrip() throws {
+@Test func theAppsDefaultSurvivesARoundTrip() throws {
     let url = try temporaryDirectory().appendingPathComponent("settings.json")
     let file = SettingsFile(url: url)
-    let apps = [KnownApp(bundleID: "x.y", name: "A", includeGeneral: false), KnownApp(bundleID: "z", name: "B")]
+    let apps = [KnownApp(bundleID: "x.y", name: "A", includeGeneralDefault: false), KnownApp(bundleID: "z", name: "B")]
     try file.save([DeviceSettings(deviceType: joyConR, deadZonePercent: 15)], apps: apps)
     #expect(file.load().apps == apps)
+}
+
+private let versionFiveFile = #"{"version": 5, "apps": [{"bundleID": "x.y", "name": "A", "includeGeneral": false}, {"bundleID": "z", "name": "B", "includeGeneral": true}], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": []}]}"#
+
+@Test func aVersionFiveFileLoadsWithEachAppsValueAsItsDefaultAndNoChoicesAndIsKept() throws {
+    let directory = try temporaryDirectory()
+    let url = directory.appendingPathComponent("settings.json")
+    try Data(versionFiveFile.utf8).write(to: url)
+    let loaded = SettingsFile(url: url).load()
+    #expect(loaded.error == nil)
+    #expect(loaded.apps == [KnownApp(bundleID: "x.y", name: "A", includeGeneralDefault: false),
+                            KnownApp(bundleID: "z", name: "B", includeGeneralDefault: true)])
+    #expect(loaded.devices[0].generalChoices.isEmpty)
+    let backup = try Data(contentsOf: directory.appendingPathComponent("settings.v5.json"))
+    #expect(String(decoding: backup, as: UTF8.self) == versionFiveFile)
+    let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+    #expect(object?["version"] as? Int == 6)
+    let apps = object?["apps"] as? [[String: Any]]
+    #expect(apps?[0]["includeGeneral"] == nil && apps?[0]["includeGeneralDefault"] as? Bool == false)
+    #expect((object?["devices"] as? [[String: Any]])?[0]["generalChoices"] == nil, "written only where there are any")
+}
+
+@Test func generalChoicesSurviveARoundTripPerDeviceType() throws {
+    let url = try temporaryDirectory().appendingPathComponent("settings.json")
+    let file = SettingsFile(url: url)
+    let apps = [KnownApp(bundleID: "x.y", name: "A"), KnownApp(bundleID: "z", name: "B", includeGeneralDefault: false)]
+    var right = DeviceSettings(deviceType: joyConR, deadZonePercent: 15)
+    right.generalChoices = [GeneralChoice(app: "x.y", include: false), GeneralChoice(app: "z", include: true)]
+    let left = DeviceSettings(deviceType: DeviceType(name: "Joy-Con (L)"), deadZonePercent: 15)
+    try file.save([right, left], apps: apps)
+    let loaded = file.load()
+    #expect(loaded.error == nil)
+    #expect(loaded.devices[0].generalChoices == right.generalChoices)
+    #expect(loaded.devices[1].generalChoices.isEmpty)
 }
 
 @Test func anIgnoreActionSurvivesARoundTrip() throws {
@@ -297,11 +331,17 @@ private let versionFourFile = #"{"version": 4, "apps": [{"bundleID": "x.y", "nam
         #"{"version": 0, "apps": [], "devices": []}"#,
         #"{"version": -3, "apps": [], "devices": []}"#,
         // A version this Telekin doesn't know.
-        #"{"version": 6, "apps": [], "devices": []}"#,
+        #"{"version": 7, "apps": [], "devices": []}"#,
         // Extra modifiers in a version 3 file.
         #"{"version": 3, "apps": [], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": [], "extraModifiers": [{"input": {"name": "ZL", "stick": "none"}}]}]}"#,
         // includeGeneral in a version 4 file.
         #"{"version": 4, "apps": [{"bundleID": "x.y", "name": "A", "includeGeneral": false}], "devices": []}"#,
+        // A choice in a version 5 file, and the default's new name in one.
+        #"{"version": 5, "apps": [{"bundleID": "x.y", "name": "A"}], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": [], "generalChoices": [{"app": "x.y", "include": false}]}]}"#,
+        #"{"version": 5, "apps": [{"bundleID": "x.y", "name": "A", "includeGeneralDefault": false}], "devices": []}"#,
+        // A choice for an app the file doesn't list, and two choices for one app.
+        #"{"version": 6, "apps": [], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": [], "generalChoices": [{"app": "x.y", "include": false}]}]}"#,
+        #"{"version": 6, "apps": [{"bundleID": "x.y", "name": "A"}], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": [], "generalChoices": [{"app": "x.y", "include": false}, {"app": "x.y", "include": true}]}]}"#,
         // An extra modifier for an app the file doesn't list.
         #"{"version": 4, "apps": [], "devices": [{"deviceType": {"name": "Joy-Con (R)"}, "deadZonePercent": 15, "mappings": [], "extraModifiers": [{"forApp": "x.y", "input": {"name": "ZL", "stick": "none"}}]}]}"#,
         // The same extra modifier twice.

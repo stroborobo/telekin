@@ -30,8 +30,7 @@ enum Sample {
         var state = AppState(devices: [known] + others)
         state.permissionGranted = granted
         for app in apps {
-            state = reduce(state, .addKnownApp(bundleID: app.bundleID, name: app.name, isGame: false), now: Date()).0
-            state = reduce(state, .setIncludeGeneral(bundleID: app.bundleID, include: app.includeGeneral), now: Date()).0
+            state = reduce(state, .addKnownApp(bundleID: app.bundleID, name: app.name, isGame: !app.includeGeneralDefault), now: Date()).0
         }
         return state
     }
@@ -103,7 +102,7 @@ enum Sample {
 
     /// Mail leaves out All Apps (UI.yaml previews scope_app_without_general): its rows, an Ignore row, the header with
     /// its switch off.
-    static let mailWithoutGeneral = KnownApp(bundleID: mail.bundleID, name: mail.name, includeGeneral: false)
+    static let mailWithoutGeneral = KnownApp(bundleID: mail.bundleID, name: mail.name, includeGeneralDefault: false)
     static let withoutGeneral = device(populated.mappings + [
         own(mail, row([], .button("A"), key("Space"))),
         own(mail, row([], .button("B"), Action(effect: .ignore, keys: nil))),

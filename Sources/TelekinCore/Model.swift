@@ -25,13 +25,14 @@ public struct KnownApp: Hashable, Codable, Sendable {
     public let bundleID: String
     /// As macOS showed it when the app was added; shown also while the app isn't running.
     public let name: String
-    /// The general mappings and extra modifiers apply while this app is in front. Off: only the app's own do.
-    public var includeGeneral: Bool
+    /// The general mappings and extra modifiers apply while this app is in front, on a device type without a choice
+    /// of its own (`GeneralChoice`). Off: only the app's own do. Also what a device type set up later starts with.
+    public var includeGeneralDefault: Bool
 
-    public init(bundleID: String, name: String, includeGeneral: Bool = true) {
+    public init(bundleID: String, name: String, includeGeneralDefault: Bool = true) {
         self.bundleID = bundleID
         self.name = name
-        self.includeGeneral = includeGeneral
+        self.includeGeneralDefault = includeGeneralDefault
     }
 
     /// The name shown everywhere: `name` without a leading vendor prefix ("Microsoft Teams" shows "Teams"). It stays
@@ -44,14 +45,14 @@ public struct KnownApp: Hashable, Codable, Sendable {
         return name
     }
 
-    private enum CodingKeys: String, CodingKey { case bundleID, name, includeGeneral }
+    private enum CodingKeys: String, CodingKey { case bundleID, name, includeGeneralDefault }
 
-    /// A file from before 1.6.0 has no `includeGeneral`: every app includes the general ones.
+    /// A file from before 1.6.0 has no default: every app includes the general ones.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         bundleID = try c.decode(String.self, forKey: .bundleID)
         name = try c.decode(String.self, forKey: .name)
-        includeGeneral = try c.decodeIfPresent(Bool.self, forKey: .includeGeneral) ?? true
+        includeGeneralDefault = try c.decodeIfPresent(Bool.self, forKey: .includeGeneralDefault) ?? true
     }
 }
 
@@ -236,6 +237,18 @@ public struct TapCandidate: Equatable, Sendable {
     public var interrupted: Bool
 }
 
+/// The user's choice for one app on one device type: whether the general mappings and extra modifiers apply while the
+/// app is in front. Only `SetIncludeGeneral` makes one; without one, the app's default counts.
+public struct GeneralChoice: Hashable, Codable, Sendable {
+    public let app: String
+    public let include: Bool
+
+    public init(app: String, include: Bool) {
+        self.app = app
+        self.include = include
+    }
+}
+
 /// What the user set for one device type, and what the settings file stores:
 /// the device type, its dead zone, its stick mode and its mappings. Saved and
 /// compared as a whole.
@@ -246,14 +259,17 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
     public var mappings: [Mapping]
     /// In the order they were added; shown in canonical input order.
     public var extraModifiers: [ExtraModifier]
+    /// At most one per app.
+    public var generalChoices: [GeneralChoice]
 
     public init(deviceType: DeviceType, deadZonePercent: Int, stickMode: StickMode = .precise, mappings: [Mapping] = [],
-                extraModifiers: [ExtraModifier] = []) {
+                extraModifiers: [ExtraModifier] = [], generalChoices: [GeneralChoice] = []) {
         self.deviceType = deviceType
         self.deadZonePercent = deadZonePercent
         self.stickMode = stickMode
         self.mappings = mappings
         self.extraModifiers = extraModifiers
+        self.generalChoices = generalChoices
     }
 
     /// What a device type has before the user sets anything.
@@ -261,7 +277,7 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
         self.init(deviceType: deviceType, deadZonePercent: Config.standard.defaultDeadZonePercent)
     }
 
-    private enum CodingKeys: String, CodingKey { case deviceType, deadZonePercent, stickMode, mappings, extraModifiers }
+    private enum CodingKeys: String, CodingKey { case deviceType, deadZonePercent, stickMode, mappings, extraModifiers, generalChoices }
 
     /// A file written before stick modes existed has no `stickMode`: precise.
     public init(from decoder: Decoder) throws {
@@ -271,6 +287,7 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
         stickMode = try c.decodeIfPresent(StickMode.self, forKey: .stickMode) ?? .precise
         mappings = try c.decode([Mapping].self, forKey: .mappings)
         extraModifiers = try c.decodeIfPresent([ExtraModifier].self, forKey: .extraModifiers) ?? []
+        generalChoices = try c.decodeIfPresent([GeneralChoice].self, forKey: .generalChoices) ?? []
     }
 
     /// Written only when there are any, as a mapping's `forApp`: a file without them reads the same in every version.
@@ -281,6 +298,7 @@ public struct DeviceSettings: Equatable, Codable, Sendable {
         try c.encode(stickMode, forKey: .stickMode)
         try c.encode(mappings, forKey: .mappings)
         if !extraModifiers.isEmpty { try c.encode(extraModifiers, forKey: .extraModifiers) }
+        if !generalChoices.isEmpty { try c.encode(generalChoices, forKey: .generalChoices) }
     }
 
     /// The extra modifiers of one scope: an app's, or the general ones (nil).
@@ -437,10 +455,12 @@ public struct AppState: Equatable, Sendable {
             .map(\.element)
     }
 
-    /// Whether the general mappings and extra modifiers count while `app` is in front (`KnownApp.includeGeneral`);
-    /// always for All Apps (nil) and for an unknown app.
-    public func includesGeneral(_ app: String?) -> Bool {
-        app.flatMap { id in apps.first { $0.bundleID == id } }?.includeGeneral ?? true
+    /// Whether the general mappings and extra modifiers count on `type` while `app` is in front: the user's choice for
+    /// this device type wins, without one the app's default counts (`KnownApp.includeGeneralDefault`), also on a type
+    /// that is not listed yet. Always for All Apps (nil) and for an unknown app.
+    public func includesGeneral(_ app: String?, on type: DeviceType) -> Bool {
+        guard let app, let knownApp = apps.first(where: { $0.bundleID == app }) else { return true }
+        return known(type)?.settings?.generalChoices.first { $0.app == app }?.include ?? knownApp.includeGeneralDefault
     }
 
     public func known(_ type: DeviceType) -> KnownDeviceType? { devices.first { $0.deviceType == type } }
@@ -458,12 +478,12 @@ public struct AppState: Equatable, Sendable {
     /// The mappings of `type` that apply now, with the app in front. The one place that says so: what
     /// fires, what counts as a modifier, what stays running all ask it.
     public func applyingMappings(of type: DeviceType) -> [Mapping] {
-        known(type)?.settings?.applying(frontApp: frontAppID, generalCounts: includesGeneral(frontAppID)) ?? []
+        known(type)?.settings?.applying(frontApp: frontAppID, generalCounts: includesGeneral(frontAppID, on: type)) ?? []
     }
 
     /// The inputs that are a modifier in a mapping that applies now.
     public func modifierInputs(of type: DeviceType) -> Set<Input> {
-        applyingMappings(of: type).reduce(into: known(type)?.settings?.applyingExtraModifiers(frontApp: frontAppID, generalCounts: includesGeneral(frontAppID)) ?? []) {
+        applyingMappings(of: type).reduce(into: known(type)?.settings?.applyingExtraModifiers(frontApp: frontAppID, generalCounts: includesGeneral(frontAppID, on: type)) ?? []) {
             $0.formUnion($1.modifierInputs)
         }
     }

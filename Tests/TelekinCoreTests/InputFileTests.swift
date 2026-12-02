@@ -338,8 +338,8 @@ func aFileWithAnInputThatDoesNotFitItsStickIsRefused(input: String) throws {
     #expect(loaded.devices[0].mappings[0].input == .freeStick)
 }
 
-/// What a version 2 file is written back as: the same, with no apps and the current version (5, spec 1.6.0).
+/// What a version 2 file is written back as: the same, with no apps and the current version (6, spec 1.9.0).
 private func asCurrentVersion(_ text: String) -> String {
     text.replacingOccurrences(of: "{\n  \"devices\"", with: "{\n  \"apps\" : [\n\n  ],\n  \"devices\"")
-        .replacingOccurrences(of: "\"version\" : 2", with: "\"version\" : 5")
+        .replacingOccurrences(of: "\"version\" : 2", with: "\"version\" : 6")
 }
