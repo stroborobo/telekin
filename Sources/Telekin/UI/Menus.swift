@@ -11,7 +11,7 @@ private func choiceButton(_ title: String, symbol: String? = nil, drawnName: Str
         } else if let symbol {
             Label(title, systemImage: symbol)
         } else if let drawnName {
-            Label { Text(title) } icon: { Image(nsImage: DrawnName.image(drawnName)) }
+            Label { Text(title) } icon: { Image(nsImage: DrawnName.menuImage(drawnName)) }
         } else {
             Text(title)
         }

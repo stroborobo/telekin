@@ -55,10 +55,23 @@ private func click(_ window: NSWindow, atTop y: CGFloat, flags: NSEvent.Modifier
 }
 
 @MainActor
-@Test func aDrawnNameIsATemplateImageAsHighAsASymbol() {
+@Test func aDrawnNameIsATemplateImage() {
     let image = DrawnName.image("SL")
     #expect(image.isTemplate)
     #expect(image.size.height == 18)
     #expect(image.size.width >= 22)
     #expect(DrawnName.image("SL") === image, "drawn once")
+}
+
+// UI.yaml menus.input_menu.menu: in a menu the drawn name is scaled to the symbols there: its outline as tall as the
+// outline of ZR's symbol beside it, its letters the size of the letters inside that symbol.
+@MainActor
+@Test func inAMenuTheDrawnNameIsAsTallAsTheOutlineOfZRsSymbol() {
+    let zr = DrawnName.menuSymbol("zr.rectangle.roundedtop")
+    let drawn = DrawnName.menuImage("SL")
+    #expect(drawn.isTemplate)
+    #expect(abs(DrawnName.inkHeight(of: drawn) - DrawnName.inkHeight(of: zr)) <= 0.75)
+    #expect(DrawnName.inkHeight(of: zr) < 15, "smaller than on a chip, where the outline is 15 pt")
+    #expect(DrawnName.menuImage("SL") === drawn, "drawn once")
+    #expect(DrawnName.menuImage("SR") !== drawn)
 }
