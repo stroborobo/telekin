@@ -56,6 +56,9 @@ public enum Event: Equatable, Sendable {
     case moveMapping(UUID, to: String?, replace: Bool)
     /// Copies a mapping to an app, or to the general ones (nil), as a new mapping with `newID`; `replace` as in move.
     case copyMapping(UUID, to: String?, replace: Bool, newID: UUID)
+    /// Copies a mapping in the same place as a new mapping with `newID`, switched off (DuplicateMapping): it fires
+    /// together with nothing, so nothing is asked.
+    case duplicateMapping(UUID, newID: UUID)
     /// Declares a button a modifier for the device type, in general (nil) or for a known app; sets the type up.
     case addExtraModifier(DeviceType, forApp: String?, Modifier)
     case removeExtraModifier(DeviceType, forApp: String?, Modifier)
@@ -335,6 +338,13 @@ public func reduce(_ state: AppState, _ event: Event, now: Date, config: Config 
         if replace { next.removeConflicts(of: row, at: target) }
         next.devices[d].settings?.mappings.append(Mapping(id: newID, enabled: row.enabled, modifiers: row.modifiers,
                                                           input: row.input, action: row.action, forApp: target))
+        outputs.append(.followRow(newID, focusAction: false))
+
+    case let .duplicateMapping(id, newID):
+        guard next.recording == nil, next.mapping(newID) == nil, let row = next.mapping(id),
+              let d = next.devices.firstIndex(where: { $0.mappings.contains { $0.id == id } }) else { break }
+        next.devices[d].settings?.mappings.append(Mapping(id: newID, enabled: false, modifiers: row.modifiers,
+                                                          input: row.input, action: row.action, forApp: row.forApp))
         outputs.append(.followRow(newID, focusAction: false))
     }
 

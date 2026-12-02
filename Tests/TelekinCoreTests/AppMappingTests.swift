@@ -538,3 +538,37 @@ private let ignore = Action(effect: .ignore, keys: nil)
     // The row is gone meanwhile.
     #expect(droppedRow(payload: one.id, dragged: one, among: [two]) == nil)
 }
+
+@Test func aDuplicateIsAnExactCopyInTheSamePlaceSwitchedOffAndTheOriginalStays() {
+    let general = mapping([.button("ZR")], .button("A"), key("Return"))
+    let inMail = forApp(mail, mapping([.button("ZR")], .button("A"), key("F5")))
+    for original in [general, inMail] {
+        let id = UUID()
+        let (state, outputs) = run(world([original], front: mail), [(.duplicateMapping(original.id, newID: id), t0)])
+        #expect(state.known(joyConR)!.mappings == [original, Mapping(id: id, enabled: false, modifiers: original.modifiers,
+                                                                      input: original.input, action: original.action,
+                                                                      forApp: original.forApp)])
+        #expect(outputs == [.followRow(id, focusAction: false)])
+        #expect(applying(state) == [original.id], "the copy is off: it applies nowhere and fires with nothing")
+    }
+}
+
+@Test func aDuplicateOfADisabledOrIncompleteRowIsStillAnExactCopy() {
+    let off = mapping([], .button("A"), key("F12"), enabled: false)
+    let empty = mapping([], nil, nil)
+    for original in [off, empty] {
+        let id = UUID()
+        let (state, _) = reduce(world([original]), .duplicateMapping(original.id, newID: id), now: t0)
+        #expect(state.mapping(id) == Mapping(id: id, enabled: false, modifiers: original.modifiers, input: original.input,
+                                             action: original.action, forApp: original.forApp))
+    }
+}
+
+@Test func aDuplicateIsRefusedWhileRecordingForAnUnknownRowAndForAUsedID() {
+    let row = mapping([], .button("A"), key("F12"))
+    let start = world([row])
+    #expect(reduce(start, .duplicateMapping(UUID(), newID: UUID()), now: t0).0 == start)
+    #expect(reduce(start, .duplicateMapping(row.id, newID: row.id), now: t0).0 == start)
+    let (recording, _) = reduce(start, .startInputRecording(row.id), now: t0)
+    #expect(reduce(recording, .duplicateMapping(row.id, newID: UUID()), now: t0).0 == recording)
+}
