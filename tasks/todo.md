@@ -14,4 +14,4 @@
 - [x] tests, check, app green.
 
 ## T3 Version 1.9.0, docs, report
-- [ ] `Info.plist`, README, DECISIONS, report, message.
+- [x] `Info.plist`, README, DECISIONS, report, message.
