@@ -32,9 +32,8 @@ struct KeyMenuItems: View {
     }
 }
 
-/// The menu behind a modifier keycap or the dashed "add modifier" keycap:
-/// change the modifier (those already in the combination are left out), or
-/// remove it.
+/// The menu behind a modifier keycap or the dashed "add modifier" keycap; the Core describes it (`ModifierMenu`),
+/// this only turns it into controls.
 struct ModifierMenuItems: View {
     let current: KeyModifier?
     let taken: Set<KeyModifier>
@@ -43,27 +42,21 @@ struct ModifierMenuItems: View {
     let remove: (() -> Void)?
 
     var body: some View {
-        Section("Modifier") {
-            ForEach([KeyModifier.command, .option, .control, .shift, .function], id: \.self) { modifier in
-                if modifier == current || !taken.contains(modifier) {
-                    Button {
-                        choose(modifier)
-                    } label: {
-                        let title = "\(Self.names[modifier]!) \(modifier.symbol)"
-                        if modifier == current { Label(title, systemImage: "checkmark") } else { Text(title) }
-                    }
+        let menu = ModifierMenu.make(current: current, taken: taken, offersRemove: remove != nil)
+        Section(menu.sectionTitle) {
+            ForEach(menu.items, id: \.modifier) { item in
+                Button {
+                    choose(item.modifier)
+                } label: {
+                    if item.selected { Label(item.title, systemImage: "checkmark") } else { Text(item.title) }
                 }
             }
         }
-        if let remove {
+        if let remove, let title = menu.removeTitle {
             Divider()
-            Button("Remove", action: remove)
+            Button(title, action: remove)
         }
     }
-
-    private static let names: [KeyModifier: String] = [
-        .command: "Command", .option: "Option", .control: "Control", .shift: "Shift", .function: "fn",
-    ]
 }
 
 /// One small keycap; dashed for the place where a key or modifier can be added.

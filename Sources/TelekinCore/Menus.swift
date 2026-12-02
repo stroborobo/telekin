@@ -182,3 +182,29 @@ public struct EffectMenu: Equatable, Sendable {
         return EffectMenu(entries: entries)
     }
 }
+
+// MARK: modifier keycap menu
+
+public struct ModifierMenuItem: Equatable, Sendable {
+    public let modifier: KeyModifier
+    /// "Command ⌘".
+    public let title: String
+    public let selected: Bool
+}
+
+/// The menu behind a modifier keycap or the dashed "add modifier" keycap: change the modifier, or remove it.
+public struct ModifierMenu: Equatable, Sendable {
+    public let sectionTitle: String
+    public let items: [ModifierMenuItem]
+    /// "Remove" when opened from a modifier keycap; the event is the caller's.
+    public let removeTitle: String?
+
+    /// The modifiers already in the combination (`taken`) are left out, except `current`, which gets the checkmark.
+    public static func make(current: KeyModifier?, taken: Set<KeyModifier>, offersRemove: Bool) -> ModifierMenu {
+        let names: [KeyModifier: String] = [.command: "Command", .option: "Option", .control: "Control", .shift: "Shift", .function: "fn"]
+        let items = [KeyModifier.command, .option, .control, .shift, .function]
+            .filter { $0 == current || !taken.contains($0) }
+            .map { ModifierMenuItem(modifier: $0, title: "\(names[$0]!) \($0.symbol)", selected: $0 == current) }
+        return ModifierMenu(sectionTitle: "Modifier", items: items, removeTitle: offersRemove ? "Remove" : nil)
+    }
+}
