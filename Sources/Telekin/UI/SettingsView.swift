@@ -115,18 +115,22 @@ struct SettingsView: View {
                     .disabled(currentDevice == nil)
             }
             ToolbarItem {
+                let more = AppMenu.more(deviceConfigured: currentDevice?.configured == true, app: scopeApp)
                 Menu {
-                    Button("Remove Device…") { confirmingRemoval = true }
-                        .disabled(currentDevice?.configured != true)
-                    if let app = scopeApp {
-                        Button("Remove “\(app.shownName())”…") {
-                            requestRemoval(app)
+                    ForEach(more.items, id: \.title) { item in
+                        Button(item.title) {
+                            switch item.action {
+                            case .removeDevice: confirmingRemoval = true
+                            case .removeApp: scopeApp.map(requestRemoval)
+                            case .select, .add: break
+                            }
                         }
+                        .disabled(!item.enabled)
                     }
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }
-                .disabled(currentDevice?.configured != true && scopeApp == nil)
+                .disabled(!more.enabled)
             }
         }
         .confirmationDialog("Remove \(currentDevice?.deviceType.name ?? "device") and all its mappings?",

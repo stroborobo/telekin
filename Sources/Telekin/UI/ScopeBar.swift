@@ -62,7 +62,11 @@ struct ScopeBar: View {
                 item(.allApps, label: "All Apps", icon: nil, count: 0)
                 ForEach(shown, id: \.bundleID) { app in
                     item(.app(app.bundleID), label: app.shownName(), icon: directory.icon(app.bundleID), count: counts[app.bundleID] ?? 0)
-                        .contextMenu { Button("Remove “\(app.shownName())”…") { remove(app) } }
+                        .contextMenu {
+                            ForEach(AppMenu.appContext(app), id: \.title) { item in
+                                Button(item.title) { remove(app) }.disabled(!item.enabled)
+                            }
+                        }
                 }
                 if !hidden.isEmpty { overflow(hidden) }
                 addMenu
@@ -115,10 +119,11 @@ struct ScopeBar: View {
 
     private func overflow(_ hidden: [KnownApp]) -> some View {
         Menu {
-            ForEach(hidden, id: \.bundleID) { app in
-                let count = counts[app.bundleID] ?? 0
-                Button { scope = app.bundleID } label: {
-                    Label { Text(count > 0 ? "\(app.shownName())  \(count)" : app.shownName()) } icon: { Image(nsImage: directory.icon(app.bundleID)) }
+            ForEach(AppMenu.overflow(hidden: hidden, counts: counts), id: \.action) { item in
+                if case let .select(id) = item.action {
+                    Button { scope = id } label: {
+                        Label { Text(item.title) } icon: { Image(nsImage: directory.icon(id)) }
+                    }
                 }
             }
         } label: {
@@ -129,13 +134,14 @@ struct ScopeBar: View {
     }
 
     private var addMenu: some View {
-        Menu {
-            if addable.isEmpty {
-                Text("No Other Apps Running")
+        let menu = AppMenu.add(addable: addable)
+        return Menu {
+            if let empty = menu.emptyTitle {
+                Text(empty)
             }
-            ForEach(addable, id: \.bundleID) { app in
+            ForEach(Array(zip(menu.items, addable)), id: \.1.bundleID) { item, app in
                 Button { add(app) } label: {
-                    Label { Text(app.name) } icon: { Image(nsImage: directory.icon(app.bundleID)) }
+                    Label { Text(item.title) } icon: { Image(nsImage: directory.icon(app.bundleID)) }
                 }
             }
         } label: {

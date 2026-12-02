@@ -240,3 +240,51 @@ public struct MenuBarMenu: Equatable, Sendable {
             + [item("Settings…", .settings), item("About Telekin", .about), .divider, item("Quit Telekin", .quit)])
     }
 }
+
+// MARK: app menus
+
+/// What an item of an app menu does. The Core names it; the window does it (the removal asks first, an added app
+/// takes its name and games category from the running app, a selected app is the shown scope).
+public enum AppMenuAction: Hashable, Sendable {
+    case removeApp(String)
+    case removeDevice
+    case select(String)
+    case add(String)
+}
+
+public struct AppMenuItem: Equatable, Sendable {
+    public let title: String
+    public let enabled: Bool
+    public let action: AppMenuAction
+}
+
+/// The scope bar's menus (an app's context menu, » and +) and the toolbar's ⋯ menu.
+public enum AppMenu {
+    public static func appContext(_ app: KnownApp) -> [AppMenuItem] { [removeApp(app)] }
+
+    /// `enabled` is false when there is nothing to remove (no configured device type, no app shown).
+    public static func more(deviceConfigured: Bool, app: KnownApp?) -> (items: [AppMenuItem], enabled: Bool) {
+        let items = [AppMenuItem(title: "Remove Device…", enabled: deviceConfigured, action: .removeDevice)]
+            + (app.map { [removeApp($0)] } ?? [])
+        return (items, items.contains { $0.enabled })
+    }
+
+    /// The apps that don't fit the bar, each with its mapping count when it has any.
+    public static func overflow(hidden: [KnownApp], counts: [String: Int]) -> [AppMenuItem] {
+        hidden.map { app in
+            let count = counts[app.bundleID] ?? 0
+            return AppMenuItem(title: count > 0 ? "\(app.shownName())  \(count)" : app.shownName(), enabled: true,
+                               action: .select(app.bundleID))
+        }
+    }
+
+    /// The running apps that can be added; `emptyTitle` is the line shown when there are none.
+    public static func add(addable: [RunningApp]) -> (emptyTitle: String?, items: [AppMenuItem]) {
+        (addable.isEmpty ? "No Other Apps Running" : nil,
+         addable.map { AppMenuItem(title: $0.name, enabled: true, action: .add($0.bundleID)) })
+    }
+
+    private static func removeApp(_ app: KnownApp) -> AppMenuItem {
+        AppMenuItem(title: "Remove “\(app.shownName())”…", enabled: true, action: .removeApp(app.bundleID))
+    }
+}
