@@ -194,30 +194,32 @@ struct LayerList<Footer: View>: View {
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
+    /// The Core describes the menu (`DeviceRuntime.rowMenu`); this only turns it into controls.
     @ViewBuilder
     private func contextMenu(_ row: Mapping) -> some View {
-        Button("Record Controller…") { store.send(.startInputRecording(row.id)) }
-            .disabled(!runtime.connected)
-        Button("Record Keyboard…") { keyRecordingRow = row.id }
-            .disabled(row.action?.effect != .keyCombo)
-        Button(row.enabled ? "Disable" : "Enable") { store.send(.setMappingEnabled(row.id, !row.enabled)) }
-        Button("Duplicate") { store.send(.duplicateMapping(row.id, newID: UUID())) }
-        // Left out while no app is known: All Apps would be the only target, where the row already is.
-        if !apps.isEmpty {
-            let targets: [(id: String?, name: String)] = [(nil, "All Apps")] + apps.map { ($0.bundleID, $0.shownName()) }
-            Menu("Move to") {
-                ForEach(targets.filter { $0.id != row.forApp }, id: \.id) { target in
-                    Button(target.name) { place(row, target.id, false) }
-                }
-            }
-            Menu("Copy to") {
-                ForEach(targets.filter { $0.id != row.forApp }, id: \.id) { target in
-                    Button(target.name) { place(row, target.id, true) }
-                }
+        ForEach(Array(runtime.rowMenu(for: row, apps: apps).entries.enumerated()), id: \.offset) { _, entry in
+            switch entry {
+            case let .item(item): menuButton(item, row)
+            case let .submenu(title, items):
+                Menu(title) { ForEach(Array(items.enumerated()), id: \.offset) { _, item in menuButton(item, row) } }
+            case .divider: Divider()
             }
         }
-        Divider()
-        Button("Delete", role: .destructive) { store.send(.removeMapping(row.id)) }
+    }
+
+    private func menuButton(_ item: RowMenuItem, _ row: Mapping) -> some View {
+        Button(item.title, role: item.action == .delete ? .destructive : nil) { perform(item.action, on: row) }
+            .disabled(!item.enabled)
+    }
+
+    private func perform(_ action: RowMenuAction, on row: Mapping) {
+        if let event = action.event(for: row.id, newID: UUID()) { return store.send(event) }
+        switch action {
+        case .recordKeyboard: keyRecordingRow = row.id
+        case let .move(target): place(row, target, false)
+        case let .copy(target): place(row, target, true)
+        case .recordController, .setEnabled, .duplicate, .delete: break
+        }
     }
 
     private func generalInApp(_ row: Mapping, _ app: String) -> GeneralInApp {
