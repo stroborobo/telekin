@@ -408,8 +408,7 @@ row:
     list_targets:
       description: >
         In an app's view the list itself takes a row too, so it can be
-        moved between the app and All Apps where it is seen (Bo,
-        2026-11-30, after trying to drag down onto All Apps in 1.6.1).
+        moved between the app and All Apps where it is seen.
         Same events, defaults, modifiers, conflict and highlight as a drop
         on the matching scope bar item.
       areas:
@@ -526,7 +525,7 @@ menus:
       A/B/X/Y a.circle, b.circle, x.circle, y.circle, + plus.circle,
       − minus.circle, Home house.circle, Capture camera.circle,
       SL and SR no symbol (text chip "SL", "SR": the angled-button symbols
-      didn't read as SL/SR, Bo 2026-11-15),
+      didn't read as SL/SR),
       the four arrow buttons (Up, Down, Left, Right) dpad.up.fill,
       dpad.down.fill, dpad.left.fill, dpad.right.fill,
       free stick l.joystick / r.joystick, Stick Press
@@ -535,7 +534,7 @@ menus:
       direction names (the Joy-Con held upright)
     reason: >
       The stored key stays the same on every brand; what the user sees
-      follows the device in hand. Bo, 2026-11-15: names written out made
+      follows the device in hand. Names written out made
       the chips long and the symbols too small to read; symbols alone are
       as short as Joy-Con's own names and look the same on both families
   effect_menu:
@@ -746,7 +745,7 @@ extra_modifiers:
         without the buttons already shown in the row (in an app's view
         the general ones too)
       event: AddExtraModifier for the shown scope
-  help: none, and no tooltip on the label (Bo, 2026-11-19)
+  help: none, and no tooltip on the label
   empty: the row with the add chip alone
   suggestion: "a grouped form row like the Stick block; its own view taking the device type and the scope"
 
@@ -994,7 +993,7 @@ decisions:
     topic: Icon and ring only in the connection overlay
     chosen: No name and no "Battery" text; the pill is 104 pt wide
     reason: >
-      The system pill shows the device's name just before (Bo, 2026-11-07);
+      The system pill shows the device's name just before;
       Telekin's pill adds only the battery, and a smaller pill no longer
       reads as a copy of the system one. Low and empty show by the red ring
       and, when empty, its red dot
@@ -1004,25 +1003,23 @@ decisions:
     topic: No VoiceOver label on the connection overlay
     chosen: The overlay carries no accessibility label
     reason: >
-      Telekin is a private app for Bo, who doesn't use VoiceOver (Bo,
-      2026-11-07); a conscious exception to "never cut accessibility" in
+      Telekin is a private app for Bo, who doesn't use VoiceOver; a conscious exception to "never cut accessibility" in
       the engineering rules, for this app only
   - id: DD-24
     topic: A gamepad's symbols while it isn't connected
     chosen: The description its device gave last, remembered in a cache file; without one, the generic gamepad's symbols
     reason: >
-      The right symbols are what counts, the best there are (Bo,
-      2026-11-16). Which symbol belongs to which key of a brand only the
+      The right symbols are what counts, the best there are. Which symbol belongs to which key of a brand only the
       connected device says; SF Symbols are a fixed catalogue without a
       lookup by device type. A device type can only be set up while it is
       connected, so a missing description is a question of old data
     rejected:
-      - { option: "Symbol names in the settings file", reason: "Not a setting; a caching question (Bo, 2026-11-16)" }
+      - { option: "Symbol names in the settings file", reason: "Not a setting; a caching question" }
       - { option: "A table of symbol names per brand in the code", reason: "Hard-coded per brand (input_labels.gamepad); drifts from what the device says" }
       - { option: "The key as text (1.2.0 to 1.2.8)", reason: "Long names in the chips, decided against on 2026-11-15" }
   - id: DD-21
     topic: Joy-Con icons from SVG
-    chosen: The designer's SVGs as the only source, rendered by NSImage; since 1.2.0 also the generic gamepad (Telekin - Gamepad.svg) instead of the monochrome SF Symbol, which looked too large and flat next to the system pill (Bo, 2026-11-15); NSImage renders its filters too (checked 2026-11-15)
+    chosen: The designer's SVGs as the only source, rendered by NSImage; since 1.2.0 also the generic gamepad (Telekin - Gamepad.svg) instead of the monochrome SF Symbol, which looked too large and flat next to the system pill; NSImage renders its filters too (checked 2026-11-15)
     reason: >
       One source of truth; NSImage drops only the soft blur shadows, which
       don't show at the pill's size (rendered and compared with the
@@ -1034,20 +1031,20 @@ decisions:
     chosen: >
       An app's mappings lie over the general ones. The general ones apply
       in every app; where an app has a mapping with the same chain, the
-      app's wins (Bo, 2026-11-16)
+      app's wins
     reason: >
       Most mappings are the same everywhere (dictation, send, scroll); an
       app adds a few or changes a key. Started with Claude, World of
       Warcraft and Teams
     rejected:
       - { option: "A full set of mappings per app (profiles)", reason: "Every app would need the general ones again, and a change to them in every copy" }
-      - { option: "An app switches a general mapping off", reason: "Not for now, no case for it (Bo, 2026-11-16); since 1.6.0 there is one: DD-30" }
+      - { option: "An app switches a general mapping off", reason: "Not for now, no case for it; since 1.6.0 there is one: DD-30" }
   - id: DD-26
     topic: Where an app's mappings are edited
     chosen: >
       On the device page, by a scope bar directly below the toolbar (All
       Apps, the apps, +); an app shows its own rows on top and the general
-      ones dimmed below (Bo, 2026-11-16, chosen among three variants shown
+      ones dimmed below (chosen among three variants shown
       side by side)
     reason: >
       The controller stays the thing that is set up; the app's view shows
@@ -1055,7 +1052,7 @@ decisions:
       what the list below refers to, which is what happens here, and the
       apps with their counts stay visible
     rejected:
-      - { option: "A segmented strip inside the content (first draft)", reason: "Should stick to the toolbar and not look like part of the list (Bo, 2026-11-16)" }
+      - { option: "A segmented strip inside the content (first draft)", reason: "Should stick to the toolbar and not look like part of the list" }
       - { option: "A pop-up button in the toolbar", reason: "Apps and counts show only after a click" }
       - { option: "Apps as children of the device type in the sidebar", reason: "The most standard control, but every app repeats under every device type and the sidebar gets long; the choice again with clearly more than five apps" }
       - { option: "General rows editable in an app's view", reason: "The change would be for every app without saying so" }
@@ -1066,7 +1063,7 @@ decisions:
       in Finder, and by the context menu. The default takes the mapping
       from no app where it applied: onto an app it copies, back to All
       Apps it moves. A general row in an app's view offers Override,
-      which copies it (Bo, 2026-11-16)
+      which copies it
     reason: >
       The common case is a variant for one app: copy, then change the
       action. Moving is rarer (the first sorting, a button that should do
@@ -1074,14 +1071,14 @@ decisions:
       working in every other app
     rejected:
       - { option: "Dragging always moves, ⌥ copies (first proposal)", reason: "The wrong default for the common case" }
-      - { option: "An arrow symbol that moves a general row up (first draft)", reason: "Not self-explanatory, and it took the mapping from every other app (Bo, 2026-11-16)" }
+      - { option: "An arrow symbol that moves a general row up (first draft)", reason: "Not self-explanatory, and it took the mapping from every other app" }
       - { option: "Symbols for Override and Replaced", reason: "No symbol says it; two words in one place do" }
       - { option: "The picker follows the moved row", reason: "Sorting several rows would switch the view after each one; the count shows where the row went" }
-      - { option: "Two mappings on one place without asking", reason: "A duplicate in a view that isn't shown; the alert asks, and Keep Both is there because Telekin can fire both (Bo, 2026-11-16)" }
-      - { option: "The mockup draws the pointer and the dragged row", reason: "Both are the system's; drawn, they suggest positions and looks to build that nobody decided (Bo, 2026-11-16)" }
+      - { option: "Two mappings on one place without asking", reason: "A duplicate in a view that isn't shown; the alert asks, and Keep Both is there because Telekin can fire both" }
+      - { option: "The mockup draws the pointer and the dragged row", reason: "Both are the system's; drawn, they suggest positions and looks to build that nobody decided" }
   - id: DD-28
     topic: Seeing which apps have mappings on a device type
-    chosen: A count at each app in the picker; an app without mappings there is dimmed (Bo, 2026-11-16)
+    chosen: A count at each app in the picker; an app without mappings there is dimmed
     reason: >
       The apps are one list for all device types, so an app can be listed
       on a page where it has nothing; without the count that only shows
@@ -1090,7 +1087,7 @@ decisions:
     topic: A button another program reads as a modifier
     chosen: >
       Extra modifiers: a list per device type and scope of buttons that
-      count as modifiers without a mapping (Bo, 2026-11-19)
+      count as modifiers without a mapping
     reason: >
       Modifiers are implicit (DD-04), so a button no mapping uses as one is
       invisible: "Menu -> Esc" also fired with LT held, where World of
@@ -1109,7 +1106,6 @@ decisions:
       the "All Apps" header in its view; an app added with a games
       category starts with it off. For a single input, an app's mapping
       with the action Ignore replaces the general one and sends nothing
-      (Bo, 2026-11-30)
     reason: >
       World of Warcraft reads the gamepad itself, so every general mapping
       fired on top of its own bindings; switching each off one by one is
@@ -1117,7 +1113,7 @@ decisions:
       button in an app that otherwise wants the general ones
     rejected:
       - { option: "Profiles", reason: "As in DD-25: the general ones again in every copy" }
-      - { option: "Only the games category, no switch", reason: "Bo wants the single app, not the category (2026-11-16); the category is only the default" }
+      - { option: "Only the games category, no switch", reason: "The single app is wanted, not the category; the category is only the default" }
       - { option: "The switch in the Compatibility block or the ⋯ menu", reason: "Compatibility is about extra modifiers; a menu item hides the state. The header is where the general rows start, and the switch sits where every row has its own" }
       - { option: "Wording \"Ignore All Apps\" or \"Include All Apps\"", reason: "Off would read as a double negation, and Ignore is the action; the header text alone is the label" }
   - id: DD-31
@@ -1125,7 +1121,7 @@ decisions:
     chosen: >
       Alphabetical by the shown name; the shown name cuts a fixed vendor
       prefix (Microsoft, Adobe, Google): "Microsoft Teams" shows "Teams".
-      Remove also from the app's context menu (Bo, 2026-11-30)
+      Remove also from the app's context menu
     reason: >
       "As added" made the order depend on history; macOS has no short name
       field (CFBundleName gives "Microsoft Teams" and "Wow", checked
@@ -1140,12 +1136,11 @@ decisions:
     chosen: >
       In an app's view, the app's area takes a general row (copy) and the
       All Apps area takes the app's row (move), with the same rules as the
-      scope bar items; not while the app leaves out All Apps (Bo,
-      2026-11-30)
+      scope bar items; not while the app leaves out All Apps
     reason: >
       Bo tried to drag a Claude row down onto All Apps in 1.6.1 and
       expected it to work; the list shows both parts one above the other,
       so dragging between them is where the hand goes first
     rejected:
-      - { option: "The All Apps header as a target while the switch is off", reason: "Nothing of All Apps shows then; the scope bar or the switch is the way (Bo, 2026-11-30)" }
+      - { option: "The All Apps header as a target while the switch is off", reason: "Nothing of All Apps shows then; the scope bar or the switch is the way" }
       - { option: "Dropping between rows to place them", reason: "Layers sort rows by their chain; a place between rows would mean nothing" }

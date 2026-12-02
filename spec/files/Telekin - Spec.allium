@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.8.0
+-- version: 1.8.1
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -253,7 +253,7 @@ entity KnownDeviceType {
 -- Warcraft reads the gamepad itself, so a general "A -> Return" would
 -- fire on top of its own jump; with include_general off, A does only what
 -- World of Warcraft does, and a general mapping wanted there too is
--- copied to it (CopyMapping). Bo, 2026-11-30.
+-- copied to it (CopyMapping).
 -- Stored with the app in the settings file. An older Telekin can't read
 -- it, nor the effect ignore, and must not drop them silently, so the
 -- format version goes up (5); the version 4 file is kept beside the new
@@ -364,7 +364,7 @@ entity Mapping {
     -- An app's mapping with the action ignore applies like any other: it
     -- replaces the general mapping with its chain and sends nothing.
     -- Example: "A -> Ignore" for Teams; in Teams A does nothing, elsewhere
-    -- the general "A -> Return" stays. Bo, 2026-11-30.
+    -- the general "A -> Return" stays.
     applies: is_active and not replaced
         and (for_app?.in_front = true
             or (for_app = null and not app.general_left_out))
@@ -842,7 +842,7 @@ rule AddKnownApp {
     -- a running game (the exception in rule DeviceDisconnects). A game reads the
     -- controller itself, so it starts without the general ones; the user
     -- can switch them on (SetIncludeGeneral). Only when the app is added:
-    -- apps known before 1.6.0 keep including them. Bo, 2026-11-30.
+    -- apps known before 1.6.0 keep including them.
 
     -- Chosen from the apps running now: those with a Dock icon, without
     -- Telekin itself and without the apps already known. An app stays known
