@@ -930,9 +930,12 @@ rule SetIncludeGeneral {
         for c in known.general_choices where app = known_app:
             not exists c
         GeneralChoice.created(owner: known, app: known_app, include: include)
+        known.configured = true
 
     -- For this device type only; the other device types keep theirs, and
-    -- the app's default stays. A running action of a general mapping that
+    -- the app's default stays. On a detected device type it sets the type
+    -- up, as adding a mapping or an extra modifier does: the choice is
+    -- stored, and the settings file stores only configured types. A running action of a general mapping that
     -- stops applying ends (MappingStopsApplying).
 }
 
