@@ -39,6 +39,7 @@ struct LayerList<Footer: View>: View {
     @Binding var keyRecordingRow: UUID?
     @Binding var keyDrafts: [UUID: Set<KeyModifier>]
     @FocusState private var focused: Bool
+    @State private var frames = ListFrames()
     /// The page's own blocks, scrolling with the layers: under All Apps below the last card, in an app's view below
     /// the app's layers and above the general ones.
     @ViewBuilder let footer: Footer
@@ -87,14 +88,18 @@ struct LayerList<Footer: View>: View {
                     // the lazy stack kept the app's rows under All Apps after a scope change (only_its_own_scope).
                     .id(scope)
                 }
+                .background(RowAnchor(frames: frames))
                 .onChange(of: store.follow) { _, follow in
                     // A row of another scope (a copy into another app) is not shown: never select it unseen.
                     guard let follow, shownRow(follow.rowID) != nil else { return }
                     selection = follow.rowID
-                    // After the new row has been laid out. The rows sit in lazy cards, which the scroll view
-                    // cannot look into: first bring the layer (a direct child of the lazy stack) on screen so
-                    // its rows get built, then centre the row.
-                    DispatchQueue.main.async {
+                    // After the new row has been laid out: a row that is fully visible stays where it is and nothing
+                    // scrolls. One that is cut off, or not built yet (it sits in a lazy card, which the scroll view
+                    // cannot look into), is scrolled to: first bring the layer (a direct child of the lazy stack) on
+                    // screen so its rows get built, then centre the row.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                        let seen = frames.extents(of: follow.rowID)
+                        guard rowNeedsScroll(row: seen.row, viewport: seen.viewport) else { return }
                         if let layer = store.known(settings.deviceType)?.settings?.layers(forApp: scope).first(where: { $0.rows.contains { $0.id == follow.rowID } }) {
                             proxy.scrollTo(layer.id, anchor: .top)
                         }
@@ -179,11 +184,9 @@ struct LayerList<Footer: View>: View {
                                    keyRecordingRow: $keyRecordingRow, keyDrafts: $keyDrafts, store: store, follow: store.follow,
                                    previewHover: previewHover == row.id)
                         .id(row.id)
+                        .background(RowAnchor(frames: frames, row: row.id) { select(row.id) })
                         .contentShape(Rectangle())
-                        .onTapGesture {
-                            selection = row.id
-                            focused = true
-                        }
+                        .onTapGesture { select(row.id) }
                         .contextMenu { contextMenu(row) }
                         .onDrag { drag(row) }
                 }
@@ -192,6 +195,11 @@ struct LayerList<Footer: View>: View {
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator, lineWidth: 0.5))
         .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func select(_ id: UUID) {
+        selection = id
+        focused = true
     }
 
     /// The Core describes the menu (`DeviceRuntime.rowMenu`); this only turns it into controls.
