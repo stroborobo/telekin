@@ -1,41 +1,21 @@
-# Implementation Plan: Telekin 1.9.0, the All Apps switch per controller type
+# Plan: Telekin 1.9.1 (spec source commit 04f01e1)
 
-Snapshot: spec 1.9.0, source commit `fc1e17db1252c511771672bb9283af5444994d31` (was 1.8.2, `215f25e`). Changes:
-`KnownApp.include_general` becomes `include_general_default`; the user's choice is a `GeneralChoice` per device type
-(`SetIncludeGeneral(user, known, app, include)`); `general_left_out` moves to the device type (the choice wins, else the
-app's default, also on a type set up later); `RemoveDeviceType` and `RemoveKnownApp` delete choices; the settings file
-goes to version 6 (v5 kept as `settings.v5.json`; a v5 file reads with each app's value as its default and no choices).
+Three UI.yaml changes, no Core model change, no settings file change.
 
-## Design
-
-- Core: `GeneralChoice(app, include)`; `DeviceSettings.generalChoices` (written only when non-empty, at most one per app);
-  `KnownApp.includeGeneralDefault`; `AppState.includesGeneral(_:on:)` is the one place that says it (choice, else default,
-  nil or unknown app: true), read by `applyingMappings(of:)`, `modifierInputs(of:)` and the views.
-- Event `.setIncludeGeneral(DeviceType, bundleID:, include:)` replaces the app's choice on that type only. Refused while a
-  recording runs, for an unknown app or an unlisted type. `MappingStopsApplying` already ends the actions that stop applying.
-- `SettingsFile`: version 6, `migrateVersionFive` (rename `apps[].includeGeneral`, backup, refuse a v5 file that already
-  has the new fields), checks (choice for an unknown app, two choices for one app).
-- UI: the switch, the row's tap badge and the compatibility block ask `includesGeneral(scope, on: the page's type)`.
+## Decisions
+- (c) The Core says which menu items are drawn names: `InputMenuItem.drawnName` is the label's name when the input has no symbol, else nil: the same rule as `Chip(input:)`. The view draws it (AppKit image, chip metrics) beside the item's title. R11 holds: the rule is a Core value.
+- (a) Duplicate already emits `followRow` (Reducer). The scroll becomes conditional: a pure Core decision `rowNeedsScroll(row:viewport:)`; the shell measures the row and the scroll view through AppKit anchor views (macOS 14 target: no `onScrollGeometryChange`), after the new row is laid out. Fully visible: nothing scrolls.
+- (b) The failure (a click after a row menu was open does not select) cannot be reproduced from here: a real click would take Bo's focus. The fix is reasoned: the selection also comes from a mouse-down seen by an AppKit local monitor of the row (same window, inside the row, no ctrl), which does not depend on SwiftUI's tap state; the tap gesture stays. Unverified: goes into the report and onto Bo's test list.
 
 ## Tasks
-
-- T1 Core model, reducer and settings file, test-first (`AppMappingTests`, `StorageTests`, `InputFileTests`).
-- T2 UI callers (`LayerList`, `MappingRowView`, `DevicePage`, `Previews`).
-- Checkpoint: `make test`, `make check`, `make app`.
-- T3 Version 1.9.0, README, DECISIONS, report.
-
-## Open points decided (Decision rules: open)
-
-- The switch on a detected-only type: the spec does not say whether it sets the type up. The choice must be stored, and
-  only configured types are, so it sets the type up as `AddExtraModifier` does. Also a *Question* in the report.
+1. Core: `drawnName` on input menu items (test first).
+2. View: menus draw the name (input, modifier, add modifier menus).
+3. Core: `rowNeedsScroll` (test first); LayerList scrolls only when needed.
+4. View: mouse-down selection of the row.
+5. Version 1.9.1, README, DECISIONS, report.
 
 ## Risks
-
-| Risk | Impact | Mitigation |
-|---|---|---|
-| Migration loses a v5 setting | High | a v5 file is copied to `settings.v5.json` first; tests read a v5 file, check the backup and the rewrite |
-| Tests touching Bo's real settings | High | `SettingsFile` tests use temporary directories only |
-
-## Simplifications from planning
-
-None.
+| Risk | Mitigation |
+|---|---|
+| (b) fix does not cure the cause | tap gesture kept; report says unverified; Question in report |
+| anchor frames wrong while the lazy stack builds rows | row not registered or not inside -> old scroll path |
