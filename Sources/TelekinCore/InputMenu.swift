@@ -24,6 +24,8 @@ public struct InputMenu: Equatable, Sendable {
     /// (a recording of this chip's row).
     public let recordTitle: String?
     public let buttonsTitle: String
+    /// "Remove" when asked for (the menu of a modifier chip), else nil; the event comes from the caller.
+    public let removeTitle: String?
     public let buttons: [InputMenuItem]
     public let sticks: [InputMenuStick]
 }
@@ -31,8 +33,10 @@ public struct InputMenu: Equatable, Sendable {
 extension DeviceRuntime {
     /// The input menu of this device type. `excluded` inputs are left out
     /// (the current one never); a stick's directions and free movement only when `allowStick` (a stick is never a modifier).
-    /// `offersRecord`: the menu may start a recording (it does only while a device is connected).
-    public func inputMenu(current: Input?, excluded: Set<Input>, allowStick: Bool, offersRecord: Bool = false) -> InputMenu {
+    /// `offersRecord`: the menu may start a recording (it does only while a device is connected). `offersRemove`: the
+    /// menu of a modifier chip, which can also remove it.
+    public func inputMenu(current: Input?, excluded: Set<Input>, allowStick: Bool, offersRecord: Bool = false,
+                          offersRemove: Bool = false) -> InputMenu {
         let recordTitle = offersRecord && connected ? "Record Controller…" : nil
         func item(_ input: Input, title: String? = nil) -> InputMenuItem? {
             guard !excluded.contains(input) || input == current else { return nil }
@@ -43,7 +47,7 @@ extension DeviceRuntime {
         switch deviceType.family {
         case .gamepad:
             return InputMenu(
-                recordTitle: recordTitle, buttonsTitle: "Buttons",
+                recordTitle: recordTitle, buttonsTitle: "Buttons", removeTitle: offersRemove ? "Remove" : nil,
                 buttons: GamepadLayout.buttons.compactMap { item($0) },
                 sticks: [(Stick.left, "Left Stick"), (Stick.right, "Right Stick")].map { stick, title in
                     InputMenuStick(
@@ -57,7 +61,7 @@ extension DeviceRuntime {
                 if case .button = input { true } else { false }
             }
             return InputMenu(
-                recordTitle: recordTitle, buttonsTitle: "Buttons",
+                recordTitle: recordTitle, buttonsTitle: "Buttons", removeTitle: offersRemove ? "Remove" : nil,
                 buttons: buttons.compactMap { item($0) },
                 sticks: [InputMenuStick(
                     title: "Stick", directionsTitle: "Direction",

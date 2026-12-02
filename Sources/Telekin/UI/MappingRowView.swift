@@ -102,13 +102,12 @@ struct MappingRowView: View {
         HStack(spacing: 4) {
             ForEach(sortedModifiers, id: \.self) { modifier in
                 Menu {
-                    InputMenuItems(runtime: runtime, current: modifier.input, excluded: row.chain, allowStick: false, record: nil) { choice in
+                    InputMenuItems(runtime: runtime, current: modifier.input, excluded: row.chain, allowStick: false, record: nil,
+                                   remove: { setChain(modifiers: row.modifiers.subtracting([modifier]), input: row.input) }) { choice in
                         // The menu offers no free stick here.
                         setChain(modifiers: row.modifiers.subtracting([modifier]).union(choice.asModifier.map { [$0] } ?? []),
                                  input: row.input)
                     }
-                    Divider()
-                    Button("Remove") { setChain(modifiers: row.modifiers.subtracting([modifier]), input: row.input) }
                 } label: {
                     Chip(input: modifier.input, on: runtime, dimmed: true)
                 }

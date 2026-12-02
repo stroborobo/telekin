@@ -23,6 +23,8 @@ struct InputMenuItems: View {
     let excluded: Set<Input>
     let allowStick: Bool
     let record: (() -> Void)?
+    /// Set for the menu of a modifier chip: its last item removes the modifier.
+    var remove: (() -> Void)? = nil
     let choose: (Input) -> Void
 
     private func item(_ item: InputMenuItem) -> some View {
@@ -30,7 +32,8 @@ struct InputMenuItems: View {
     }
 
     var body: some View {
-        let menu = runtime.inputMenu(current: current, excluded: excluded, allowStick: allowStick, offersRecord: record != nil)
+        let menu = runtime.inputMenu(current: current, excluded: excluded, allowStick: allowStick, offersRecord: record != nil,
+                                    offersRemove: remove != nil)
         if let record, let title = menu.recordTitle {
             Button(title, action: record)
             Divider()
@@ -46,6 +49,10 @@ struct InputMenuItems: View {
                 if let free = stick.free { item(free) }
                 if let press = stick.press { item(press) }
             }
+        }
+        if let remove, let title = menu.removeTitle {
+            Divider()
+            Button(title, action: remove)
         }
     }
 }

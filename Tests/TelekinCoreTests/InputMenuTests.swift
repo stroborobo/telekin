@@ -145,6 +145,11 @@ private func lines(_ stick: InputMenuStick) -> [String] {
     #expect(menu.sticks.map(\.directionsTitle) == ["Direction"])
 }
 
+@Test func theRemoveItemIsOfferedOnlyWhenAskedFor() {
+    #expect(device(joyConR).inputMenu(current: .button("A"), excluded: [], allowStick: false, offersRemove: true).removeTitle == "Remove")
+    #expect(device(joyConR).inputMenu(current: .button("A"), excluded: [], allowStick: false).removeTitle == nil)
+}
+
 // MARK: labels as state
 
 /// A listed device type: configured or only detected, with the labels it has described.
