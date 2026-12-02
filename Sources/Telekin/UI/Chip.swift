@@ -46,14 +46,7 @@ struct Chip: View {
                 }
             }
             if outlined {
-                // The size and line of the letters and frame in the symbols (zl.rectangle.roundedtop at 18 pt).
-                Text(name ?? "")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .fixedSize()
-                    .padding(.horizontal, 4)
-                    .frame(minWidth: 22, minHeight: 15)
-                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(lineWidth: 1.7))
-                    .frame(height: 18)
+                DrawnName(name: name ?? "")
             } else if !text.isEmpty {
                 Text(text)
             }
@@ -74,6 +67,36 @@ struct Chip: View {
         }
         .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
+}
+
+/// An input's short name drawn like a symbol: thin rounded outline, small bold letters, the size and line of the
+/// letters and frame in the symbols (zl.rectangle.roundedtop at 18 pt). The chip and the input menus draw it.
+struct DrawnName: View {
+    let name: String
+
+    var body: some View {
+        Text(name)
+            .font(.system(size: 9.5, weight: .bold))
+            .fixedSize()
+            .padding(.horizontal, 4)
+            .frame(minWidth: 22, minHeight: 15)
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(lineWidth: 1.7))
+            .frame(height: 18)
+    }
+
+    /// The same drawing as a template image, for a menu item: the menu colours it like its symbols. Menus take images,
+    /// not views.
+    @MainActor static func image(_ name: String) -> NSImage {
+        if let cached = cache[name] { return cached }
+        let renderer = ImageRenderer(content: DrawnName(name: name).foregroundStyle(.black))
+        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
+        let image = renderer.nsImage ?? NSImage()
+        image.isTemplate = true
+        cache[name] = image
+        return image
+    }
+
+    @MainActor private static var cache: [String: NSImage] = [:]
 }
 
 extension Layer: Identifiable {

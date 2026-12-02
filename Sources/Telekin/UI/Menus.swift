@@ -1,13 +1,17 @@
 import SwiftUI
 import TelekinCore
 
-/// A menu item with a checkmark on the current choice.
-private func choiceButton(_ title: String, symbol: String? = nil, selected: Bool, action: @escaping () -> Void) -> some View {
+/// A menu item with a checkmark on the current choice. `drawnName`: an input without a symbol shows its chip's drawn
+/// short name where the symbol would be (the checkmark wins on the current choice).
+private func choiceButton(_ title: String, symbol: String? = nil, drawnName: String? = nil, selected: Bool,
+                          action: @escaping () -> Void) -> some View {
     Button(action: action) {
         if selected {
             Label(title, systemImage: "checkmark")
         } else if let symbol {
             Label(title, systemImage: symbol)
+        } else if let drawnName {
+            Label { Text(title) } icon: { Image(nsImage: DrawnName.image(drawnName)) }
         } else {
             Text(title)
         }
@@ -28,7 +32,7 @@ struct InputMenuItems: View {
     let choose: (Input) -> Void
 
     private func item(_ item: InputMenuItem) -> some View {
-        choiceButton(item.title, symbol: item.symbol, selected: item.selected) { choose(item.input) }
+        choiceButton(item.title, symbol: item.symbol, drawnName: item.drawnName, selected: item.selected) { choose(item.input) }
     }
 
     var body: some View {
