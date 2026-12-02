@@ -45,3 +45,17 @@ private let mail = KnownApp(bundleID: "com.apple.mail", name: "Mail")
     #expect(none.emptyTitle == "No Other Apps Running")
     #expect(none.items.isEmpty)
 }
+
+@Test func everyAddItemNamesItsAppByBundleIdentifierSoTitleAndAppNeverDependOnPosition() {
+    let running = [RunningApp(bundleID: "com.example.b", name: "Beta"), RunningApp(bundleID: "com.example.a", name: "Alpha"),
+                   RunningApp(bundleID: "com.example.same1", name: "Same"), RunningApp(bundleID: "com.example.same2", name: "Same")]
+    for item in AppMenu.add(addable: running).items {
+        guard case let .add(id) = item.action else { Issue.record("not an add action"); continue }
+        #expect(running.first { $0.bundleID == id }?.name == item.title)
+    }
+    #expect(Set(AppMenu.add(addable: running).items.map(\.action)).count == running.count)
+}
+
+@Test func theContextMenuActionCarriesTheAppItRemoves() {
+    #expect(AppMenu.appContext(mail).map(\.action) == [.removeApp(mail.bundleID)])
+}

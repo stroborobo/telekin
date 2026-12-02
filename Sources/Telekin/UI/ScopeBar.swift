@@ -64,7 +64,10 @@ struct ScopeBar: View {
                     item(.app(app.bundleID), label: app.shownName(), icon: directory.icon(app.bundleID), count: counts[app.bundleID] ?? 0)
                         .contextMenu {
                             ForEach(AppMenu.appContext(app), id: \.title) { item in
-                                Button(item.title) { remove(app) }.disabled(!item.enabled)
+                                Button(item.title) {
+                                    if case let .removeApp(id) = item.action, let known = apps.first(where: { $0.bundleID == id }) { remove(known) }
+                                }
+                                .disabled(!item.enabled)
                             }
                         }
                 }
@@ -139,9 +142,11 @@ struct ScopeBar: View {
             if let empty = menu.emptyTitle {
                 Text(empty)
             }
-            ForEach(Array(zip(menu.items, addable)), id: \.1.bundleID) { item, app in
-                Button { add(app) } label: {
-                    Label { Text(item.title) } icon: { Image(nsImage: directory.icon(app.bundleID)) }
+            ForEach(menu.items, id: \.action) { item in
+                if case let .add(id) = item.action, let app = addable.first(where: { $0.bundleID == id }) {
+                    Button { add(app) } label: {
+                        Label { Text(item.title) } icon: { Image(nsImage: directory.icon(id)) }
+                    }
                 }
             }
         } label: {
