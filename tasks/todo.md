@@ -1,34 +1,23 @@
-# Telekin 1.8.0
+# Telekin 1.8.1
 
-## T1 Core: `.duplicateMapping` event (test-first)
-**Acceptance:**
-- [x] Event creates a mapping with a new id, same `forApp`, modifiers, input, action as the original, `enabled == false`.
-- [x] The original stays unchanged; the copy never applies and never shows as a duplicate of the original while off.
-- [x] Refused (state unchanged) while an input recording runs, for an unknown id, or an already used `newID`.
-- [x] Emits `.followRow(newID, focusAction: false)`.
+## T1 Row context menu as a Core value
+- [ ] Core `rowMenu`: Record Controller… (enabled when connected), Record Keyboard… (enabled for a key combination), Enable/Disable, Duplicate, Move to ▸, Copy to ▸ (only with known apps; targets All Apps + apps by bundle id, not where the row is), divider, Delete.
+- [ ] `RowMenuAction.event` gives the Core event per item, nil for recordKeyboard/move/copy.
+- [ ] `LayerList.contextMenu` renders it, no title or condition of its own.
+**Verification:** failing test first; `swift test --filter MenuTests`. **Files:** `Sources/TelekinCore/Menus.swift`, `Tests/TelekinCoreTests/RowMenuTests.swift`, `LayerList.swift`.
 
-**Verification:** `swift test --filter AppMappingTests`; failing test first.
-**Dependencies:** none. **Files:** `Sources/TelekinCore/Reducer.swift`, `Tests/TelekinCoreTests/AppMappingTests.swift`. **Scope:** S.
+## T2 Key menu as a Core value
+- [ ] Core `KeyMenu`: Record Keyboard…, section Key with the five groups, titles and order, checkmark on the current key.
+- [ ] `KeyMenuItems` renders it.
+**Verification:** failing test first. **Files:** `Menus.swift`, `Tests/.../KeyMenuTests.swift`, `KeyMenu.swift`.
 
-## T2 UI: Duplicate item and renamed record labels
-**Acceptance:**
-- [x] Row context menu: Record Controller…, Record Keyboard…, Enable/Disable, Duplicate, Move to, Copy to, Delete (as in UI.yaml).
-- [x] Input menu says "Record Controller…", key menu says "Record Keyboard…"; no "Record on Controller" / "Record Keys" left outside `spec/`, `reports/`, docs history.
-- [x] Duplicate sends `.duplicateMapping(row.id, newID: UUID())`.
+## T3 Input menu record item
+- [ ] `InputMenu.record` present only when asked for and connected, titled "Record Controller…".
+- [ ] `InputMenuItems` renders it.
+**Verification:** failing test first. **Files:** `InputMenu.swift`, `InputMenuTests.swift`, `Menus.swift`.
 
-**Verification:** `make test`, `make check`, `make app`; `grep -rn "Record on Controller\|Record Keys" Sources Tests`.
-**Dependencies:** T1. **Files:** `LayerList.swift`, `Menus.swift`, `KeyMenu.swift`. **Scope:** S.
+## Checkpoint
+- [ ] `make test`, `make check`, `make app` green.
 
-## Checkpoint: after T1-T2
-- [x] Tests, `make check`, `make app` green.
-
-## T3 Version, docs, report
-**Acceptance:**
-- [x] `Info.plist` 1.8.0; README names spec 1.8.0 and source commit `7e99a41`; `docs/DECISIONS.md` per-version note, decisions, counts.
-- [x] One report in `reports/`, committed; sent to the calling session.
-
-**Verification:** `make test` counts match the docs; `git status` clean.
-**Dependencies:** T2. **Scope:** S.
-
-## Checkpoint: complete
-- [x] All of the above; nothing outside the repo written.
+## T4 Version 1.8.1, docs, report
+- [ ] `Info.plist` 1.8.1, README, DECISIONS (per-version note, R11 entry, counts), report committed and sent.
