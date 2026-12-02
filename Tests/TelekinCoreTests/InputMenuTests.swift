@@ -230,3 +230,28 @@ private func known(_ type: DeviceType, configured: Bool = false, labels: InputLa
     let row = mapping([.button("Left Shoulder")], GamepadLayout.freeStick(.right), nil)
     #expect(runtime.chainDescription(row) == "Left Bumper + Right Stick")
 }
+
+// MARK: drawn names (UI.yaml menus.input_menu: an input without a symbol shows its chip's drawn short name)
+
+private func everyItem(_ menu: InputMenu) -> [InputMenuItem] {
+    menu.buttons + menu.sticks.flatMap { $0.directions + [$0.free, $0.press].compactMap { $0 } }
+}
+
+@Test func onlyInputsWithoutASymbolAreDrawnAsTheirShortName() {
+    for joyCon in [joyConR, joyConLeft] {
+        let menu = everyItem(device(joyCon).inputMenu(current: nil, excluded: [], allowStick: true))
+        #expect(menu.filter { $0.drawnName != nil }.map(\.title) == ["SL", "SR"])
+        #expect(menu.filter { $0.drawnName != nil }.allSatisfy { $0.drawnName == $0.title && $0.symbol == nil })
+    }
+}
+
+@Test func theDrawnNameFollowsTheChipRuleForEveryInputOfEveryMenu() {
+    for type in [joyConR, joyConLeft, xbox] {
+        let runtime = device(type)
+        for item in everyItem(runtime.inputMenu(current: nil, excluded: [], allowStick: true)) {
+            let label = runtime.label(of: item.input)
+            #expect((item.drawnName != nil) == (label.symbol == nil), "\(item.title)")
+            #expect(item.drawnName == (label.symbol == nil ? label.name : nil), "\(item.title)")
+        }
+    }
+}

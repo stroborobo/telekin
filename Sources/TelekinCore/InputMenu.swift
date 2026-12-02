@@ -4,6 +4,9 @@ public struct InputMenuItem: Equatable, Sendable {
     public let input: Input
     public let title: String
     public let symbol: String?
+    /// The short name the view draws like a symbol (thin rounded outline) when the input has no symbol: the rule of
+    /// a chip (`Chip(input:on:)`), in every menu that lists inputs. Nil when the symbol shows.
+    public let drawnName: String?
     public let selected: Bool
 }
 
@@ -41,7 +44,8 @@ extension DeviceRuntime {
         func item(_ input: Input, title: String? = nil) -> InputMenuItem? {
             guard !excluded.contains(input) || input == current else { return nil }
             let label = label(of: input)
-            return InputMenuItem(input: input, title: title ?? label.name, symbol: label.symbol, selected: input == current)
+            return InputMenuItem(input: input, title: title ?? label.name, symbol: label.symbol,
+                                 drawnName: label.symbol == nil ? label.name : nil, selected: input == current)
         }
 
         switch deviceType.family {
