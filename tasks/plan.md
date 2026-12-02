@@ -1,49 +1,47 @@
-# Implementation Plan: Telekin 1.8.1, menus are Core values (R11)
+# Implementation Plan: Telekin 1.8.2, every menu is a Core value (R11 widened)
 
-Snapshot: spec 1.8.1, source commit `0b5e87dcadb37d64beba0c8bc86c8e72a1d88d1b` (was 1.8.0, `7e99a41`). Diff against
-the last snapshot: new architecture rule **R11** and removed "Bo, date" markers in Spec.allium and UI.yaml (no
-behaviour change). Only R11 touches the code.
+Snapshot: spec 1.8.2, source commit `215f25ec23cfd4bf625a114cf1109700ad0330c3` (was 1.8.1, `0b5e87d`). The only change:
+R11 now covers every menu the app shows: also the effect menu, the modifier keycap menu and the menu bar menu "wherever
+it decides something". 1.8.1 built the row context menu, input menu and key menu (`Sources/TelekinCore/Menus.swift`,
+`InputMenu.swift`); that run's open question (do the effect and modifier menu count) is answered: yes.
 
-R11: what a menu offers (titles, order, enabled state, the event per item) is a Core function; the view turns each item
-into a control and adds no title, condition or event of its own. Covered: the row's context menu, the input menu, the
-key menu, record items included. Tests check the descriptions, not SwiftUI.
+## Menus still built in views
 
-## State now
+| Menu | Where | Decides |
+|---|---|---|
+| effect menu | `Menus.swift` `EffectMenuItems`, `effectLabel`/`effectSymbol` | titles, symbols, the Ignore condition (`offersIgnore`), checkmark |
+| modifier keycap menu | `KeyMenu.swift` `ModifierMenuItems` | which modifiers are offered, titles, checkmark, Remove |
+| menu bar menu | `StatusMenu.swift` (AppKit `NSMenu`) | titles, the warning entry only without the permission |
+| scope bar: app context menu, » menu, + menu | `ScopeBar.swift` | Remove title, overflow titles with counts, "No Other Apps Running" |
+| toolbar ⋯ menu | `SettingsView.swift` | Remove Device… (enabled when configured), Remove "app"… (only with an app scope), whole menu disabled when both are absent |
 
-| Menu | Now |
-|---|---|
-| input menu | Core `DeviceRuntime.inputMenu` describes buttons and sticks; the "Record Controller…" item, its condition and the "Buttons" / "Direction" titles live in `Menus.swift` |
-| key menu | all in `KeyMenu.swift` (view): record item, groups, titles, checkmark |
-| row context menu | all in `LayerList.swift`: titles, enabled conditions, events, Move/Copy target lists |
+## Design (all in `Sources/TelekinCore/Menus.swift`, one pure function each, Foundation only)
 
-## Design
-
-- New `Sources/TelekinCore/Menus.swift` (Core, Foundation only):
-  - `RowMenu` / `RowMenuEntry` (`item`, `submenu`, `divider`) / `RowMenuItem(title, enabled, action)` and
-    `RowMenuAction` (`recordController`, `recordKeyboard`, `setEnabled(Bool)`, `duplicate`, `move(to:)`, `copy(to:)`,
-    `delete`) with `event(for: rowID, newID:) -> Event?`: the Core event of the item; `nil` for the three that are not a
-    plain event (`recordKeyboard` is view state, move/copy go through the conflict alert). `DeviceRuntime.rowMenu(for:apps:)`.
-  - `KeyMenu` (record item, groups with parts and items, checkmark) from `KeyMenu.make(current:keys:)`; the layout's
-    letters, digits and punctuation come in as a value (`KeyboardLayout` reads the system, it is Edge).
-  - The input menu gets its record item: `InputMenu.record` (title, present when asked for and connected).
-- The three views only loop over the description. `choiceButton` stays as the rendering of an item.
-- Out of R11's named list, kept as they are: the effect menu and the modifier keycap menu (spec: "row's context menu,
-  the input menu and the key menu"). See Open Questions.
+- `EffectMenu.make(current:inApp:)`: entries `item(EffectMenuItem(effect, title, symbol, selected))`, `section(title,
+  items)`, `divider`. `effectLabel` / `effectSymbol` move into the Core (they were view code used for titles).
+- `ModifierMenu.make(current:taken:offersRemove:)`: section title "Modifier", items (modifier, title, selected) without
+  the taken ones except the current, `removeTitle`.
+- `MenuBarMenu.make(permissionGranted:)` (not `StatusMenu`, the view class has that name): entries with a `MenuBarAction`
+  (`grant`, `settings`, `about`, `quit`) and separators; the grant warning only without the permission. `grant.event` is
+  `.grantAccessRequested`; the others are shell actions (no Core event). `StatusMenu` rebuilds its `NSMenu` from it.
+- `AppMenu`: `appContext(app)`, `more(deviceConfigured:app:)`, `overflow(hidden:counts:)`, `add(addable:)` as items with
+  `AppMenuAction` (`removeApp(id)`, `removeDevice`, `select(id)`, `add(id)`). Removal and add stay view/shell steps
+  (confirmation dialog, `addKnownApp` with the running app's name and game flag): the action names which, the view does it.
+- Views loop and render; they add no title, condition or event.
 
 ## Tasks
 
-- T1 Row context menu as a Core value (test-first), view renders it.
-- T2 Key menu as a Core value, view renders it.
-- T3 Input menu: record item in the Core description.
-- Checkpoint: `make test`, `make check`, `make app`; grep shows no `Button(` with a title literal in the three menu views.
-- T4 Version 1.8.1, README, DECISIONS, report.
+- T1 Effect menu. T2 Modifier menu. T3 Menu bar menu. T4 Scope bar and toolbar menus. Each test-first, one commit.
+- Checkpoint: `make test`, `make check`, `make app`; grep for string-literal `Button("`/`Menu("`/`NSMenuItem(title:` in
+  menu views finds only the ones not in a menu.
+- T5 Version 1.8.2, README, DECISIONS, report.
 
 ## Risks
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Menu behaviour changes by accident | Med | Core tests pin the 1.8.0 titles, order, enabled states, events; menus are not rendered on screen (not testable here), so Bo's list gets the three menus |
-| Duplicate's new id | Low | the action carries no id; the view passes a fresh `UUID()` at click time, so a second Duplicate from the same open menu works |
+| `StatusMenu` rebuild changes the menu bar item (it is hidden-at-start, rebuilt on permission change) | Low | rebuild only inside `show(permissionGranted:)`; build of the app; Bo's list gets the menu bar menu |
+| Menus not shown on screen here | Low | Core tests pin titles, order, enabled states; list on Bo's test list |
 
 ## Simplifications from planning
 
@@ -51,6 +49,5 @@ None.
 
 ## Open Questions
 
-- R11's review check reads "no `Button` in a menu view built outside such a description", but the covered list names
-  three menus. The effect menu (`EffectMenuItems`) and the modifier menu (`ModifierMenuItems`, with Remove) also hold
-  buttons. Built to the named list; goes under the report's *Questions*.
+- "the menu bar menu wherever it decides something": taken as the permission warning entry (condition) and the titles; the
+  About / Quit / Settings items decide nothing. Recorded in the report under *Worth checking*.

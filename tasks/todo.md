@@ -1,23 +1,24 @@
-# Telekin 1.8.1
+# Telekin 1.8.2
 
-## T1 Row context menu as a Core value
-- [x] Core `rowMenu`: Record Controller… (enabled when connected), Record Keyboard… (enabled for a key combination), Enable/Disable, Duplicate, Move to ▸, Copy to ▸ (only with known apps; targets All Apps + apps by bundle id, not where the row is), divider, Delete.
-- [x] `RowMenuAction.event` gives the Core event per item, nil for recordKeyboard/move/copy.
-- [x] `LayerList.contextMenu` renders it, no title or condition of its own.
-**Verification:** failing test first; `swift test --filter MenuTests`. **Files:** `Sources/TelekinCore/Menus.swift`, `Tests/TelekinCoreTests/RowMenuTests.swift`, `LayerList.swift`.
+## T1 Effect menu as a Core value
+- [ ] `EffectMenu.make(current:inApp:)`: order Key Combination, Mission Control, Left/Right/Middle Click, divider, section Free Stick Only (Move Mouse, Scroll), Ignore after a divider only when `offersIgnore`; checkmark on current; titles and symbols from the Core.
+- [ ] `EffectMenuItems` renders it; `effectLabel`/`effectSymbol` live in the Core.
+**Verification:** failing test first; `make test`. **Files:** `Menus.swift`, `EffectMenuTests.swift`, UI `Menus.swift`.
 
-## T2 Key menu as a Core value
-- [x] Core `KeyMenu`: Record Keyboard…, section Key with the five groups, titles and order, checkmark on the current key.
-- [x] `KeyMenuItems` renders it.
-**Verification:** failing test first. **Files:** `Menus.swift`, `Tests/.../KeyMenuTests.swift`, `KeyMenu.swift`.
+## T2 Modifier keycap menu
+- [ ] `ModifierMenu.make(current:taken:offersRemove:)`; `ModifierMenuItems` renders it.
+**Verification:** failing test first. **Files:** `Menus.swift`, `ModifierMenuTests.swift`, UI `KeyMenu.swift`.
 
-## T3 Input menu record item
-- [x] `InputMenu.record` present only when asked for and connected, titled "Record Controller…".
-- [x] `InputMenuItems` renders it.
-**Verification:** failing test first. **Files:** `InputMenu.swift`, `InputMenuTests.swift`, `Menus.swift`.
+## T3 Menu bar menu
+- [ ] `MenuBarMenu.make(permissionGranted:)`; `StatusMenu` builds its NSMenu from it.
+**Verification:** failing test first; `make app`.
+
+## T4 Scope bar and toolbar menus
+- [ ] `AppMenu` (app context, ⋯, », +) in the Core; `ScopeBar`, `SettingsView` render it.
+**Verification:** failing test first.
 
 ## Checkpoint
-- [x] `make test`, `make check`, `make app` green.
+- [ ] `make test`, `make check`, `make app` green; no menu title or condition left in menu views.
 
-## T4 Version 1.8.1, docs, report
-- [x] `Info.plist` 1.8.1, README, DECISIONS (per-version note, R11 entry, counts), report committed and sent.
+## T5 Version 1.8.2, docs, report
+- [ ] `Info.plist` 1.8.2; README; DECISIONS; report committed and sent.
