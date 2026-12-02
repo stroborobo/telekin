@@ -9,7 +9,7 @@ struct KeyMenuItems: View {
     let choose: (String) -> Void
 
     var body: some View {
-        Button("Record Keys…", action: record)
+        Button("Record Keyboard…", action: record)
         Divider()
         Section("Key") {
             Menu("Letters and Digits") {

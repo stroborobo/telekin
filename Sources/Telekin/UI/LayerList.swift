@@ -196,11 +196,12 @@ struct LayerList<Footer: View>: View {
 
     @ViewBuilder
     private func contextMenu(_ row: Mapping) -> some View {
-        Button("Record on Controller…") { store.send(.startInputRecording(row.id)) }
+        Button("Record Controller…") { store.send(.startInputRecording(row.id)) }
             .disabled(!runtime.connected)
-        Button("Record Keys…") { keyRecordingRow = row.id }
+        Button("Record Keyboard…") { keyRecordingRow = row.id }
             .disabled(row.action?.effect != .keyCombo)
         Button(row.enabled ? "Disable" : "Enable") { store.send(.setMappingEnabled(row.id, !row.enabled)) }
+        Button("Duplicate") { store.send(.duplicateMapping(row.id, newID: UUID())) }
         // Left out while no app is known: All Apps would be the only target, where the row already is.
         if !apps.isEmpty {
             let targets: [(id: String?, name: String)] = [(nil, "All Apps")] + apps.map { ($0.bundleID, $0.shownName()) }
