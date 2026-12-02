@@ -510,7 +510,9 @@ menus:
     menu: >
       symbol and name side by side; an input without a fitting symbol
       (SL, SR) shows the same drawn short name as its chip, in every menu
-      that lists inputs (input, modifier, add modifier)
+      that lists inputs (input, modifier, add modifier), scaled to the
+      menu's symbols: the outline as tall as the outline of ZR's symbol
+      beside it, the letters the size of the letters inside it
     gamepad: >
       Symbol and name from GameController (sfSymbolsName, localizedName),
       never hard-coded per brand; on a PlayStation controller the cross or
