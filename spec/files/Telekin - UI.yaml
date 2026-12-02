@@ -280,12 +280,16 @@ layers:
       - toolbar.add while disconnected
       - a chain change moves the row into another layer
       - a general row copied into the app's layers (layers.scope.app.general.override)
+      - Duplicate in the row's context menu (DuplicateMapping)
     steps:
       - id: select
         what: the row becomes the selection and stays selected until the user selects something else
         suggestion: "set the list selection"
       - id: scroll
-        what: scroll the row into view, animated, centred
+        what: >
+          only when the row is not fully visible: scroll it into view,
+          animated, centred; a row already fully visible stays where it is
+          and nothing scrolls
         suggestion: "a scroll view reader scrolling to the row id inside an animation"
       - id: highlight
         what: accent tint on the row that fades out after about one second
@@ -306,6 +310,11 @@ layers:
 row:
   columns: [enabled, chain, arrow, action, trailing]
   selectable: true
+  select: >
+    a click on the row outside its controls selects it, always: also after
+    one of the row's menus was open. Check: open and close the row's "+"
+    (add modifier) menu once, then twice; a click on the row selects it
+    each time.
   hover: hover controls show for the hovered row and for the selected row
   suggestion: "a grid so the columns line up across sections; a context menu on the list selection"
   enabled:
@@ -498,7 +507,10 @@ menus:
       look close to a symbol: the short name in a thin rounded outline of
       the symbol's height and line weight, its letters the size of the
       letters inside the symbols (as SL beside ZL)
-    menu: symbol and name side by side
+    menu: >
+      symbol and name side by side; an input without a fitting symbol
+      (SL, SR) shows the same drawn short name as its chip, in every menu
+      that lists inputs (input, modifier, add modifier)
     gamepad: >
       Symbol and name from GameController (sfSymbolsName, localizedName),
       never hard-coded per brand; on a PlayStation controller the cross or
