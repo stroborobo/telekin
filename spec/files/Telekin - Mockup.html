@@ -244,7 +244,7 @@ const effBtn = sym => `<span class="effbtn" title="Effect">${ic(sym)}${ic('chev'
 
 const KEY_MENU = `
 <div class="menu" role="menu">
-  <div class="mi"><span class="ck"></span>Record Keys…</div>
+  <div class="mi"><span class="ck"></span>Record Keyboard…</div>
   <div class="msep"></div>
   <div class="mh">Key</div>
   <div class="mi"><span class="ck"></span><span class="grow">Letters and Digits</span><span class="sub">›</span></div>
@@ -384,7 +384,7 @@ function rowHTML(r, mods, st) {
   const chain = mods.map(m => chip(m, 'dim')).join('') + chip(r.in) +
     (r.tap ? `<span class="tap" title="R is a modifier in ZR + R + Stick. Only a short press triggers this; holding and dragging don't work.">tap</span>` : '') +
     `<span class="chip add hc" title="Add Modifier">${ic('plus', 10)}</span>` +
-    `<span class="icbtn hc ${dis}" title="Record on Controller…">${ic('record')}</span>` + (r.ctx ? CTX_MENU : '');
+    `<span class="icbtn hc ${dis}" title="Record Controller…">${ic('record')}</span>` + (r.ctx ? CTX_MENU : '');
   let action;
   if (!r.act) action = `<span class="ph ${r.focus ? 'focus' : ''}">Choose Action</span>`;
   else if (r.act.t === 'keys') {
@@ -392,7 +392,7 @@ function rowHTML(r, mods, st) {
       : r.act.k ? keycaps(r.act.k, r.menu)
       : r.act.draft ? `<span class="keys">${r.act.draft.map(k => `<span class="key">${k}</span>`).join('')}</span><span class="ph">Choose Key</span>`
       : '<span class="ph">Choose Keys</span>';
-    action = effBtn('keyboard') + keyPart + `<span class="chip add hc" title="Add Modifier">${ic('plus', 10)}</span><span class="icbtn hc" title="Record Keys…">${ic('record')}</span>`;
+    action = effBtn('keyboard') + keyPart + `<span class="chip add hc" title="Add Modifier">${ic('plus', 10)}</span><span class="icbtn hc" title="Record Keyboard…">${ic('record')}</span>`;
   } else action = effBtn(r.act.sym) + `<span class="eff">${r.act.name}</span>`;
   const status = r.status === 'invalid' ? `<span class="st-invalid" title="B and Scroll don't fit together.">${ic('xoct')}</span>`
     : r.status === 'dup' ? `<span class="st-dup" title="Fires together with the other X row. All matching rows fire.">${ic('warn')}</span>` : '';
@@ -407,8 +407,8 @@ function rowHTML(r, mods, st) {
 
 const CTX_MENU = `
 <div class="menu" role="menu" style="left:150px;top:30px">
-  <div class="mi"><span class="ck"></span>Record on Controller…</div>
-  <div class="mi"><span class="ck"></span>Record Keys…</div>
+  <div class="mi"><span class="ck"></span>Record Controller…</div>
+  <div class="mi"><span class="ck"></span>Record Keyboard…</div>
   <div class="mi"><span class="ck"></span>Disable</div>
   <div class="mi hot"><span class="ck"></span><span class="grow">Move to</span><span class="sub">›</span></div>
   <div class="mi"><span class="ck"></span><span class="grow">Copy to</span><span class="sub">›</span></div>

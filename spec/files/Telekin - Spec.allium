@@ -1,5 +1,5 @@
 -- allium: 3
--- version: 1.7.0
+-- version: 1.8.0
 -- Telekin - Spec.allium
 
 -- Scope: Telekin, a macOS menu bar app that turns input from game
@@ -658,8 +658,8 @@ rule BatteryReads {
         -- lists gamepads macOS has connected, without a scan; connect to the
         -- peripheral (it stays macOS's connection), read 2A19 and subscribe
         -- to its notifications. The probe matched the peripheral by name to
-        -- GameController's vendorName ("BOs Elite 2" in both); a better
-        -- match is open. NSBluetoothAlwaysUsageDescription in Info.plist.
+        -- GameController's vendorName: both carry the name the user gave
+        -- the controller, which need not be unique; a better match is open. NSBluetoothAlwaysUsageDescription in Info.plist.
         -- The probe app (ad-hoc signed, own bundle) read it with the
         -- Bluetooth permission granted; verify the prompt inside Telekin.
 }
@@ -761,6 +761,27 @@ rule CopyMapping {
     -- app, then change its action there. The general one stays for every
     -- other app and is replaced in this one (Mapping.replaced). replace:
     -- as in MoveMapping.
+}
+
+rule DuplicateMapping {
+    when: DuplicateMapping(user, mapping)
+    requires: app.running_recording.count = 0
+    ensures:
+        Mapping.created(
+            owner: mapping.owner,
+            for_app: mapping.for_app,
+            enabled: false,
+            modifiers: mapping.modifiers,
+            input: mapping.input,
+            action: mapping.action
+        )
+
+    -- A starting point for a similar mapping in the same place: change
+    -- what differs, then switch it on. The copy starts off, so it never
+    -- fires together with its original: with the same chain both would
+    -- fire (Mapping.has_duplicate), and F12 twice turns dictation on and
+    -- off again. Nothing is asked, unlike MoveMapping and CopyMapping:
+    -- a mapping that is off conflicts with nothing yet.
 }
 
 rule RemoveDeviceType {
@@ -1298,6 +1319,7 @@ surface DeviceSettings {
             RemoveMapping(user, m)
             MoveMapping(user, m, for_app?, replace)
             CopyMapping(user, m, for_app?, replace)
+            DuplicateMapping(user, m)
             StartInputRecording(user, m) when known.connected
         for d in app.running_recording:
             CancelInputRecording(user, d, reason)

@@ -461,9 +461,10 @@ row:
       - { label: Keep Both, does: "the event without replace: both mappings stay on the same chain and fire together; both rows show the duplicate status (a test holds it with two active mappings)" }
       - { label: Cancel, default: true }
   context_menu:
-    - Record on Controller…
-    - Record Keys…
+    - Record Controller…
+    - Record Keyboard…
     - Enable / Disable
+    - "Duplicate: an exact copy in the same place, switched off (DuplicateMapping)"
     - "Move to ▸ All Apps, then the known apps; without where the row is (MoveMapping); left out while no app is known"
     - "Copy to ▸ the same list (CopyMapping)"
     - "Both lists tell the apps apart by bundle identifier, so two apps with the same name both show"
@@ -474,7 +475,7 @@ menus:
     selection: single, checkmark on current
     suggestion: "sections inside the menu, an inline picker for the checkmark, Direction as a submenu"
     items:
-      - { label: "Record on Controller…", opens: input_recording_overlay, when: owner.connected }
+      - { label: "Record Controller…", opens: input_recording_overlay, when: owner.connected }
       - separator
       - section: Buttons
         items: buttons of the device type in canonical order
@@ -575,7 +576,7 @@ menus:
     selection: single, checkmark on current
     suggestion: "an inline picker per key group, groups as submenus"
     items:
-      - { label: "Record Keys…", opens: states.action_key_recording }
+      - { label: "Record Keyboard…", opens: states.action_key_recording }
       - separator
       - section: Key
         items:
@@ -629,7 +630,7 @@ states:
   - id: action_key_recording
     enter:
       - record button next to the keycaps (row.action.hover_controls)
-      - '"Record Keys…" in key_menu or the context menu'
+      - '"Record Keyboard…" in key_menu or the context menu'
       - choosing Key Combination in effect_menu while action.keys = null
     look: keycaps become an accent field "Type Shortcut…"
     blocks: nothing
@@ -740,7 +741,7 @@ extra_modifiers:
       look: a dashed chip with a plus, after the chips
       opens: >
         a menu of the device type's buttons as in menus.input_menu,
-        without Record on Controller, without the stick's directions and
+        without Record Controller, without the stick's directions and
         Free (rule AddExtraModifier), and
         without the buttons already shown in the row (in an app's view
         the general ones too)
