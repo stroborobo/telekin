@@ -121,3 +121,64 @@ public struct KeyMenu: Equatable, Sendable {
         ])
     }
 }
+
+// MARK: effect menu
+
+public func effectLabel(_ effect: Effect) -> String {
+    switch effect {
+    case .keyCombo: "Key Combination"
+    case .missionControl: "Mission Control"
+    case .leftClick: "Left Click"
+    case .rightClick: "Right Click"
+    case .middleClick: "Middle Click"
+    case .mouseMove: "Move Mouse"
+    case .scroll: "Scroll"
+    case .ignore: "Ignore"
+    }
+}
+
+public func effectSymbol(_ effect: Effect) -> String {
+    switch effect {
+    case .keyCombo: "keyboard"
+    case .missionControl: "rectangle.3.group"
+    case .leftClick: "cursorarrow.click"
+    case .rightClick: "cursorarrow.click.2"
+    case .middleClick: "cursorarrow.click"
+    case .mouseMove: "arrow.up.and.down.and.arrow.left.and.right"
+    case .scroll: "arrow.up.and.down"
+    case .ignore: "nosign"
+    }
+}
+
+public struct EffectMenuItem: Equatable, Sendable {
+    public let effect: Effect
+    public let title: String
+    public let symbol: String
+    public let selected: Bool
+}
+
+public enum EffectMenuEntry: Equatable, Sendable {
+    case item(EffectMenuItem)
+    case section(title: String, items: [EffectMenuItem])
+    case divider
+}
+
+/// The menu behind the action button. Incompatible effects stay selectable (the row shows "invalid").
+public struct EffectMenu: Equatable, Sendable {
+    public let entries: [EffectMenuEntry]
+
+    /// `current` gets the checkmark. Ignore is offered in an app's scope, and under All Apps to a row that has it.
+    public static func make(current: Effect?, inApp: Bool) -> EffectMenu {
+        func item(_ effect: Effect) -> EffectMenuItem {
+            EffectMenuItem(effect: effect, title: effectLabel(effect), symbol: effectSymbol(effect), selected: effect == current)
+        }
+        var entries: [EffectMenuEntry] = [Effect.keyCombo, .missionControl, .leftClick, .rightClick, .middleClick].map { .item(item($0)) }
+        entries.append(.divider)
+        entries.append(.section(title: "Free Stick Only", items: [Effect.mouseMove, .scroll].map(item)))
+        if offersIgnore(inApp: inApp, current: current) {
+            entries.append(.divider)
+            entries.append(.item(item(.ignore)))
+        }
+        return EffectMenu(entries: entries)
+    }
+}

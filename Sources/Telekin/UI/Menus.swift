@@ -57,53 +57,24 @@ struct InputMenuItems: View {
     }
 }
 
-/// The menu behind the action button; incompatible effects stay selectable
-/// and make the row show "invalid".
+/// The menu behind the action button; the Core describes it (`EffectMenu`), this only turns it into controls.
 struct EffectMenuItems: View {
     let current: Effect?
     /// Ignore is offered in an app's scope; under All Apps only a row that already has it still shows it.
     let inApp: Bool
     let choose: (Effect) -> Void
 
+    private func item(_ item: EffectMenuItem) -> some View {
+        choiceButton(item.title, symbol: item.symbol, selected: item.selected) { choose(item.effect) }
+    }
+
     var body: some View {
-        ForEach([Effect.keyCombo, .missionControl, .leftClick, .rightClick, .middleClick], id: \.self) { effect in
-            choiceButton(effectLabel(effect), symbol: effectSymbol(effect), selected: effect == current) { choose(effect) }
-        }
-        Divider()
-        Section("Free Stick Only") {
-            ForEach([Effect.mouseMove, .scroll], id: \.self) { effect in
-                choiceButton(effectLabel(effect), symbol: effectSymbol(effect), selected: effect == current) { choose(effect) }
+        ForEach(Array(EffectMenu.make(current: current, inApp: inApp).entries.enumerated()), id: \.offset) { _, entry in
+            switch entry {
+            case let .item(effect): item(effect)
+            case let .section(title, items): Section(title) { ForEach(items, id: \.effect) { item($0) } }
+            case .divider: Divider()
             }
         }
-        if offersIgnore(inApp: inApp, current: current) {
-            Divider()
-            choiceButton(effectLabel(.ignore), symbol: effectSymbol(.ignore), selected: current == .ignore) { choose(.ignore) }
-        }
-    }
-}
-
-func effectLabel(_ effect: Effect) -> String {
-    switch effect {
-    case .keyCombo: "Key Combination"
-    case .missionControl: "Mission Control"
-    case .leftClick: "Left Click"
-    case .rightClick: "Right Click"
-    case .middleClick: "Middle Click"
-    case .mouseMove: "Move Mouse"
-    case .scroll: "Scroll"
-    case .ignore: "Ignore"
-    }
-}
-
-func effectSymbol(_ effect: Effect) -> String {
-    switch effect {
-    case .keyCombo: "keyboard"
-    case .missionControl: "rectangle.3.group"
-    case .leftClick: "cursorarrow.click"
-    case .rightClick: "cursorarrow.click.2"
-    case .middleClick: "cursorarrow.click"
-    case .mouseMove: "arrow.up.and.down.and.arrow.left.and.right"
-    case .scroll: "arrow.up.and.down"
-    case .ignore: "nosign"
     }
 }
