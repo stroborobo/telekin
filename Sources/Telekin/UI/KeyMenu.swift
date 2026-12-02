@@ -1,7 +1,7 @@
 import SwiftUI
 import TelekinCore
 
-/// The menu behind the key keycap: record, then the key in groups. Also the way
+/// The menu behind the key keycap: the Core describes it (`KeyMenu`), this only turns it into controls. Also the way
 /// to Esc, F13–F20 and combinations macOS intercepts, which recording can't take.
 struct KeyMenuItems: View {
     let combo: KeyCombo?
@@ -9,28 +9,24 @@ struct KeyMenuItems: View {
     let choose: (String) -> Void
 
     var body: some View {
-        Button("Record Keyboard…", action: record)
+        let menu = KeyMenu.make(current: combo, layout: LayoutKeys(letters: KeyboardLayout.letters, digits: KeyboardLayout.digits,
+                                                                    punctuation: KeyboardLayout.punctuation))
+        Button(menu.recordTitle, action: record)
         Divider()
-        Section("Key") {
-            Menu("Letters and Digits") {
-                group(KeyboardLayout.letters)
-                Divider()
-                group(KeyboardLayout.digits)
-            }
-            Menu("Punctuation") { group(KeyboardLayout.punctuation) }
-            Menu("Function Keys") { group(KeyCatalogue.functionKeys.map(\.name)) }
-            Menu("Special Keys") { group(KeyCatalogue.specialKeys.map(\.name)) }
-            Menu("Navigation") { group(KeyCatalogue.navigationKeys.map(\.name)) }
-        }
-    }
-
-    @ViewBuilder
-    private func group(_ keys: [String]) -> some View {
-        ForEach(keys, id: \.self) { key in
-            Button {
-                choose(key)
-            } label: {
-                if combo?.key == key { Label(key, systemImage: "checkmark") } else { Text(key) }
+        Section(menu.sectionTitle) {
+            ForEach(menu.groups, id: \.title) { group in
+                Menu(group.title) {
+                    ForEach(Array(group.parts.enumerated()), id: \.offset) { index, part in
+                        if index > 0 { Divider() }
+                        ForEach(part, id: \.key) { item in
+                            Button {
+                                choose(item.key)
+                            } label: {
+                                if item.selected { Label(item.key, systemImage: "checkmark") } else { Text(item.key) }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

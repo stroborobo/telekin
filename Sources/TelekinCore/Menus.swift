@@ -74,3 +74,50 @@ extension DeviceRuntime {
         return RowMenu(entries: entries)
     }
 }
+
+// MARK: key menu
+
+/// The keys the current keyboard layout types, as the app shell reads them (the Core does not read the system).
+public struct LayoutKeys: Equatable, Sendable {
+    public let letters: [String]
+    public let digits: [String]
+    public let punctuation: [String]
+
+    public init(letters: [String], digits: [String], punctuation: [String]) {
+        self.letters = letters
+        self.digits = digits
+        self.punctuation = punctuation
+    }
+}
+
+public struct KeyMenuItem: Equatable, Sendable {
+    /// Both the title and what `AssignAction` takes as `KeyCombo.key`.
+    public let key: String
+    public let selected: Bool
+}
+
+/// A submenu of the key section. `parts` are shown one above the other with a divider between them.
+public struct KeyMenuGroup: Equatable, Sendable {
+    public let title: String
+    public let parts: [[KeyMenuItem]]
+}
+
+/// The menu behind the key keycap: the record item, then the key in groups (UI `key_menu`).
+public struct KeyMenu: Equatable, Sendable {
+    public let recordTitle: String
+    public let sectionTitle: String
+    public let groups: [KeyMenuGroup]
+
+    /// `current` gets the checkmark.
+    public static func make(current: KeyCombo?, layout: LayoutKeys) -> KeyMenu {
+        func part(_ keys: [String]) -> [KeyMenuItem] { keys.map { KeyMenuItem(key: $0, selected: $0 == current?.key) } }
+        func group(_ title: String, _ parts: [[String]]) -> KeyMenuGroup { KeyMenuGroup(title: title, parts: parts.map(part)) }
+        return KeyMenu(recordTitle: "Record Keyboard…", sectionTitle: "Key", groups: [
+            group("Letters and Digits", [layout.letters, layout.digits]),
+            group("Punctuation", [layout.punctuation]),
+            group("Function Keys", [KeyCatalogue.functionKeys.map(\.name)]),
+            group("Special Keys", [KeyCatalogue.specialKeys.map(\.name)]),
+            group("Navigation", [KeyCatalogue.navigationKeys.map(\.name)]),
+        ])
+    }
+}
